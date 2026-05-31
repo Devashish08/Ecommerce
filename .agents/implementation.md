@@ -10,30 +10,38 @@ Use `.agents/architecture.md` as the source of truth. The archived
 Completed or mostly present:
 
 - Next.js frontend app exists with App Router routes for storefront, checkout,
-  auth, account, and admin.
+  auth, account, admin, and super-admin.
 - Go backend exists with Gin router, PostgreSQL migrations, Firebase auth
   service, middleware, public shop APIs, cart/order APIs, account APIs, admin
   APIs, and super-admin APIs.
 - PostgreSQL schema exists for shops, users, categories, products, carts,
-  orders, addresses, wishlists, and inquiries.
-- Frontend build passes.
-- Frontend lint currently reports warnings only.
-- Backend compiles with `go test ./...` when run through Docker Go image.
+  orders, payments, addresses, wishlists, inquiries, image assets, and audit
+  logs.
+- Frontend build, lint, and Vitest suite pass locally.
+- Backend compiles and backend unit tests pass locally.
+- Local seed/bootstrap, smoke tests, deployment runbooks, launch verifier,
+  backup/restore scripts, and production env templates exist.
 
-Known blockers:
+Resolved early blockers:
 
-- Auth store is not initialized globally; only admin layout calls `initAuth`.
-- Public backend response shapes do not match frontend API assumptions.
-- Cart page passes product IDs into cart item update/remove calls.
-- Frontend calls `/admin/upload-image`, but backend does not expose that route.
-- Super-admin APIs exist, but there is no super-admin UI or first-user
-  bootstrap path.
-- Account order links point to `/account/orders/:id`, but that route is absent.
-- Frontend delivery-fee total and backend saved order total can disagree.
-- Docker Compose uses Postgres port `5433`, but backend example env uses `5432`.
-- No backend tests exist.
-- No seed data or bootstrap script exists.
-- No production deployment/configuration checklist exists.
+- Global auth initialization is wired.
+- Frontend/backend response shapes are normalized.
+- Cart item update/remove calls use cart item IDs.
+- Admin image upload contract is implemented.
+- Super-admin UI and first-user bootstrap path exist.
+- Account order detail route exists.
+- Checkout totals are aligned with backend settings.
+- Local Postgres port documentation and env examples are aligned.
+- Backend tests, seed/bootstrap scripts, smoke tests, and launch documentation
+  exist.
+
+Remaining blockers:
+
+- Live provider setup and evidence are still required before production launch:
+  Railway or equivalent API hosting, production Postgres, Firebase Admin
+  secret, Vercel or equivalent frontend hosting, production/preview domains,
+  uptime monitors, real admin logins, production shop/product content, and
+  managed backups with restore drill.
 
 ## Phase 0 - Documentation and Local Hygiene
 
