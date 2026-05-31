@@ -449,9 +449,9 @@ Minimum recurring verification:
 - [ ] Production Postgres configured.
 - [x] Migrations run safely in production.
 - [ ] Firebase Admin credentials configured as secret.
-- [ ] Explicit CORS origins configured.
-- [ ] Health check enabled.
-- [ ] Logs structured and searchable.
+- [x] Explicit CORS origins configured.
+- [x] Health check enabled.
+- [x] Logs structured and searchable.
 - [ ] Rollback path documented.
 
 ### Frontend Deployment
