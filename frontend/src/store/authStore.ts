@@ -3,6 +3,8 @@ import type { User, AdminShop, VerifyTokenResponse } from '@/types';
 import { FirebaseUser, onAuthChange, logOut as firebaseLogout } from '@/lib/firebase';
 import { userApi } from '@/lib/api';
 
+let authUnsubscribe: (() => void) | null = null;
+
 interface AuthState {
   user: User | null;
   firebaseUser: FirebaseUser | null;
@@ -86,6 +88,10 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   },
 
   initAuth: () => {
+    if (authUnsubscribe) {
+      return () => {};
+    }
+
     const unsubscribe = onAuthChange(async (firebaseUser) => {
       set({ firebaseUser, isLoading: true, error: null });
 
@@ -99,7 +105,14 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       set({ isLoading: false });
     });
 
-    return unsubscribe;
+    authUnsubscribe = unsubscribe;
+
+    return () => {
+      if (authUnsubscribe === unsubscribe) {
+        unsubscribe();
+        authUnsubscribe = null;
+      }
+    };
   },
 }));
 

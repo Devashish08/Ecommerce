@@ -1,0 +1,139 @@
+# Multi-Shop Ecommerce MVP
+
+This repo contains a production-oriented multi-shop ecommerce MVP:
+
+- `backend/`: Go, Gin, PostgreSQL, Firebase Admin auth, migrations, and REST APIs.
+- `frontend/`: Next.js App Router storefront, account, checkout, and admin UI.
+- `.agents/architecture.md`: governing architecture and product source of truth.
+- `.agents/implementation.md`: phase-by-phase implementation checklist.
+- `.agents/goal.md`: Codex goal contract for completing the MVP.
+
+## Local Prerequisites
+
+- Docker and Docker Compose for PostgreSQL.
+- `psql` on the host for migrations and seed scripts.
+- Go 1.25 or a Docker Go image for backend commands.
+- Node.js compatible with Next.js 16 and npm for the frontend.
+- Firebase project config for frontend auth.
+- Firebase Admin credentials for protected backend routes.
+- Cloudinary credentials for admin product/category image upload.
+
+## Environment Files
+
+Do not commit real secrets.
+
+Backend:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+The default `DATABASE_URL` uses host port `55433` because `docker-compose.yml`
+publishes Postgres as `55433:5432`.
+
+If `55433` is already in use on your machine, start compose with another host
+port and mirror it in `backend/.env`:
+
+```bash
+POSTGRES_HOST_PORT=55434 docker compose up -d
+DATABASE_URL=postgres://postgres:postgres@localhost:55434/ecommerce?sslmode=disable
+```
+
+Frontend:
+
+```bash
+cp frontend/.env.local.example frontend/.env.local
+```
+
+Set `NEXT_PUBLIC_API_URL=http://localhost:8080/api` for local backend access and
+fill the Firebase web-app values from your Firebase project.
+
+For admin image upload, set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and
+`CLOUDINARY_API_SECRET` in `backend/.env`. Uploaded images are stored under
+`CLOUDINARY_UPLOAD_FOLDER/<shop-id>`.
+
+## Local Setup
+
+Start Postgres:
+
+```bash
+docker compose up -d
+```
+
+Load backend env and run migrations:
+
+```bash
+set -a
+source backend/.env
+set +a
+./backend/scripts/migrate_psql.sh
+```
+
+Seed local development data:
+
+```bash
+SUPER_ADMIN_FIREBASE_UID=<your-firebase-uid> ./backend/scripts/seed_dev.sh
+```
+
+Optional seed variables:
+
+- `SUPER_ADMIN_EMAIL`
+- `SUPER_ADMIN_NAME`
+- `SHOP_ADMIN_FIREBASE_UID`
+- `SHOP_ADMIN_EMAIL`
+- `SHOP_ADMIN_NAME`
+- `SECOND_SHOP_ADMIN_FIREBASE_UID`
+- `SECOND_SHOP_ADMIN_EMAIL`
+- `SECOND_SHOP_ADMIN_NAME`
+
+Run backend:
+
+```bash
+cd backend
+set -a
+source .env
+set +a
+go run ./cmd/server
+```
+
+If local Go is unavailable, use Docker from the repo root:
+
+```bash
+docker run --rm -v "$PWD":/app -w /app/backend golang:1.25 go test ./...
+```
+
+Run frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+## Main Local Routes
+
+- Storefront: `http://localhost:3000/green-grocery`
+- Storefront category: `http://localhost:3000/green-grocery/category/all`
+- Cart: `http://localhost:3000/green-grocery/cart`
+- Checkout: `http://localhost:3000/green-grocery/checkout`
+- Account: `http://localhost:3000/account`
+- Admin: `http://localhost:3000/admin`
+
+## Verification Commands
+
+```bash
+docker compose up -d
+./backend/scripts/migrate_psql.sh
+./backend/scripts/seed_dev.sh
+cd backend && go test ./...
+cd frontend && npm run lint
+cd frontend && npm run build
+```
+
+## Generated Local Artifacts
+
+`frontend/node_modules/`, `frontend/.next/`, local `.env` files, logs, and cache
+folders are ignored. They can remain in the worktree during development and may
+be deleted locally whenever a clean rebuild is needed.

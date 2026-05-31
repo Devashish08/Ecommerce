@@ -4,6 +4,11 @@
 
 1) Start Postgres:
 - `docker compose up -d`
+- Docker publishes Postgres on host port `55433`; keep
+  `DATABASE_URL=postgres://postgres:postgres@localhost:55433/ecommerce?sslmode=disable`
+  for the default local setup.
+- If `55433` is busy, use `POSTGRES_HOST_PORT=55434 docker compose up -d` and
+  set `DATABASE_URL` to the matching host port.
 
 2) Set env:
 - Copy `backend/.env.example` to `backend/.env` and fill values
@@ -15,11 +20,20 @@
 - Apply using `psql`:
   - `./backend/scripts/migrate_psql.sh`
 
-4) Run server:
+4) Seed local development data:
+- `SUPER_ADMIN_FIREBASE_UID=<your-firebase-uid> ./backend/scripts/seed_dev.sh`
+- If no UID is provided, the script creates placeholder dev users and public
+  sample shop data only. Protected admin access requires the seeded Firebase UID
+  to match the Firebase token UID.
+
+5) Run server:
 - `go run ./cmd/server`
 
 ## API base
 - `http://localhost:${PORT}/api`
+
+## Health check
+- `GET /api/health`
 
 ## Guest sessions (important)
 - Guest cart/order requests must include `X-Session-Id` (a UUID you generate once and store in localStorage).

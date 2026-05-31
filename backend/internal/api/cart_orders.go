@@ -575,7 +575,7 @@ func (s *Server) CreateOrder(c *gin.Context) {
 	}
 
 	discount := 0
-	deliveryCharge := 0 // manual in MVP
+	deliveryCharge := calculateDeliveryCharge(shop, subtotal, req.DeliveryMethod)
 	total := subtotal - discount + deliveryCharge
 
 	orderSeq, err := nextOrderNumberTx(ctx, tx, shop.ID)
@@ -1444,4 +1444,45 @@ func (s *Server) validateShopFulfillment(shop shopRow, deliveryMethod string, sh
 	}
 
 	return nil
+}
+
+func calculateDeliveryCharge(shop shopRow, subtotal int, deliveryMethod string) int {
+	if deliveryMethod != "delivery" {
+		return 0
+	}
+
+	settings := map[string]interface{}{}
+	if len(shop.SettingsJSON) > 0 {
+		_ = json.Unmarshal(shop.SettingsJSON, &settings)
+	}
+
+	freeAbove := intSetting(settings, "free_delivery_above")
+	if freeAbove > 0 && subtotal >= freeAbove {
+		return 0
+	}
+
+	charge := intSetting(settings, "delivery_charge")
+	if charge < 0 {
+		return 0
+	}
+	return charge
+}
+
+func intSetting(settings map[string]interface{}, key string) int {
+	v, ok := settings[key]
+	if !ok {
+		return 0
+	}
+
+	switch n := v.(type) {
+	case float64:
+		return int(n)
+	case int:
+		return n
+	case json.Number:
+		i, _ := n.Int64()
+		return int(i)
+	default:
+		return 0
+	}
 }

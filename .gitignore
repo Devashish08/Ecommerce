@@ -2,11 +2,16 @@
 .env
 backend/.env
 frontend/.env*
+!frontend/.env*.example
+
+# Agent planning files
+.agents/
 
 # Caches
 .cache/
 backend/.cache/
 .claude/
+.playwright-mcp/
 
 # Go build artifacts
 backend/bin/

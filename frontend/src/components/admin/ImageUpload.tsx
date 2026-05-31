@@ -40,12 +40,12 @@ export function ImageUpload({
       const filesToUpload = Array.from(files).slice(0, remainingSlots);
 
       // Validate file types
-      const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+      const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
       const invalidFiles = filesToUpload.filter(
         (file) => !validTypes.includes(file.type)
       );
       if (invalidFiles.length > 0) {
-        setError('Only JPEG, PNG, WebP, and GIF images are allowed');
+        setError('Only JPEG, PNG, and WebP images are allowed');
         return;
       }
 
@@ -164,7 +164,7 @@ export function ImageUpload({
                 Drag and drop images here, or click to select
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                PNG, JPG, WebP, GIF up to 5MB (max {max} images)
+                PNG, JPG, WebP up to 5MB (max {max} images)
               </p>
             </>
           )}

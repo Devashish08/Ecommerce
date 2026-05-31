@@ -207,8 +207,11 @@ export default function OrdersPage() {
       <div className="space-y-4">
         {orders.map((order) => {
           const statusInfo = statusConfig[order.status];
+          const orderHref = order.shop?.slug
+            ? `/${order.shop.slug}/orders/${order.id}`
+            : `/account/orders/${order.id}`;
           return (
-            <Link key={order.id} href={`/account/orders/${order.id}`}>
+            <Link key={order.id} href={orderHref}>
               <Card className="transition-colors hover:bg-accent/50 cursor-pointer">
                 <CardContent className="p-6">
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -232,11 +235,10 @@ export default function OrdersPage() {
                           <span>{formatDate(order.created_at)}</span>
                         </div>
 
-                        {/* Shop - if available through shop_id lookup */}
-                        {order.shop_id && (
+                        {order.shop && (
                           <div className="flex items-center gap-1.5">
                             <Store className="h-4 w-4" />
-                            <span>Shop Order</span>
+                            <span>{order.shop.name}</span>
                           </div>
                         )}
 

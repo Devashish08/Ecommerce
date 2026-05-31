@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Menu, LogOut, User } from 'lucide-react';
 import { useAuthStore } from '@/store';
@@ -24,12 +24,7 @@ export default function AdminLayout({
 }) {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { user, isLoading, isAuthenticated, logout, initAuth } = useAuthStore();
-
-  useEffect(() => {
-    const unsubscribe = initAuth();
-    return () => unsubscribe();
-  }, [initAuth]);
+  const { user, isLoading, isAuthenticated, logout } = useAuthStore();
 
   // Check if user is admin
   const isAdmin = user?.role === 'shop_admin' || user?.role === 'super_admin';

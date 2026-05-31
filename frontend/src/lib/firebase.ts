@@ -26,9 +26,21 @@ let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let googleProvider: GoogleAuthProvider | null = null;
 
+const isFirebaseConfigured = (): boolean => {
+  return Boolean(
+    firebaseConfig.apiKey &&
+      firebaseConfig.authDomain &&
+      firebaseConfig.projectId &&
+      firebaseConfig.appId
+  );
+};
+
 const getFirebaseApp = (): FirebaseApp => {
   if (typeof window === 'undefined') {
     throw new Error('Firebase can only be initialized on the client side');
+  }
+  if (!isFirebaseConfigured()) {
+    throw new Error('Firebase web config is not configured');
   }
   if (!app) {
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
@@ -80,11 +92,18 @@ export const onAuthChange = (callback: (user: FirebaseUser | null) => void) => {
     // Return a no-op unsubscribe function during SSR
     return () => {};
   }
+  if (!isFirebaseConfigured()) {
+    callback(null);
+    return () => {};
+  }
   return onAuthStateChanged(getFirebaseAuth(), callback);
 };
 
 export const getIdToken = async (): Promise<string | null> => {
   if (typeof window === 'undefined') {
+    return null;
+  }
+  if (!isFirebaseConfigured()) {
     return null;
   }
   const firebaseAuth = getFirebaseAuth();

@@ -10,8 +10,8 @@ import type { LocalCartItem } from '@/store/cartStore';
 
 interface CartItemProps {
   item: LocalCartItem;
-  onUpdateQuantity: (productId: string, quantity: number) => void;
-  onRemove: (productId: string) => void;
+  onUpdateQuantity: (itemId: string, quantity: number) => void;
+  onRemove: (itemId: string) => void;
 }
 
 export function CartItem({ item, onUpdateQuantity, onRemove }: CartItemProps) {
@@ -19,11 +19,11 @@ export function CartItem({ item, onUpdateQuantity, onRemove }: CartItemProps) {
   const lineTotal = product.price * quantity;
 
   const handleQuantityChange = (newQuantity: number) => {
-    onUpdateQuantity(product.id, newQuantity);
+    onUpdateQuantity(item.id, newQuantity);
   };
 
   const handleRemove = () => {
-    onRemove(product.id);
+    onRemove(item.id);
   };
 
   // Get product image with fallback

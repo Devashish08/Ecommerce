@@ -31,6 +31,7 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 	cartLimiter := middleware.NewRateLimiter(120, time.Minute)
 	orderLimiter := middleware.NewRateLimiter(10, time.Minute)
 	orderReadLimiter := middleware.NewRateLimiter(60, time.Minute)
+	uploadLimiter := middleware.NewRateLimiter(30, time.Minute)
 
 	router.Use(cors.New(cors.Config{
 		AllowOrigins:     deps.Config.CORSAllowOrigins,
@@ -107,6 +108,8 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 
 			admin.GET("/settings", srv.AdminGetSettings)
 			admin.PUT("/settings", srv.AdminUpdateSettings)
+
+			admin.POST("/upload-image", middleware.RateLimit(uploadLimiter), srv.AdminUploadImage)
 		}
 
 		// Super admin

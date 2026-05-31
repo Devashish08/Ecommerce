@@ -18,6 +18,12 @@ type Config struct {
 	// Auth
 	FirebaseProjectID string
 
+	// Image uploads
+	CloudinaryCloudName    string
+	CloudinaryAPIKey       string
+	CloudinaryAPISecret    string
+	CloudinaryUploadFolder string
+
 	// Runtime
 	LogLevel slog.Level
 
@@ -40,6 +46,14 @@ func Load() (Config, error) {
 
 	cfg.FirebaseProjectID = strings.TrimSpace(os.Getenv("FIREBASE_PROJECT_ID"))
 	// Firebase is required for protected endpoints, but the service can still boot without it for health checks.
+
+	cfg.CloudinaryCloudName = strings.TrimSpace(os.Getenv("CLOUDINARY_CLOUD_NAME"))
+	cfg.CloudinaryAPIKey = strings.TrimSpace(os.Getenv("CLOUDINARY_API_KEY"))
+	cfg.CloudinaryAPISecret = strings.TrimSpace(os.Getenv("CLOUDINARY_API_SECRET"))
+	cfg.CloudinaryUploadFolder = strings.Trim(strings.TrimSpace(os.Getenv("CLOUDINARY_UPLOAD_FOLDER")), "/")
+	if cfg.CloudinaryUploadFolder == "" {
+		cfg.CloudinaryUploadFolder = "ecommerce"
+	}
 
 	cfg.LogLevel = slog.LevelInfo
 	if v := strings.TrimSpace(os.Getenv("LOG_LEVEL")); v != "" {

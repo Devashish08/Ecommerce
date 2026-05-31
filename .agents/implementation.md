@@ -41,112 +41,112 @@ Known blockers:
 - [x] Create one source-of-truth architecture file.
 - [x] Create implementation TODO.
 - [x] Create Codex goal file.
-- [ ] Update root `README.md` with local setup, commands, and document links.
-- [ ] Confirm `.gitignore` excludes `frontend/node_modules`, `.next`, local
+- [x] Update root `README.md` with local setup, commands, and document links.
+- [x] Confirm `.gitignore` excludes `frontend/node_modules`, `.next`, local
   `.env` files, logs, and generated artifacts.
-- [ ] Decide whether `frontend/.next` should be removed from the worktree if it
+- [x] Decide whether `frontend/.next` should be removed from the worktree if it
   is currently generated locally.
-- [ ] Add a short `backend/README.md` correction for the Postgres port mismatch.
-- [ ] Add a short `frontend/README.md` correction for real app routes and envs.
+- [x] Add a short `backend/README.md` correction for the Postgres port mismatch.
+- [x] Add a short `frontend/README.md` correction for real app routes and envs.
 
 Verification:
 
-- [ ] `git status --short` shows only intentional docs/config changes.
-- [ ] Documentation links are accurate.
+- [x] `git status --short` shows only intentional docs/config changes.
+- [x] Documentation links are accurate.
 
 ## Phase 1 - Make the App Runnable End to End Locally
 
 ### Environment
 
-- [ ] Fix `backend/.env.example` to match `docker-compose.yml`, or change Docker
+- [x] Fix `backend/.env.example` to match `docker-compose.yml`, or change Docker
   Compose to expose Postgres on the documented port.
-- [ ] Add `frontend/.env.local.example` notes for Firebase and backend API URL.
-- [ ] Add a `.env` bootstrap section to README without committing secrets.
-- [ ] Verify `docker compose up -d` starts Postgres.
-- [ ] Verify migrations apply cleanly from an empty database.
-- [ ] Add seed/bootstrap SQL or script for:
-  - [ ] first super-admin user,
-  - [ ] two sample shops,
-  - [ ] shop-admin assignments,
-  - [ ] categories,
-  - [ ] products with stock/images,
-  - [ ] shop delivery/pickup settings.
+- [x] Add `frontend/.env.local.example` notes for Firebase and backend API URL.
+- [x] Add a `.env` bootstrap section to README without committing secrets.
+- [x] Verify `docker compose up -d` starts Postgres.
+- [x] Verify migrations apply cleanly from an empty database.
+- [x] Add seed/bootstrap SQL or script for:
+  - [x] first super-admin user,
+  - [x] two sample shops,
+  - [x] shop-admin assignments,
+  - [x] categories,
+  - [x] products with stock/images,
+  - [x] shop delivery/pickup settings.
 
 ### Backend Startup
 
-- [ ] Confirm local `go` availability or document Docker-based Go commands.
-- [ ] Confirm `go run ./cmd/server` starts after env and DB setup.
-- [ ] Confirm `GET /api/health` returns success.
-- [ ] Confirm production env rejects wildcard CORS.
+- [x] Confirm local `go` availability or document Docker-based Go commands.
+- [x] Confirm `go run ./cmd/server` starts after env and DB setup.
+- [x] Confirm `GET /api/health` returns success.
+- [x] Confirm production env rejects wildcard CORS.
 
 ### Frontend Startup
 
-- [ ] Confirm `npm install` from clean checkout.
-- [ ] Confirm `npm run dev` starts.
-- [ ] Confirm frontend points to backend API.
-- [ ] Confirm all primary routes load without blank screens.
+- [x] Confirm `npm install` from clean checkout.
+- [x] Confirm `npm run dev` starts.
+- [x] Confirm frontend points to backend API.
+- [x] Confirm all primary routes load without blank screens.
 
 Verification:
 
-- [ ] `docker compose up -d`
-- [ ] `./backend/scripts/migrate_psql.sh`
-- [ ] `go test ./...` or Docker equivalent
-- [ ] `npm run lint`
-- [ ] `npm run build`
+- [x] `docker compose up -d`
+- [x] `./backend/scripts/migrate_psql.sh`
+- [x] `go test ./...` or Docker equivalent
+- [x] `npm run lint`
+- [x] `npm run build`
 
 ## Phase 2 - Fix Critical Frontend/Backend Contract Mismatches
 
 ### Global Auth Initialization
 
-- [ ] Add a client auth provider at root layout level or dedicated provider
+- [x] Add a client auth provider at root layout level or dedicated provider
   component.
-- [ ] Call `useAuthStore().initAuth()` once for the whole app.
-- [ ] Ensure auth loading becomes false for unauthenticated customers.
-- [ ] Prevent duplicate Firebase listeners.
+- [x] Call `useAuthStore().initAuth()` once for the whole app.
+- [x] Ensure auth loading becomes false for unauthenticated customers.
+- [x] Prevent duplicate Firebase listeners.
 - [ ] Verify login, register, account, checkout, and admin auth states after
   full page refresh.
 
 Acceptance:
 
-- [ ] `/auth/login` renders instead of staying in loading state.
-- [ ] `/account` redirects unauthenticated users to login.
+- [x] `/auth/login` renders instead of staying in loading state.
+- [x] `/account` redirects unauthenticated users to login.
 - [ ] Logged-in user survives refresh.
 - [ ] Admin gate still works.
 
 ### Normalize API Response Shapes
 
-- [ ] Update frontend API client so public categories unwrap from
+- [x] Update frontend API client so public categories unwrap from
   `data.categories`.
-- [ ] Update public product list/search client so products unwrap from
+- [x] Update public product list/search client so products unwrap from
   `data.products` and pagination from `data.pagination`.
-- [ ] Pick one frontend type shape: `PaginatedResponse<T>` should use either
+- [x] Pick one frontend type shape: `PaginatedResponse<T>` should use either
   `items` or `products`, not both.
-- [ ] Update shop home/category/product related-product loading accordingly.
+- [x] Update shop home/category/product related-product loading accordingly.
 - [ ] Update any admin endpoints that assume pagination when backend returns
   plain arrays.
-- [ ] Add defensive parsing only at API-client boundary, not in every page.
+- [x] Add defensive parsing only at API-client boundary, not in every page.
 
 Acceptance:
 
-- [ ] `/<shop>` shows categories and products from backend.
-- [ ] `/<shop>/category/all` shows products.
+- [x] `/<shop>` shows categories and products from backend.
+- [x] `/<shop>/category/all` shows products.
 - [ ] Search returns visible results.
 
 ### Cart Item Identity Bug
 
-- [ ] Ensure local cart items store backend cart item `id`.
-- [ ] Change cart page update/remove calls to use `item.id`, not
+- [x] Ensure local cart items store backend cart item `id`.
+- [x] Change cart page update/remove calls to use `item.id`, not
   `item.product.id`.
-- [ ] Keep product ID only for product links and duplicate detection.
+- [x] Keep product ID only for product links and duplicate detection.
 - [ ] Verify optimistic updates rollback correctly.
 - [ ] Verify `clearCart` behavior does not erase shop context unexpectedly during
   checkout redirects.
 
 Acceptance:
 
-- [ ] Add item to cart.
-- [ ] Increase/decrease quantity.
-- [ ] Remove item.
+- [x] Add item to cart.
+- [x] Increase/decrease quantity.
+- [x] Remove item.
 - [ ] Clear cart.
 - [ ] Backend cart matches UI state after refresh.
 
@@ -154,12 +154,12 @@ Acceptance:
 
 - [ ] Decide money unit convention and document it.
 - [ ] Align frontend `formatPrice`, backend DB, and product/admin forms.
-- [ ] Backend order creation must calculate delivery charge from shop settings
+- [x] Backend order creation must calculate delivery charge from shop settings
   if flat delivery/free-above rules are in MVP.
-- [ ] Frontend checkout must display backend-consistent totals.
+- [x] Frontend checkout must display backend-consistent totals.
 - [ ] Serviceable pincode validation must match backend rules.
-- [ ] Delivery orders must remain COD-only in MVP.
-- [ ] Pickup orders can use COD or pay-at-store.
+- [x] Delivery orders must remain COD-only in MVP.
+- [x] Pickup orders can use COD or pay-at-store.
 
 Acceptance:
 
@@ -170,9 +170,9 @@ Acceptance:
 
 ### Missing Routes and Links
 
-- [ ] Add `/account/orders/[orderId]` or change account order links to the
+- [x] Add `/account/orders/[orderId]` or change account order links to the
   correct shop-specific order detail route.
-- [ ] Ensure order list uses `order.shop.slug` when available.
+- [x] Ensure order list uses `order.shop.slug` when available.
 - [ ] Add not-found/error states for invalid order IDs.
 - [ ] Ensure guest order detail works using stored guest token.
 
@@ -186,21 +186,21 @@ Acceptance:
 
 ### Image Upload
 
-- [ ] Choose Cloudinary signed upload or backend upload proxy.
-- [ ] Add required environment variables.
+- [x] Choose Cloudinary signed upload or backend upload proxy.
+- [x] Add required environment variables.
 - [ ] If signed upload:
   - [ ] Add backend endpoint to create signed upload params.
   - [ ] Restrict to authenticated shop admins.
   - [ ] Upload directly from frontend to Cloudinary.
   - [ ] Store returned secure URL in product/category image fields.
 - [ ] If backend proxy:
-  - [ ] Add multipart route.
-  - [ ] Validate MIME type and extension.
-  - [ ] Enforce max file size.
-  - [ ] Stream upload to provider.
-  - [ ] Return provider URL and public ID.
-- [ ] Remove frontend calls to missing endpoints.
-- [ ] Add user-visible error messages.
+  - [x] Add multipart route.
+  - [x] Validate MIME type and extension.
+  - [x] Enforce max file size.
+  - [x] Stream upload to provider.
+  - [x] Return provider URL and public ID.
+- [x] Remove frontend calls to missing endpoints.
+- [x] Add user-visible error messages.
 
 Acceptance:
 

@@ -1,0 +1,191 @@
+package api
+
+import (
+	"bytes"
+	"crypto/sha1"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"ecommerce/backend/internal/httpapi"
+	"ecommerce/backend/internal/middleware"
+
+	"github.com/gin-gonic/gin"
+)
+
+const maxUploadImageBytes = 5 << 20
+
+var allowedImageMIMEs = map[string]struct{}{
+	"image/jpeg": {},
+	"image/png":  {},
+	"image/webp": {},
+}
+
+func (s *Server) AdminUploadImage(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	cfg := s.deps.Config
+	if cfg.CloudinaryCloudName == "" || cfg.CloudinaryAPIKey == "" || cfg.CloudinaryAPISecret == "" {
+		httpapi.Fail(c, http.StatusServiceUnavailable, "UPLOAD_NOT_CONFIGURED", "image upload provider is not configured", nil)
+		return
+	}
+
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxUploadImageBytes+1024)
+	file, header, err := c.Request.FormFile("image")
+	if err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "image file is required", nil)
+		return
+	}
+	defer file.Close()
+
+	if header.Size > maxUploadImageBytes {
+		httpapi.Fail(c, http.StatusBadRequest, "FILE_TOO_LARGE", "image must be 5MB or smaller", nil)
+		return
+	}
+
+	contentType, err := sniffImageContentType(file)
+	if err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "failed to read image", nil)
+		return
+	}
+	if _, ok := allowedImageMIMEs[contentType]; !ok {
+		httpapi.Fail(c, http.StatusBadRequest, "INVALID_FILE_TYPE", "only JPEG, PNG, and WebP images are allowed", nil)
+		return
+	}
+
+	ext := strings.ToLower(filepath.Ext(header.Filename))
+	if !isAllowedImageExtension(ext) {
+		httpapi.Fail(c, http.StatusBadRequest, "INVALID_FILE_TYPE", "invalid image extension", nil)
+		return
+	}
+
+	url, publicID, err := uploadToCloudinary(cfg.CloudinaryCloudName, cfg.CloudinaryAPIKey, cfg.CloudinaryAPISecret, cfg.CloudinaryUploadFolder, shopID, file, header.Filename)
+	if err != nil {
+		httpapi.Fail(c, http.StatusBadGateway, "UPLOAD_FAILED", "failed to upload image", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{
+		"url":       url,
+		"public_id": publicID,
+	})
+}
+
+func sniffImageContentType(file multipart.File) (string, error) {
+	head := make([]byte, 512)
+	n, err := file.Read(head)
+	if err != nil && err != io.EOF {
+		return "", err
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return "", err
+	}
+	return http.DetectContentType(head[:n]), nil
+}
+
+func isAllowedImageExtension(ext string) bool {
+	switch ext {
+	case ".jpg", ".jpeg", ".png", ".webp":
+		return true
+	default:
+		return false
+	}
+}
+
+func uploadToCloudinary(cloudName, apiKey, apiSecret, baseFolder, shopID string, file multipart.File, originalName string) (string, string, error) {
+	timestamp := fmt.Sprintf("%d", time.Now().Unix())
+	folder := strings.Trim(strings.Trim(baseFolder, "/")+"/"+shopID, "/")
+	publicID := fmt.Sprintf("img_%d", time.Now().UnixNano())
+
+	params := map[string]string{
+		"folder":    folder,
+		"public_id": publicID,
+		"timestamp": timestamp,
+	}
+	signature := cloudinarySignature(params, apiSecret)
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	for k, v := range params {
+		if err := writer.WriteField(k, v); err != nil {
+			return "", "", err
+		}
+	}
+	if err := writer.WriteField("api_key", apiKey); err != nil {
+		return "", "", err
+	}
+	if err := writer.WriteField("signature", signature); err != nil {
+		return "", "", err
+	}
+
+	part, err := writer.CreateFormFile("file", filepath.Base(originalName))
+	if err != nil {
+		return "", "", err
+	}
+	if _, err := io.Copy(part, file); err != nil {
+		return "", "", err
+	}
+	if err := writer.Close(); err != nil {
+		return "", "", err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("https://api.cloudinary.com/v1_1/%s/image/upload", cloudName), &body)
+	if err != nil {
+		return "", "", err
+	}
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", "", err
+	}
+	defer resp.Body.Close()
+
+	var out struct {
+		SecureURL string `json:"secure_url"`
+		PublicID  string `json:"public_id"`
+		Error     struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return "", "", err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if out.Error.Message != "" {
+			return "", "", fmt.Errorf("cloudinary: %s", out.Error.Message)
+		}
+		return "", "", fmt.Errorf("cloudinary returned status %d", resp.StatusCode)
+	}
+	if out.SecureURL == "" || out.PublicID == "" {
+		return "", "", fmt.Errorf("cloudinary response missing secure_url or public_id")
+	}
+	return out.SecureURL, out.PublicID, nil
+}
+
+func cloudinarySignature(params map[string]string, apiSecret string) string {
+	keys := make([]string, 0, len(params))
+	for k := range params {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, k+"="+params[k])
+	}
+	sum := sha1.Sum([]byte(strings.Join(parts, "&") + apiSecret))
+	return hex.EncodeToString(sum[:])
+}

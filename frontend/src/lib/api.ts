@@ -298,18 +298,96 @@ class ApiClient {
 
 export const api = new ApiClient(API_BASE_URL);
 
+type ProductListResponse = {
+  products: Product[];
+  pagination: PaginatedResponse<Product>['pagination'];
+};
+
+type CategoryProductsResponse = {
+  category: Category;
+  products: Product[];
+};
+
 // Shop API endpoints
 export const shopApi = {
   getShop: (slug: string) => api.get<Shop>(`/shops/${slug}`),
-  getCategories: (shopSlug: string) => api.get<Category[]>(`/shops/${shopSlug}/categories`),
-  getCategory: (shopSlug: string, categorySlug: string) =>
-    api.get<Category>(`/shops/${shopSlug}/categories/${categorySlug}`),
-  getProducts: (shopSlug: string, params?: URLSearchParams) =>
-    api.get<PaginatedResponse<Product>>(`/shops/${shopSlug}/products${params ? `?${params}` : ''}`),
+
+  getCategories: async (shopSlug: string): Promise<ApiResponse<Category[]>> => {
+    const response = await api.get<{ categories: Category[] }>(`/shops/${shopSlug}/categories`);
+    if (response.success && response.data) {
+      return {
+        success: true,
+        data: response.data.categories,
+        error: null,
+      };
+    }
+    return {
+      success: false,
+      data: null,
+      error: response.error,
+    };
+  },
+
+  getCategory: async (shopSlug: string, categorySlug: string): Promise<ApiResponse<Category>> => {
+    const response = await api.get<CategoryProductsResponse>(`/shops/${shopSlug}/categories/${categorySlug}`);
+    if (response.success && response.data) {
+      return {
+        success: true,
+        data: response.data.category,
+        error: null,
+      };
+    }
+    return {
+      success: false,
+      data: null,
+      error: response.error,
+    };
+  },
+
+  getProducts: async (
+    shopSlug: string,
+    params?: URLSearchParams
+  ): Promise<ApiResponse<PaginatedResponse<Product>>> => {
+    const response = await api.get<ProductListResponse>(
+      `/shops/${shopSlug}/products${params ? `?${params}` : ''}`
+    );
+    if (response.success && response.data) {
+      return {
+        success: true,
+        data: {
+          items: response.data.products,
+          pagination: response.data.pagination,
+        },
+        error: null,
+      };
+    }
+    return {
+      success: false,
+      data: null,
+      error: response.error,
+    };
+  },
+
   getProduct: (shopSlug: string, productSlug: string) =>
     api.get<Product>(`/shops/${shopSlug}/products/${productSlug}`),
-  searchProducts: (shopSlug: string, query: string) =>
-    api.get<Product[]>(`/shops/${shopSlug}/products/search?q=${encodeURIComponent(query)}`),
+
+  searchProducts: async (shopSlug: string, query: string): Promise<ApiResponse<Product[]>> => {
+    const response = await api.get<ProductListResponse>(
+      `/shops/${shopSlug}/products/search?q=${encodeURIComponent(query)}`
+    );
+    if (response.success && response.data) {
+      return {
+        success: true,
+        data: response.data.products,
+        error: null,
+      };
+    }
+    return {
+      success: false,
+      data: null,
+      error: response.error,
+    };
+  },
 };
 
 // Cart API endpoints - uses OptionalAuth with session ID for guests

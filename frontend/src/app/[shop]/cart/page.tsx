@@ -113,7 +113,7 @@ export default function CartPage({ params }: CartPageProps) {
             const productImage = item.product.images?.[0] || '/placeholder-product.png';
 
             return (
-              <Card key={item.product.id} className="overflow-hidden">
+              <Card key={item.id || item.product.id} className="overflow-hidden">
                 <CardContent className="p-4">
                   <div className="flex gap-4">
                     {/* Product Image */}
@@ -169,7 +169,7 @@ export default function CartPage({ params }: CartPageProps) {
                           <QuantitySelector
                             value={item.quantity}
                             onChange={(newQuantity) =>
-                              updateQuantity(item.product.id, newQuantity)
+                              updateQuantity(item.id, newQuantity)
                             }
                             min={1}
                             max={item.product.stock}
@@ -178,7 +178,7 @@ export default function CartPage({ params }: CartPageProps) {
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => removeItem(item.product.id)}
+                              onClick={() => removeItem(item.id)}
                               className="text-destructive hover:text-destructive hover:bg-destructive/10"
                             >
                               <Trash2 className="h-4 w-4 mr-1" />
