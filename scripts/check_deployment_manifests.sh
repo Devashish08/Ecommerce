@@ -12,10 +12,11 @@ done
 
 railway_file="${ROOT_DIR}/railway.json"
 vercel_file="${ROOT_DIR}/frontend/vercel.json"
+next_config="${ROOT_DIR}/frontend/next.config.ts"
 dockerfile="${ROOT_DIR}/backend/Dockerfile"
 dockerignore="${ROOT_DIR}/.dockerignore"
 
-for file in "$railway_file" "$vercel_file" "$dockerfile" "$dockerignore"; do
+for file in "$railway_file" "$vercel_file" "$next_config" "$dockerfile" "$dockerignore"; do
   if [[ ! -f "$file" ]]; then
     echo "required deployment file is missing: ${file}" >&2
     exit 1
@@ -43,6 +44,26 @@ grep -Fxq 'RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /
 grep -Fxq 'FROM gcr.io/distroless/static-debian12:nonroot' "$dockerfile"
 grep -Fxq 'USER nonroot:nonroot' "$dockerfile"
 grep -Fxq 'ENTRYPOINT ["/ecommerce-api"]' "$dockerfile"
+
+required_frontend_header_lines=(
+  'key: "X-Content-Type-Options"'
+  'value: "nosniff"'
+  'key: "Strict-Transport-Security"'
+  'value: "max-age=31536000; includeSubDomains"'
+  'key: "X-Frame-Options"'
+  'value: "DENY"'
+  'key: "Referrer-Policy"'
+  'value: "strict-origin-when-cross-origin"'
+  'key: "Permissions-Policy"'
+  'value: "camera=(), microphone=(), geolocation=()"'
+)
+
+for line in "${required_frontend_header_lines[@]}"; do
+  if ! grep -Fq "$line" "$next_config"; then
+    echo "frontend security header config is missing: ${line}" >&2
+    exit 1
+  fi
+done
 
 required_dockerignore_entries=(
   '.git'
