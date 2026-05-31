@@ -287,7 +287,7 @@ export default function AdminDashboardPage() {
               <CardDescription>Products that need restocking</CardDescription>
             </div>
             <Button variant="ghost" size="sm" asChild>
-              <Link href="/admin/products?filter=low_stock">
+              <Link href="/admin/products?stock=low">
                 View All
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
@@ -308,7 +308,7 @@ export default function AdminDashboardPage() {
                     <TableRow key={product.id}>
                       <TableCell className="font-medium">
                         <Link
-                          href={`/admin/products/${product.id}`}
+                          href={`/admin/products/${product.id}/edit`}
                           className="hover:underline"
                         >
                           {product.name}
