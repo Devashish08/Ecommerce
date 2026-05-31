@@ -346,7 +346,7 @@ Acceptance:
 Acceptance:
 
 - [x] Guest customer can place and view an order.
-- [ ] Logged-in customer can place and view order history.
+- [x] Logged-in customer can place and view order history.
 - [x] Customer can cancel eligible order.
 - [x] Customer cannot cancel ineligible order.
 
