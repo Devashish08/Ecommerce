@@ -1,6 +1,6 @@
 import { getIdToken } from './firebase';
 import type {
-  ApiResponse, Shop, Category, Product, Cart, Order, User, Address,
+  ApiResponse, Shop, Category, Product, Cart, Order, User, Address, AdminCustomer,
   WishlistItem, Inquiry, PaginatedResponse, CreateOrderInput,
   CreateProductInput, UpdateProductInput, CreateCategoryInput,
   UpdateCategoryInput, OrderStatus, DashboardStats, VerifyTokenResponse
@@ -321,6 +321,11 @@ type ProductListResponse = {
 type OrderListResponse = {
   orders: Order[];
   pagination: PaginatedResponse<Order>['pagination'];
+};
+
+type CustomerListResponse = {
+  customers: AdminCustomer[];
+  pagination: PaginatedResponse<AdminCustomer>['pagination'];
 };
 
 type CategoryProductsResponse = {
@@ -644,8 +649,27 @@ export const adminApi = {
   markOrderPaid: (id: string) => api.put<Order>(`/admin/orders/${id}/payment`, {}, true),
 
   // Customers
-  getCustomers: (params?: URLSearchParams) =>
-    api.get<PaginatedResponse<User>>(`/admin/customers${params ? `?${params}` : ''}`, true),
+  getCustomers: async (params?: URLSearchParams): Promise<ApiResponse<PaginatedResponse<AdminCustomer>>> => {
+    const response = await api.get<CustomerListResponse>(
+      `/admin/customers${params ? `?${params}` : ''}`,
+      true
+    );
+    if (response.success && response.data) {
+      return {
+        success: true,
+        data: {
+          items: response.data.customers,
+          pagination: response.data.pagination,
+        },
+        error: null,
+      };
+    }
+    return {
+      success: false,
+      data: null,
+      error: response.error,
+    };
+  },
 
   // Inquiries - returns { inquiries: [...] }
   getInquiries: async (): Promise<ApiResponse<Inquiry[]>> => {

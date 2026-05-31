@@ -24,6 +24,17 @@ export interface VerifyTokenResponse {
   admin_shops: AdminShop[];
 }
 
+export interface AdminCustomer {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  orders_count: number;
+  total_spent: number;
+  last_order_at: string;
+  is_guest: boolean;
+}
+
 // Shop types
 export interface Shop {
   id: string;

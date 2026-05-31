@@ -16,16 +16,11 @@ import { Badge } from '@/components/ui/badge';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { adminApi } from '@/lib/api';
 import { formatPrice } from '@/lib/utils';
-import type { User, Pagination } from '@/types';
+import type { AdminCustomer, Pagination } from '@/types';
 import { Users, Search, ChevronLeft, ChevronRight, Mail, Phone, Calendar, ShoppingBag, IndianRupee } from 'lucide-react';
 
-interface CustomerWithStats extends User {
-  orders_count?: number;
-  total_spent?: number;
-}
-
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<CustomerWithStats[]>([]);
+  const [customers, setCustomers] = useState<AdminCustomer[]>([]);
   const [pagination, setPagination] = useState<Pagination>({
     page: 1,
     limit: 10,
@@ -60,7 +55,7 @@ export default function CustomersPage() {
 
       const response = await adminApi.getCustomers(params);
       if (response.success && response.data) {
-        setCustomers(response.data.items as CustomerWithStats[]);
+        setCustomers(response.data.items);
         setPagination(response.data.pagination);
       } else {
         setError(response.error?.message || 'Failed to fetch customers');
@@ -81,7 +76,10 @@ export default function CustomersPage() {
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-IN', {
+    if (!dateString) return '-';
+    const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return '-';
+    return date.toLocaleDateString('en-IN', {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -133,7 +131,7 @@ export default function CustomersPage() {
               <p className="text-muted-foreground">
                 {debouncedSearch
                   ? `No customers match "${debouncedSearch}"`
-                  : 'Customers will appear here once they sign up'}
+                  : 'Customers will appear here after their first order'}
               </p>
             </div>
           ) : (
@@ -169,7 +167,7 @@ export default function CustomersPage() {
                     <TableHead>
                       <div className="flex items-center gap-1">
                         <Calendar className="h-4 w-4" />
-                        Joined
+                        Last order
                       </div>
                     </TableHead>
                   </TableRow>
@@ -187,7 +185,7 @@ export default function CustomersPage() {
                           <div>
                             <p className="font-medium">{customer.name || 'Unknown'}</p>
                             <Badge variant="secondary" className="text-xs">
-                              {customer.role}
+                              {customer.is_guest ? 'Guest' : 'Account'}
                             </Badge>
                           </div>
                         </div>
@@ -207,7 +205,7 @@ export default function CustomersPage() {
                         {formatPrice(customer.total_spent ?? 0)}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        {formatDate(customer.created_at)}
+                        {formatDate(customer.last_order_at)}
                       </TableCell>
                     </TableRow>
                   ))}

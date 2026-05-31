@@ -2,6 +2,7 @@ package api
 
 import (
 	"database/sql"
+	"fmt"
 	"net/http"
 	"net/mail"
 	"regexp"
@@ -124,28 +125,42 @@ func (s *Server) AdminListCustomers(c *gin.Context) {
 		return
 	}
 
-	rows, err := s.deps.DB.QueryContext(c.Request.Context(), `
-WITH user_customers AS (
+	page := clampInt(readIntQuery(c, "page", 1), 1, 10000)
+	limit := clampInt(readIntQuery(c, "limit", 50), 1, 100)
+	offset := (page - 1) * limit
+
+	args := []interface{}{shopID}
+	searchWhere := ""
+	search := strings.TrimSpace(c.Query("search"))
+	if search != "" {
+		args = append(args, "%"+search+"%")
+		placeholder := fmt.Sprintf("$%d", len(args))
+		searchWhere = fmt.Sprintf("WHERE (name ILIKE %s OR phone ILIKE %s OR email ILIKE %s)", placeholder, placeholder, placeholder)
+	}
+
+	customersCTE := `
+WITH customers AS (
   SELECT
     u.id::text AS customer_id,
     COALESCE(u.name, '') AS name,
     COALESCE(u.phone, '') AS phone,
     COALESCE(u.email, '') AS email,
     COUNT(*)::int AS orders_count,
+    COALESCE(SUM(o.total), 0)::int AS total_spent,
     MAX(o.created_at) AS last_order_at,
     FALSE AS is_guest
   FROM orders o
   JOIN users u ON u.id = o.user_id
   WHERE o.shop_id = $1
   GROUP BY u.id, u.name, u.phone, u.email
-),
-guest_customers AS (
+  UNION ALL
   SELECT
     ('guest:' || o.guest_phone) AS customer_id,
     COALESCE(o.guest_name, '') AS name,
     COALESCE(o.guest_phone, '') AS phone,
     '' AS email,
     COUNT(*)::int AS orders_count,
+    COALESCE(SUM(o.total), 0)::int AS total_spent,
     MAX(o.created_at) AS last_order_at,
     TRUE AS is_guest
   FROM orders o
@@ -154,14 +169,27 @@ guest_customers AS (
     AND COALESCE(o.guest_phone, '') <> ''
   GROUP BY o.guest_phone, o.guest_name
 )
-SELECT customer_id, name, phone, email, orders_count, last_order_at::text, is_guest
-FROM user_customers
-UNION ALL
-SELECT customer_id, name, phone, email, orders_count, last_order_at::text, is_guest
-FROM guest_customers
+`
+
+	var total int
+	countQuery := fmt.Sprintf("%s SELECT COUNT(*) FROM customers %s", customersCTE, searchWhere)
+	if err := s.deps.DB.QueryRowContext(c.Request.Context(), countQuery, args...).Scan(&total); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to count customers", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	queryArgs := append(append([]interface{}{}, args...), limit, offset)
+	limitPlaceholder := fmt.Sprintf("$%d", len(queryArgs)-1)
+	offsetPlaceholder := fmt.Sprintf("$%d", len(queryArgs))
+
+	rows, err := s.deps.DB.QueryContext(c.Request.Context(), fmt.Sprintf(`
+%s
+SELECT customer_id, name, phone, email, orders_count, total_spent, last_order_at::text, is_guest
+FROM customers
+%s
 ORDER BY last_order_at DESC
-LIMIT 500
-`, shopID)
+LIMIT %s OFFSET %s
+`, customersCTE, searchWhere, limitPlaceholder, offsetPlaceholder), queryArgs...)
 	if err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list customers", map[string]interface{}{"error": err.Error()})
 		return
@@ -174,6 +202,7 @@ LIMIT 500
 		Phone       string `json:"phone"`
 		Email       string `json:"email,omitempty"`
 		OrdersCount int    `json:"orders_count"`
+		TotalSpent  int    `json:"total_spent"`
 		LastOrderAt string `json:"last_order_at"`
 		IsGuest     bool   `json:"is_guest"`
 	}
@@ -181,7 +210,7 @@ LIMIT 500
 	out := make([]customer, 0)
 	for rows.Next() {
 		var item customer
-		if err := rows.Scan(&item.ID, &item.Name, &item.Phone, &item.Email, &item.OrdersCount, &item.LastOrderAt, &item.IsGuest); err != nil {
+		if err := rows.Scan(&item.ID, &item.Name, &item.Phone, &item.Email, &item.OrdersCount, &item.TotalSpent, &item.LastOrderAt, &item.IsGuest); err != nil {
 			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan customer", map[string]interface{}{"error": err.Error()})
 			return
 		}
@@ -192,7 +221,20 @@ LIMIT 500
 		return
 	}
 
-	httpapi.OK(c, gin.H{"customers": out})
+	totalPages := 0
+	if total > 0 {
+		totalPages = (total + limit - 1) / limit
+	}
+
+	httpapi.OK(c, gin.H{
+		"customers": out,
+		"pagination": gin.H{
+			"page":        page,
+			"limit":       limit,
+			"total":       total,
+			"total_pages": totalPages,
+		},
+	})
 }
 
 func (s *Server) AdminGetCustomerOrders(c *gin.Context) {
