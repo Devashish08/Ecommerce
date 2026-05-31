@@ -116,6 +116,50 @@ func TestAdminProductCRUDHandlers(t *testing.T) {
 	}
 }
 
+func TestAdminProductRejectsUnsafeImageURLs(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name   string
+		images []string
+	}{
+		{name: "http image", images: []string{"http://cdn.example/product.png"}},
+		{name: "local image", images: []string{"https://127.0.0.1/product.png"}},
+		{name: "private image", images: []string{"https://192.168.1.20/product.png"}},
+		{name: "svg image", images: []string{"https://cdn.example/product.svg"}},
+		{name: "too many images", images: []string{
+			"https://cdn.example/1.png",
+			"https://cdn.example/2.png",
+			"https://cdn.example/3.png",
+			"https://cdn.example/4.png",
+			"https://cdn.example/5.png",
+			"https://cdn.example/6.png",
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router, mock, closeDB := newAdminCRUDRouter(t)
+			defer closeDB()
+			expectAdminShopResolution(mock)
+
+			res := performAdminJSONRequest(router, http.MethodPost, "/api/admin/products", map[string]interface{}{
+				"name":   "Unsafe Image Product",
+				"price":  12500,
+				"images": tt.images,
+				"stock":  8,
+			})
+
+			if res.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusBadRequest, res.Body.String())
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet expectations: %v", err)
+			}
+		})
+	}
+}
+
 func TestAdminCategoryCRUDHandlers(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -190,6 +234,40 @@ func TestAdminCategoryCRUDHandlers(t *testing.T) {
 			res := performAdminJSONRequest(router, tt.method, tt.path, tt.body)
 			if res.Code != http.StatusOK {
 				t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusOK, res.Body.String())
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet expectations: %v", err)
+			}
+		})
+	}
+}
+
+func TestAdminCategoryRejectsUnsafeImageURL(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name     string
+		imageURL string
+	}{
+		{name: "http image", imageURL: "http://cdn.example/category.png"},
+		{name: "local image", imageURL: "https://localhost:3000/category.png"},
+		{name: "svg image", imageURL: "https://cdn.example/category.svg"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router, mock, closeDB := newAdminCRUDRouter(t)
+			defer closeDB()
+			expectAdminShopResolution(mock)
+
+			res := performAdminJSONRequest(router, http.MethodPost, "/api/admin/categories", map[string]interface{}{
+				"name":      "Unsafe Image Category",
+				"slug":      "unsafe-image-category",
+				"image_url": tt.imageURL,
+			})
+
+			if res.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusBadRequest, res.Body.String())
 			}
 			if err := mock.ExpectationsWereMet(); err != nil {
 				t.Fatalf("unmet expectations: %v", err)

@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -345,6 +347,12 @@ SELECT EXISTS (
 	if req.LowStockThreshold <= 0 {
 		req.LowStockThreshold = 5
 	}
+	var err error
+	req.Images, err = validateAdminProductImageURLs(req.Images)
+	if err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), nil)
+		return
+	}
 
 	isActive := true
 	if req.IsActive != nil {
@@ -461,6 +469,12 @@ SELECT EXISTS (
 	}
 	if req.LowStockThreshold <= 0 {
 		req.LowStockThreshold = 5
+	}
+	var err error
+	req.Images, err = validateAdminProductImageURLs(req.Images)
+	if err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), nil)
+		return
 	}
 
 	isActive := true
@@ -683,6 +697,12 @@ func (s *Server) AdminCreateCategory(c *gin.Context) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
 		return
 	}
+	var err error
+	req.ImageURL, err = normalizeAdminImageURL(req.ImageURL)
+	if err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), nil)
+		return
+	}
 
 	available, err := s.categorySlugAvailable(c.Request.Context(), shopID, req.Slug, "")
 	if err != nil {
@@ -776,6 +796,12 @@ func (s *Server) AdminUpdateCategory(c *gin.Context) {
 	}
 	if req.Slug == "" || !isValidSlug(req.Slug) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
+		return
+	}
+	var err error
+	req.ImageURL, err = normalizeAdminImageURL(req.ImageURL)
+	if err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), nil)
 		return
 	}
 
@@ -1893,6 +1919,54 @@ WHERE id = $1 AND role = 'shop_admin'
 }
 
 // --- helpers ---
+
+func validateAdminProductImageURLs(rawURLs []string) ([]string, error) {
+	if len(rawURLs) > 5 {
+		return nil, errors.New("products can have at most 5 images")
+	}
+
+	out := make([]string, 0, len(rawURLs))
+	for _, raw := range rawURLs {
+		normalized, err := normalizeAdminImageURL(raw)
+		if err != nil {
+			return nil, err
+		}
+		if normalized != "" {
+			out = append(out, normalized)
+		}
+	}
+	return out, nil
+}
+
+func normalizeAdminImageURL(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+		return "", errors.New("image URLs must be absolute HTTPS URLs")
+	}
+	if parsed.User != nil || parsed.Fragment != "" {
+		return "", errors.New("image URLs must not contain credentials or fragments")
+	}
+	if strings.HasSuffix(strings.ToLower(parsed.Path), ".svg") {
+		return "", errors.New("SVG images are not allowed")
+	}
+
+	host := strings.ToLower(parsed.Hostname())
+	if host == "" || host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return "", errors.New("image URLs must not use local hosts")
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
+			return "", errors.New("image URLs must not use local or private hosts")
+		}
+	}
+
+	return parsed.String(), nil
+}
 
 func isKnownOrderStatus(status string) bool {
 	switch status {
