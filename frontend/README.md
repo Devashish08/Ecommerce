@@ -50,13 +50,15 @@ The local seed script creates sample public shops such as `/green-grocery`.
 
 ```bash
 npm run lint
+npm test
 npm run build
 ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Production deploy
 
-## Deploy on Vercel
+Deploy `frontend/` as the Next.js project root on Vercel or an equivalent
+Next.js hosting provider.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Required production env names are listed in `.env.production.example`. After
+preview and production are configured, run the launch verifier from the repo
+root as documented in `../docs/deployment-runbook.md`.
