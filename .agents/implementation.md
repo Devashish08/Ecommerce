@@ -399,7 +399,7 @@ Backend tests:
 - [x] Firebase auth service with mocked verifier.
 - [x] Auth middleware.
 - [x] Shop-admin middleware.
-- [ ] Public shop/category/product handlers.
+- [x] Public shop/category/product handlers.
 - [ ] Cart create/add/update/remove/clear.
 - [ ] Guest cart identity.
 - [ ] Order creation transaction.
