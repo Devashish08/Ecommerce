@@ -46,7 +46,11 @@ require_env NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
 require_env NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
 require_env NEXT_PUBLIC_FIREBASE_APP_ID
 require_env SUPER_ADMIN_ID_TOKEN
-require_env SHOP_ADMIN_ID_TOKEN
+SHOP_ADMIN_ID_TOKENS="${SHOP_ADMIN_ID_TOKENS:-${SHOP_ADMIN_ID_TOKEN:-}}"
+if [[ -z "$SHOP_ADMIN_ID_TOKENS" ]]; then
+  echo "SHOP_ADMIN_ID_TOKENS is required" >&2
+  exit 1
+fi
 
 require_true RAILWAY_SERVICE_CONFIGURED
 require_true PRODUCTION_POSTGRES_CONFIGURED
@@ -189,17 +193,6 @@ if [[ "$(jq -r '.data.user.role // empty' <<<"$super_auth_response")" != "super_
 fi
 api_request GET '/super-admin/shops' "$SUPER_ADMIN_ID_TOKEN" >/dev/null
 
-shop_admin_auth_response="$(api_request POST '/auth/verify-token' "$SHOP_ADMIN_ID_TOKEN" '{}')"
-if [[ "$(jq -r '.data.user.role // empty' <<<"$shop_admin_auth_response")" != "shop_admin" ]]; then
-  echo "SHOP_ADMIN_ID_TOKEN did not verify as a shop_admin user" >&2
-  exit 1
-fi
-if ! jq -e '(.data.admin_shops // []) | length > 0' <<<"$shop_admin_auth_response" >/dev/null; then
-  echo "SHOP_ADMIN_ID_TOKEN has no assigned admin shops" >&2
-  exit 1
-fi
-api_request GET '/admin/settings' "$SHOP_ADMIN_ID_TOKEN" >/dev/null
-
 launch_counts_file="$(mktemp)"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At <<'SQL' >"$launch_counts_file"
 SELECT 'super_admins=' || COUNT(*) FROM users WHERE role = 'super_admin'
@@ -254,6 +247,47 @@ configured_shops="$(count_value configured_shops)"
 active_products="$(count_value active_products)"
 production_quality_products="$(count_value production_quality_products)"
 rm -f "$launch_counts_file"
+
+active_shop_slugs_file="$(mktemp)"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "SELECT slug FROM shops WHERE is_active = TRUE ORDER BY slug" >"$active_shop_slugs_file"
+
+verified_shop_slugs_file="$(mktemp)"
+IFS=',' read -r -a shop_admin_tokens <<<"$SHOP_ADMIN_ID_TOKENS"
+for raw_token in "${shop_admin_tokens[@]}"; do
+  token="$(printf '%s' "$raw_token" | xargs)"
+  if [[ "$token" == "" ]]; then
+    continue
+  fi
+
+  shop_admin_auth_response="$(api_request POST '/auth/verify-token' "$token" '{}')"
+  if [[ "$(jq -r '.data.user.role // empty' <<<"$shop_admin_auth_response")" != "shop_admin" ]]; then
+    echo "A provided shop-admin token did not verify as a shop_admin user" >&2
+    rm -f "$active_shop_slugs_file" "$verified_shop_slugs_file"
+    exit 1
+  fi
+  if ! jq -e '(.data.admin_shops // []) | length > 0' <<<"$shop_admin_auth_response" >/dev/null; then
+    echo "A provided shop-admin token has no assigned admin shops" >&2
+    rm -f "$active_shop_slugs_file" "$verified_shop_slugs_file"
+    exit 1
+  fi
+  jq -r '.data.admin_shops[].slug' <<<"$shop_admin_auth_response" >>"$verified_shop_slugs_file"
+  api_request GET '/admin/settings' "$token" >/dev/null
+done
+sort -u -o "$verified_shop_slugs_file" "$verified_shop_slugs_file"
+
+missing_admin_shop_slugs=()
+while IFS= read -r active_slug; do
+  if ! grep -Fxq "$active_slug" "$verified_shop_slugs_file"; then
+    missing_admin_shop_slugs+=("$active_slug")
+  fi
+done <"$active_shop_slugs_file"
+
+rm -f "$active_shop_slugs_file" "$verified_shop_slugs_file"
+
+if (( ${#missing_admin_shop_slugs[@]} > 0 )); then
+  echo "No verified shop-admin token was provided for active shops: ${missing_admin_shop_slugs[*]}" >&2
+  exit 1
+fi
 
 if (( super_admins < 1 )); then
   echo "No super_admin user found in production database" >&2

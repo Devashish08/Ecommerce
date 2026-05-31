@@ -165,7 +165,7 @@ NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=<project>.appspot.com \
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=<sender-id> \
 NEXT_PUBLIC_FIREBASE_APP_ID=<app-id> \
 SUPER_ADMIN_ID_TOKEN=<fresh-super-admin-firebase-id-token> \
-SHOP_ADMIN_ID_TOKEN=<fresh-shop-admin-firebase-id-token> \
+SHOP_ADMIN_ID_TOKENS=<fresh-shop-admin-token-for-shop-1>,<fresh-shop-admin-token-for-shop-2> \
 RAILWAY_SERVICE_CONFIGURED=true \
 PRODUCTION_POSTGRES_CONFIGURED=true \
 FIREBASE_ADMIN_SECRET_CONFIGURED=true \
@@ -187,8 +187,9 @@ this script passes against production and any remaining provider consoles have
 matching evidence.
 
 Use fresh Firebase ID tokens for `SUPER_ADMIN_ID_TOKEN` and
-`SHOP_ADMIN_ID_TOKEN`. Do not paste these tokens into shell history, tickets,
-logs, or committed files.
+`SHOP_ADMIN_ID_TOKENS`. Provide at least one verified shop-admin token for
+every active production shop. Do not paste these tokens into shell history,
+tickets, logs, or committed files.
 
 ## Uptime Monitor Setup
 

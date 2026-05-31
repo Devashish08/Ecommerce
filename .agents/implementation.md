@@ -494,9 +494,10 @@ Minimum recurring verification:
 - [ ] First super-admin can login.
 - [ ] Shop admins can login.
   - Launch readiness verification now requires live `SUPER_ADMIN_ID_TOKEN` and
-    `SHOP_ADMIN_ID_TOKEN` values, verifies both through the deployed
-    `/api/auth/verify-token`, and confirms access to `/api/super-admin/shops`
-    and `/api/admin/settings`.
+    comma-separated `SHOP_ADMIN_ID_TOKENS` values, verifies them through the
+    deployed `/api/auth/verify-token`, confirms access to
+    `/api/super-admin/shops` and `/api/admin/settings`, and requires at least
+    one verified shop-admin token for every active production shop.
 - [ ] Shops configured with real names, contacts, addresses, pickup hours, and
   delivery pincodes.
 - [ ] Product images and descriptions are production quality.
