@@ -193,7 +193,7 @@ Acceptance:
   - [ ] Restrict to authenticated shop admins.
   - [ ] Upload directly from frontend to Cloudinary.
   - [ ] Store returned secure URL in product/category image fields.
-- [ ] If backend proxy:
+- [x] If backend proxy:
   - [x] Add multipart route.
   - [x] Validate MIME type and extension.
   - [x] Enforce max file size.
@@ -206,7 +206,7 @@ Acceptance:
 
 - [ ] Product image upload works.
 - [ ] Category image upload works.
-- [ ] Oversized/invalid files fail safely.
+- [x] Oversized/invalid files fail safely.
 - [ ] Uploaded images render in storefront and admin.
 
 ### Product Management
