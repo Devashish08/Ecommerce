@@ -465,10 +465,11 @@ Minimum recurring verification:
 - [x] Migrations run safely in production.
 - [ ] Firebase Admin credentials configured as secret.
   - Prepared `backend/scripts/verify_launch_readiness.sh` to fail closed unless
-    production provider confirmations, production database checks, and live
-    health checks are supplied. Use `docs/launch-evidence-template.md` to
-    capture final provider evidence before checking live deployment items.
-    Added `backend/.env.production.example` as the provider-secret checklist.
+    production provider confirmations, production database checks, secure
+    PostgreSQL `sslmode`, and live health checks are supplied. Use
+    `docs/launch-evidence-template.md` to capture final provider evidence
+    before checking live deployment items. Added
+    `backend/.env.production.example` as the provider-secret checklist.
 - [x] Explicit CORS origins configured.
 - [x] Health check enabled.
 - [x] Logs structured and searchable.

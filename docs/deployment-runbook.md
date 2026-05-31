@@ -24,7 +24,7 @@ Required production environment:
 ```text
 ENV=production
 PORT=8080
-DATABASE_URL=<production-postgres-url>
+DATABASE_URL=<production-postgres-url-with-sslmode-require-or-verify-full>
 DATABASE_MAX_OPEN_CONNS=25
 DATABASE_MAX_IDLE_CONNS=25
 DATABASE_CONN_MAX_LIFETIME_MINUTES=30
@@ -58,6 +58,8 @@ Service requirements:
 ## Database
 
 Production PostgreSQL must be created before the API starts.
+Use an explicit TLS mode in `DATABASE_URL`; launch readiness refuses database
+URLs unless `sslmode` is `require`, `verify-ca`, or `verify-full`.
 
 Pre-deploy migration:
 

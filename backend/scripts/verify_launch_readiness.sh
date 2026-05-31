@@ -92,6 +92,11 @@ if [[ "$DATABASE_URL" =~ localhost|127\.0\.0\.1|0\.0\.0\.0 ]]; then
   exit 1
 fi
 
+if [[ ! "$DATABASE_URL" =~ (\?|&)sslmode=(require|verify-ca|verify-full)($|&) ]]; then
+  echo "DATABASE_URL must explicitly use sslmode=require, verify-ca, or verify-full for production" >&2
+  exit 1
+fi
+
 frontend_health_url="${FRONTEND_BASE_URL%/}/health"
 backend_health_url="${BACKEND_BASE_URL%/}/api/health"
 preview_health_url="${PREVIEW_BASE_URL%/}/health"

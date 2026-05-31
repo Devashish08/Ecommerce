@@ -83,7 +83,8 @@ backend/scripts/verify_launch_readiness.sh
 - Evidence:
   - [ ] `DATABASE_URL` is configured as a provider secret.
   - [ ] `DATABASE_URL` is not local and not committed.
-  - [ ] SSL is required by the provider or connection config.
+  - [ ] `DATABASE_URL` explicitly uses `sslmode=require`, `sslmode=verify-ca`,
+        or `sslmode=verify-full`.
   - [ ] Migrations completed against production.
   - [ ] Migration version/checksum evidence captured.
   - [ ] Production row checks passed in `verify_launch_readiness.sh`.
