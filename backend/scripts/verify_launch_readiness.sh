@@ -476,7 +476,7 @@ while IFS=$'\t' read -r product_slug image_url; do
     exit 1
   fi
 
-  status="$(curl -L -sS -o /dev/null -w '%{http_code}' --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" --range 0-0 "$image_url")"
+  status="$(curl -L -sS -o /dev/null -w '%{http_code}' --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" --proto '=https' --proto-redir '=https' --range 0-0 "$image_url")"
   if [[ ! "$status" =~ ^(2|3)[0-9][0-9]$ ]]; then
     echo "Product ${product_slug} image URL is not reachable: ${image_url} -> HTTP ${status}" >&2
     rm -f "$product_images_file"

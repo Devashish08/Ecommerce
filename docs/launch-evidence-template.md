@@ -196,7 +196,8 @@ For each active production shop:
   - [ ] Active products have production descriptions.
   - [ ] Active products have valid pricing and compare-price values.
   - [ ] Active products have non-placeholder HTTPS image URLs on public hosts.
-  - [ ] Every active product image URL is reachable.
+  - [ ] Every active product image URL is reachable without non-HTTPS
+        redirects.
   - [ ] Storefront product cards render product images.
 
 ### Backups
