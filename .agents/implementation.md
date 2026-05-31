@@ -326,11 +326,11 @@ Acceptance:
 
 ### Account
 
-- [ ] Fix order detail route.
-- [ ] Make wishlist add-to-cart use the product's own shop, not only current
+- [x] Fix order detail route.
+- [x] Make wishlist add-to-cart use the product's own shop, not only current
   shop context.
-- [ ] Add address validation consistency with backend.
-- [ ] Add profile email validation.
+- [x] Add address validation consistency with backend.
+- [x] Add profile email validation.
 
 ### Policies and Support
 

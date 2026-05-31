@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { wishlistApi } from '@/lib/api';
 import { useAuthStore, useCartStore, useShopStore } from '@/store';
-import { formatPrice } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { PageLoader } from '@/components/common/LoadingSpinner';
@@ -96,8 +95,9 @@ export default function WishlistPage() {
       return;
     }
 
-    if (!shopSlug) {
-      toast.error('Please select a shop first');
+    const itemShopSlug = item.product.shop?.slug;
+    if (!itemShopSlug) {
+      toast.error('Product shop is unavailable');
       return;
     }
 
@@ -124,7 +124,7 @@ export default function WishlistPage() {
         created_at: '',
         updated_at: '',
       };
-      addItem(product, shopSlug, 1);
+      addItem(product, itemShopSlug, 1);
       toast.success('Added to cart');
     } catch (err) {
       console.error('Error adding to cart:', err);
@@ -226,7 +226,7 @@ export default function WishlistPage() {
             >
               {/* Product Image */}
               <div className="relative aspect-square overflow-hidden bg-muted">
-                <Link href={shopSlug ? `/${shopSlug}/product/${product.slug}` : '#'}>
+                <Link href={`/${product.shop.slug}/product/${product.slug}`}>
                   <img
                     src={primaryImage}
                     alt={product.name}
@@ -259,7 +259,7 @@ export default function WishlistPage() {
 
               <CardContent className="p-4">
                 {/* Product Name */}
-                <Link href={shopSlug ? `/${shopSlug}/product/${product.slug}` : '#'}>
+                <Link href={`/${product.shop.slug}/product/${product.slug}`}>
                   <h3 className="font-medium truncate mb-1 hover:text-primary transition-colors">
                     {product.name}
                   </h3>

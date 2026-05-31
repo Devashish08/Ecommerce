@@ -19,6 +19,10 @@ import { toast } from 'sonner';
 import { ArrowLeft, Loader2, Lock } from 'lucide-react';
 import Link from 'next/link';
 
+function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const { user, setUser, firebaseUser } = useAuthStore();
@@ -55,6 +59,10 @@ export default function ProfilePage() {
 
     if (!formData.name.trim()) {
       toast.error('Name is required');
+      return;
+    }
+    if (!isGoogleUser && formData.email.trim() && !isValidEmail(formData.email.trim())) {
+      toast.error('Enter a valid email address');
       return;
     }
 
