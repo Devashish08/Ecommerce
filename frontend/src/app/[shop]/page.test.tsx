@@ -59,4 +59,19 @@ describe('shop homepage', () => {
     expect(screen.queryByText('Local Delivery')).toBeNull();
     expect(screen.getByText('10 AM - 6 PM')).toBeTruthy();
   });
+
+  it('shows a retryable error when featured products fail to load', async () => {
+    vi.mocked(shopApi.getProducts).mockResolvedValue({
+      success: false,
+      data: null,
+      error: { code: 'SERVER_ERROR', message: 'Catalog unavailable' },
+    });
+    useShopStore.setState({ currentShop: pickupOnlyShop, categories: [] });
+
+    render(<ShopHomePage />);
+
+    expect(await screen.findByText('Unable to load products')).toBeTruthy();
+    expect(screen.getByText('Catalog unavailable')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeTruthy();
+  });
 });

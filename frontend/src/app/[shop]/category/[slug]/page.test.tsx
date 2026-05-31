@@ -69,4 +69,27 @@ describe('category storefront page', () => {
     const params = vi.mocked(shopApi.getProducts).mock.calls[0][1];
     expect(params?.get('category')).toBe('tea-snacks');
   });
+
+  it('shows a retryable error when category products fail to load', async () => {
+    vi.mocked(shopApi.getProducts).mockResolvedValue({
+      success: false,
+      data: null,
+      error: { code: 'SERVER_ERROR', message: 'Category unavailable' },
+    });
+    useShopStore.setState({ currentShop: shop, categories: [category] });
+
+    await act(async () => {
+      render(
+        <Suspense fallback={null}>
+          <CategoryPage
+            params={Promise.resolve({ shop: 'main', slug: 'tea-snacks' })}
+          />
+        </Suspense>
+      );
+    });
+
+    expect(await screen.findByText('Unable to load products')).toBeTruthy();
+    expect(screen.getByText('Category unavailable')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeTruthy();
+  });
 });

@@ -4,6 +4,7 @@ import { use, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { Breadcrumb } from '@/components/common/Breadcrumb';
+import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { ProductGrid } from '@/components/shop/ProductGrid';
 import { Input } from '@/components/ui/input';
@@ -22,26 +23,37 @@ export default function SearchPage({ params }: SearchPageProps) {
   const { currentShop } = useShopStore();
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     async function loadResults() {
       if (!currentShop || !query) {
         setProducts([]);
+        setError(null);
         return;
       }
 
       setIsLoading(true);
-      const response = await shopApi.searchProducts(currentShop.slug, query);
-      if (response.success && response.data) {
-        setProducts(response.data);
-      } else {
+      setError(null);
+      try {
+        const response = await shopApi.searchProducts(currentShop.slug, query);
+        if (response.success && response.data) {
+          setProducts(response.data);
+        } else {
+          setProducts([]);
+          setError(response.error?.message || 'Failed to search products');
+        }
+      } catch {
         setProducts([]);
+        setError('Failed to search products');
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     }
 
     loadResults();
-  }, [currentShop, query]);
+  }, [currentShop, query, retryKey]);
 
   if (!currentShop) {
     return <PageLoader />;
@@ -78,6 +90,12 @@ export default function SearchPage({ params }: SearchPageProps) {
 
       {isLoading ? (
         <PageLoader />
+      ) : error ? (
+        <ErrorDisplay
+          title="Unable to search products"
+          message={error}
+          onRetry={() => setRetryKey((value) => value + 1)}
+        />
       ) : (
         <ProductGrid
           products={products}

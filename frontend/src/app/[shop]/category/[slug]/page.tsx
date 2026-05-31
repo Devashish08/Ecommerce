@@ -6,6 +6,7 @@ import { shopApi } from '@/lib/api';
 import { ProductGrid } from '@/components/shop/ProductGrid';
 import { Breadcrumb } from '@/components/common/Breadcrumb';
 import { PageLoader } from '@/components/common/LoadingSpinner';
+import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
@@ -111,6 +112,8 @@ export default function CategoryPage({ params }: CategoryPageProps) {
   const { currentShop, categories } = useShopStore();
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
   const [pagination, setPagination] = useState<Pagination | null>(null);
 
   // Filters
@@ -141,6 +144,7 @@ export default function CategoryPage({ params }: CategoryPageProps) {
       if (!currentShop) return;
 
       setIsLoading(true);
+      setError(null);
       const params = new URLSearchParams();
 
       if (categorySlug !== 'all') {
@@ -152,16 +156,27 @@ export default function CategoryPage({ params }: CategoryPageProps) {
       if (inStockOnly) params.set('in_stock', 'true');
       params.set('limit', '20');
 
-      const response = await shopApi.getProducts(currentShop.slug, params);
-      if (response.success && response.data) {
-        setProducts(response.data.items || []);
-        setPagination(response.data.pagination);
+      try {
+        const response = await shopApi.getProducts(currentShop.slug, params);
+        if (response.success && response.data) {
+          setProducts(response.data.items || []);
+          setPagination(response.data.pagination);
+        } else {
+          setProducts([]);
+          setPagination(null);
+          setError(response.error?.message || 'Failed to load category products');
+        }
+      } catch {
+        setProducts([]);
+        setPagination(null);
+        setError('Failed to load category products');
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     }
 
     loadProducts();
-  }, [currentShop, categorySlug, sortBy, minPrice, maxPrice, inStockOnly]);
+  }, [currentShop, categorySlug, sortBy, minPrice, maxPrice, inStockOnly, retryKey]);
 
   if (!currentShop) {
     return <PageLoader />;
@@ -255,6 +270,12 @@ export default function CategoryPage({ params }: CategoryPageProps) {
                 </div>
               ))}
             </div>
+          ) : error ? (
+            <ErrorDisplay
+              title="Unable to load products"
+              message={error}
+              onRetry={() => setRetryKey((value) => value + 1)}
+            />
           ) : (
             <ProductGrid
               products={products}

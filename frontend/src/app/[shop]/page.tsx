@@ -7,6 +7,7 @@ import { shopApi } from '@/lib/api';
 import { ProductGrid } from '@/components/shop/ProductGrid';
 import { CategoryCard } from '@/components/shop/CategoryCard';
 import { PageLoader } from '@/components/common/LoadingSpinner';
+import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { safeImageUrl } from '@/lib/utils';
@@ -16,25 +17,37 @@ export default function ShopHomePage() {
   const { currentShop, categories } = useShopStore();
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     async function loadProducts() {
       if (!currentShop) return;
 
       setIsLoading(true);
+      setError(null);
       const params = new URLSearchParams();
       params.set('limit', '12');
       params.set('sort', 'newest');
 
-      const response = await shopApi.getProducts(currentShop.slug, params);
-      if (response.success && response.data) {
-        setProducts(response.data.items || []);
+      try {
+        const response = await shopApi.getProducts(currentShop.slug, params);
+        if (response.success && response.data) {
+          setProducts(response.data.items || []);
+        } else {
+          setProducts([]);
+          setError(response.error?.message || 'Failed to load products');
+        }
+      } catch {
+        setProducts([]);
+        setError('Failed to load products');
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     }
 
     loadProducts();
-  }, [currentShop]);
+  }, [currentShop, retryKey]);
 
   if (!currentShop) {
     return <PageLoader />;
@@ -133,6 +146,12 @@ export default function ShopHomePage() {
               </div>
             ))}
           </div>
+        ) : error ? (
+          <ErrorDisplay
+            title="Unable to load products"
+            message={error}
+            onRetry={() => setRetryKey((value) => value + 1)}
+          />
         ) : (
           <ProductGrid
             products={products}

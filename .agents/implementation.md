@@ -303,7 +303,7 @@ Acceptance:
 - [x] Ensure `/<shop>` is the primary customer entry point.
 - [x] Add actual shop identity: name, contact, address, logo/banner if available.
 - [x] Add SEO metadata for shop and product pages.
-- [ ] Add robust empty/error/loading states.
+- [x] Add robust empty/error/loading states.
 - [ ] Verify responsive layout on common mobile widths.
 
 ### Product Detail
