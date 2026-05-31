@@ -3,6 +3,7 @@ package api
 import (
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"ecommerce/backend/internal/httpapi"
@@ -28,11 +29,11 @@ func (s *Server) ReportFrontendError(c *gin.Context) {
 	}
 
 	req.Type = cleanTelemetryField(req.Type, 40)
-	req.Message = cleanTelemetryField(req.Message, 500)
-	req.Source = cleanTelemetryField(req.Source, 120)
-	req.Path = cleanTelemetryField(req.Path, 300)
-	req.Stack = cleanTelemetryField(req.Stack, 2000)
-	req.ComponentStack = cleanTelemetryField(req.ComponentStack, 2000)
+	req.Message = redactTelemetryField(cleanTelemetryField(req.Message, 500))
+	req.Source = redactTelemetryField(cleanTelemetryField(req.Source, 120))
+	req.Path = redactTelemetryPath(cleanTelemetryField(req.Path, 300))
+	req.Stack = redactTelemetryField(cleanTelemetryField(req.Stack, 2000))
+	req.ComponentStack = redactTelemetryField(cleanTelemetryField(req.ComponentStack, 2000))
 	req.UserAgent = cleanTelemetryField(req.UserAgent, 300)
 
 	switch req.Type {
@@ -72,4 +73,52 @@ func cleanTelemetryField(value string, maxLen int) string {
 		return value
 	}
 	return string(runes[:maxLen])
+}
+
+var telemetryRedactions = []struct {
+	pattern     *regexp.Regexp
+	replacement string
+}{
+	{
+		pattern:     regexp.MustCompile(`(?i)(authorization\s*[:=]\s*bearer\s+)[^\s,"']+`),
+		replacement: `${1}[redacted-token]`,
+	},
+	{
+		pattern:     regexp.MustCompile(`(?i)(x-guest-order-token\s*[:=]\s*)[^\s,"']+`),
+		replacement: `${1}[redacted-token]`,
+	},
+	{
+		pattern:     regexp.MustCompile(`(?i)(guest_token=)[^&\s]+`),
+		replacement: `${1}[redacted-token]`,
+	},
+	{
+		pattern:     regexp.MustCompile(`eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`),
+		replacement: `[redacted-token]`,
+	},
+	{
+		pattern:     regexp.MustCompile(`(?i)((guest_)?phone|phone_number)\s*[:=]\s*["']?\+?[0-9][0-9\s().-]{7,}[0-9]`),
+		replacement: `${1}=[redacted-phone]`,
+	},
+	{
+		pattern:     regexp.MustCompile(`(?i)(address|address_line1|address_line2|shipping_address)\s*[:=]\s*["'][^"']+["']`),
+		replacement: `${1}=[redacted-address]`,
+	},
+	{
+		pattern:     regexp.MustCompile(`\+?91[\s-]?[6-9][0-9]{9}\b|\b[6-9][0-9]{9}\b`),
+		replacement: `[redacted-phone]`,
+	},
+}
+
+func redactTelemetryField(value string) string {
+	for _, redaction := range telemetryRedactions {
+		value = redaction.pattern.ReplaceAllString(value, redaction.replacement)
+	}
+	return value
+}
+
+func redactTelemetryPath(value string) string {
+	if cut := strings.IndexAny(value, "?#"); cut >= 0 {
+		value = value[:cut]
+	}
+	return redactTelemetryField(value)
 }
