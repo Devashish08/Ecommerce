@@ -435,7 +435,19 @@ WHERE is_active = TRUE
   AND stock >= 0
   AND jsonb_array_length(images) > 0
   AND images::text NOT ILIKE '%placehold.co%'
-  AND images::text NOT ILIKE '%placeholder%';
+  AND images::text NOT ILIKE '%placeholder%'
+UNION ALL
+SELECT 'paid_orders_without_payment=' || COUNT(*)
+FROM orders o
+WHERE o.payment_status = 'paid'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM payments p
+    WHERE p.order_id = o.id
+      AND p.shop_id = o.shop_id
+      AND p.status = 'paid'
+      AND p.amount = o.total
+  );
 SQL
 
 count_value() {
@@ -449,6 +461,7 @@ active_shops="$(count_value active_shops)"
 configured_shops="$(count_value configured_shops)"
 active_products="$(count_value active_products)"
 production_quality_products="$(count_value production_quality_products)"
+paid_orders_without_payment="$(count_value paid_orders_without_payment)"
 rm -f "$launch_counts_file"
 
 if ! jq -e --argjson active_shop_count "$active_shops" '
@@ -555,6 +568,10 @@ if (( active_products < 1 )); then
 fi
 if (( production_quality_products != active_products )); then
   echo "Not all active products have launch-ready descriptions and non-placeholder images" >&2
+  exit 1
+fi
+if (( paid_orders_without_payment != 0 )); then
+  echo "At least one paid order is missing a matching paid payment collection record" >&2
   exit 1
 fi
 

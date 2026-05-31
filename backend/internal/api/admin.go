@@ -1200,14 +1200,23 @@ func (s *Server) AdminMarkOrderPaid(c *gin.Context) {
 		return
 	}
 
-	var status string
-	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
-SELECT status
+	ctx := c.Request.Context()
+	tx, err := s.deps.DB.BeginTx(ctx, nil)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to start transaction", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var status, paymentStatus, paymentMethod string
+	var amount int
+	row := tx.QueryRowContext(ctx, `
+SELECT status, payment_status, payment_method, total
 FROM orders
 WHERE id = $1 AND shop_id = $2
-LIMIT 1
+FOR UPDATE
 `, orderID, shopID)
-	if err := row.Scan(&status); err != nil {
+	if err := row.Scan(&status, &paymentStatus, &paymentMethod, &amount); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			httpapi.Fail(c, http.StatusNotFound, "ORDER_NOT_FOUND", "order not found", nil)
 			return
@@ -1221,11 +1230,15 @@ LIMIT 1
 		})
 		return
 	}
+	if paymentStatus == "paid" {
+		httpapi.OK(c, gin.H{"id": orderID, "payment_status": "paid", "already_paid": true})
+		return
+	}
 
-	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+	res, err := tx.ExecContext(ctx, `
 	UPDATE orders
 	SET payment_status = 'paid', updated_at = NOW()
-	WHERE id = $1 AND shop_id = $2
+	WHERE id = $1 AND shop_id = $2 AND payment_status = 'pending'
 `, orderID, shopID)
 	if err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to mark paid", map[string]interface{}{"error": err.Error()})
@@ -1236,15 +1249,51 @@ LIMIT 1
 		httpapi.Fail(c, http.StatusNotFound, "ORDER_NOT_FOUND", "order not found", nil)
 		return
 	}
+
+	user, _ := middleware.CurrentUser(c)
+	metadataJSON, err := json.Marshal(map[string]interface{}{
+		"source": "admin_mark_paid",
+	})
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "SERVER_ERROR", "failed to encode payment metadata", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	var paymentID string
+	if err := tx.QueryRowContext(ctx, `
+INSERT INTO payments (
+  order_id,
+  shop_id,
+  method,
+  status,
+  amount,
+  collected_by_user_id,
+  collected_at,
+  metadata
+)
+VALUES ($1, $2, $3, 'paid', $4, NULLIF($5, '')::uuid, NOW(), $6::jsonb)
+RETURNING id::text
+`, orderID, shopID, paymentMethod, amount, user.ID, string(metadataJSON)).Scan(&paymentID); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to record payment collection", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to commit", map[string]interface{}{"error": err.Error()})
+		return
+	}
 	if err := s.audit(c, shopID, "admin.order.mark_paid", "order", orderID, map[string]interface{}{
-		"from": "pending",
-		"to":   "paid",
+		"from":       "pending",
+		"to":         "paid",
+		"method":     paymentMethod,
+		"amount":     amount,
+		"payment_id": paymentID,
 	}); err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
 		return
 	}
 
-	httpapi.OK(c, gin.H{"id": orderID, "payment_status": "paid"})
+	httpapi.OK(c, gin.H{"id": orderID, "payment_status": "paid", "payment_id": paymentID})
 }
 
 // --- Settings ---

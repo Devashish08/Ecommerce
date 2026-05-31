@@ -59,6 +59,9 @@ SELECT
   'orders=' || COUNT(*) FROM orders
 UNION ALL
 SELECT
+  'payments=' || COUNT(*) FROM payments
+UNION ALL
+SELECT
   'audit_logs=' || COUNT(*) FROM audit_logs;
 SQL
 

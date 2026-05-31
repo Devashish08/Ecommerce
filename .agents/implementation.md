@@ -259,6 +259,11 @@ Acceptance:
 - [x] Review allowed status transitions against architecture.
 - [x] Ensure admin cancellation restores stock once.
 - [x] Add payment collection state for COD and pay-at-store.
+  - Added a `payments` ledger table for production-grade manual payment
+    collection history. Admin mark-paid now locks the order, updates the order
+    payment summary, writes a paid payment collection record with method,
+    amount, collector, timestamp, and metadata, and avoids duplicate collection
+    records for already-paid orders.
 - [x] Add printable order/packing slip view that includes shop/customer/order
   details.
 - [x] Ensure customer order timeline matches pickup vs delivery flows.
@@ -431,6 +436,7 @@ Backend tests:
 - [x] Order cancellation rules.
 - [x] Admin status transitions.
 - [x] Admin CRUD shop isolation.
+- [x] Admin manual payment collection ledger.
 - [x] Super-admin role checks.
 - [x] Uptime helper success and structured failure paths.
 
@@ -453,12 +459,14 @@ End-to-end tests:
 - [x] Login customer.
 - [x] Checkout as logged-in customer.
 - [x] Admin updates order status.
+- [x] Admin marks manual payment collected.
 - [x] Customer sees status update.
 - [x] Admin product CRUD.
 - [x] Admin settings affect checkout.
   - Verified locally with `backend/scripts/smoke_mvp_api.sh` against the
     migrated/seeded Postgres database and backend running with
-    `DEV_AUTH_ENABLED=true`.
+    `DEV_AUTH_ENABLED=true`. The smoke now also exercises admin manual payment
+    collection and requires a persisted payment ledger ID.
 
 Minimum recurring verification:
 

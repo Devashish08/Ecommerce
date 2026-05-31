@@ -180,8 +180,26 @@ run_shop_smoke() {
   fi
   echo "logged-in checkout and settings-driven totals verified for ${shop_slug} order ${order_id}"
 
+  request PUT "/admin/orders/${order_id}/status" "$admin_token" '{"status":"confirmed"}' >/dev/null
+  verify_customer_order_status "$order_id" "confirmed"
+
+  local payment_json payment_id admin_order_json admin_payment_status
+  payment_json="$(request PUT "/admin/orders/${order_id}/payment" "$admin_token" '{}')"
+  payment_id="$(jq -r '.data.payment_id // empty' <<<"$payment_json")"
+  if [[ "$payment_id" == "" ]]; then
+    echo "Admin mark-paid did not return a payment ledger id for ${order_id}" >&2
+    exit 1
+  fi
+  admin_order_json="$(request GET "/admin/orders/${order_id}" "$admin_token")"
+  admin_payment_status="$(jq -r '.data.payment_status // empty' <<<"$admin_order_json")"
+  if [[ "$admin_payment_status" != "paid" ]]; then
+    echo "Admin mark-paid did not persist paid status for ${order_id}" >&2
+    exit 1
+  fi
+  echo "admin manual payment collection verified for ${shop_slug} order ${order_id}"
+
   local next_status
-  for next_status in confirmed processing shipped out_for_delivery delivered; do
+  for next_status in processing shipped out_for_delivery delivered; do
     request PUT "/admin/orders/${order_id}/status" "$admin_token" "{\"status\":\"${next_status}\"}" >/dev/null
     verify_customer_order_status "$order_id" "$next_status"
   done
