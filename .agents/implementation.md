@@ -188,11 +188,13 @@ Acceptance:
 
 - [x] Choose Cloudinary signed upload or backend upload proxy.
 - [x] Add required environment variables.
-- [ ] If signed upload:
-  - [ ] Add backend endpoint to create signed upload params.
-  - [ ] Restrict to authenticated shop admins.
-  - [ ] Upload directly from frontend to Cloudinary.
-  - [ ] Store returned secure URL in product/category image fields.
+- Not selected for MVP: signed direct upload. Backend proxy upload is the
+  selected implementation path.
+  - Deferred alternative: add backend endpoint to create signed upload params.
+  - Deferred alternative: restrict signed params to authenticated shop admins.
+  - Deferred alternative: upload directly from frontend to Cloudinary.
+  - Deferred alternative: store returned secure URL in product/category image
+    fields.
 - [x] If backend proxy:
   - [x] Add multipart route.
   - [x] Validate MIME type and extension.
@@ -281,12 +283,13 @@ Acceptance:
   super-admin by Firebase UID/email/phone.
 - [x] Build super-admin UI, or explicitly document that v1 uses DB/script for
   shop setup.
-- [ ] If UI is built:
-  - [ ] shop list,
-  - [ ] create/edit shop,
-  - [ ] activate/deactivate shop,
-  - [ ] user list,
-  - [ ] assign/remove shop admin.
+- Not selected for v1: super-admin UI. V1 shop setup uses documented scripts
+  and super-admin APIs.
+  - Deferred UI: shop list.
+  - Deferred UI: create/edit shop.
+  - Deferred UI: activate/deactivate shop.
+  - Deferred UI: user list.
+  - Deferred UI: assign/remove shop admin.
 - [x] Ensure super-admin cannot accidentally lose the last super-admin account.
 
 Acceptance:
