@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import OrdersPage from './page';
 import { orderApi } from '@/lib/api';
@@ -45,5 +45,27 @@ describe('account order history', () => {
       expect(orderApi.getOrders).toHaveBeenCalled();
     });
     expect(container.querySelector('a[href="/main/orders/40000000-0000-0000-0000-000000000001"]')).toBeTruthy();
+  });
+
+  it('retries failed order loads without reloading the browser', async () => {
+    vi.mocked(orderApi.getOrders)
+      .mockResolvedValueOnce({
+        success: false,
+        data: null,
+        error: { code: 'DB_ERROR', message: 'Failed to load orders' },
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: [order],
+        error: null,
+      });
+
+    render(<OrdersPage />);
+
+    expect(await screen.findByText('Unable to load orders')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+
+    expect(await screen.findByText('Order #000007')).toBeTruthy();
+    expect(orderApi.getOrders).toHaveBeenCalledTimes(2);
   });
 });

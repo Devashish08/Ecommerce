@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { orderApi } from '@/lib/api';
 import { formatPrice } from '@/lib/utils';
@@ -40,29 +40,29 @@ export default function OrdersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function loadOrders() {
-      setIsLoading(true);
-      setError(null);
+  const loadOrders = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
 
-      try {
-        const response = await orderApi.getOrders();
+    try {
+      const response = await orderApi.getOrders();
 
-        if (response.success && response.data) {
-          setOrders(response.data);
-        } else {
-          setError(response.error?.message || 'Failed to load orders');
-        }
-      } catch (err) {
-        console.error('Failed to load orders:', err);
-        setError('Something went wrong. Please try again.');
-      } finally {
-        setIsLoading(false);
+      if (response.success && response.data) {
+        setOrders(response.data);
+      } else {
+        setError(response.error?.message || 'Failed to load orders');
       }
+    } catch (err) {
+      console.error('Failed to load orders:', err);
+      setError('Something went wrong. Please try again.');
+    } finally {
+      setIsLoading(false);
     }
-
-    loadOrders();
   }, []);
+
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -132,7 +132,7 @@ export default function OrdersPage() {
               Unable to load orders
             </h3>
             <p className="text-muted-foreground mb-4">{error}</p>
-            <Button onClick={() => window.location.reload()}>Try Again</Button>
+            <Button onClick={loadOrders}>Try Again</Button>
           </CardContent>
         </Card>
       </div>
