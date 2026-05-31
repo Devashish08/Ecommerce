@@ -100,6 +100,47 @@ check_json_success "frontend" "$frontend_health_url"
 check_json_success "backend" "$backend_health_url"
 check_json_success "preview" "$preview_health_url"
 
+check_cors_origin() {
+  local origin="$1"
+  local response_headers
+  response_headers="$(mktemp)"
+  local status
+
+  status="$(curl -sS -o /dev/null -D "$response_headers" -w '%{http_code}' --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" \
+    -X OPTIONS \
+    -H "Origin: ${origin}" \
+    -H 'Access-Control-Request-Method: GET' \
+    -H 'Access-Control-Request-Headers: Authorization, Content-Type' \
+    "${BACKEND_BASE_URL%/}/api/health")"
+
+  if [[ "$status" != "204" && "$status" != "200" ]]; then
+    echo "CORS preflight failed for origin ${origin}: HTTP ${status}" >&2
+    cat "$response_headers" >&2
+    rm -f "$response_headers"
+    exit 1
+  fi
+
+  if ! awk -v origin="$origin" '
+    BEGIN { found = 0 }
+    tolower($0) ~ /^access-control-allow-origin:/ {
+      value = $0
+      sub(/^[^:]+:[[:space:]]*/, "", value)
+      sub(/\r$/, "", value)
+      if (value == origin) found = 1
+    }
+    END { exit found ? 0 : 1 }
+  ' "$response_headers"; then
+    echo "CORS preflight did not allow origin ${origin}" >&2
+    cat "$response_headers" >&2
+    rm -f "$response_headers"
+    exit 1
+  fi
+
+  rm -f "$response_headers"
+}
+
+check_cors_origin "${FRONTEND_BASE_URL%/}"
+
 api_request() {
   local method="$1"
   local path="$2"

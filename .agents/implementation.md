@@ -474,7 +474,8 @@ Minimum recurring verification:
 - [ ] Production domain configured.
   - Prepared `backend/scripts/verify_launch_readiness.sh` to verify production
     and preview health URLs, `NEXT_PUBLIC_API_URL`, and Firebase web config
-    environment values before launch.
+    environment values before launch. It also sends a live CORS preflight from
+    the production frontend origin to the backend health endpoint.
 
 ### Observability
 
