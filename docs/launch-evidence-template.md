@@ -189,7 +189,7 @@ For each active production shop:
 - Evidence:
   - [ ] Active products have production descriptions.
   - [ ] Active products have non-placeholder HTTPS image URLs.
-  - [ ] Product image URLs are reachable.
+  - [ ] Every active product image URL is reachable.
   - [ ] Storefront product cards render product images.
 
 ### Backups

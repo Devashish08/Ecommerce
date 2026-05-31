@@ -424,14 +424,9 @@ SELECT product_slug || E'\t' || image_url
 FROM (
   SELECT p.slug AS product_slug, img.image_url
   FROM products p
-  CROSS JOIN LATERAL (
-    SELECT image_url
-    FROM jsonb_array_elements_text(p.images) WITH ORDINALITY AS image_values(image_url, sort_order)
-    ORDER BY sort_order
-    LIMIT 1
-  ) img
+  CROSS JOIN LATERAL jsonb_array_elements_text(p.images) WITH ORDINALITY AS img(image_url, sort_order)
   WHERE p.is_active = TRUE
-  ORDER BY p.slug, img.image_url
+  ORDER BY p.slug, img.sort_order
 ) checked_images;
 SQL
 
@@ -457,13 +452,14 @@ done <"$product_images_file"
 rm -f "$product_images_file"
 
 if (( checked_images < active_products )); then
-  echo "Checked ${checked_images} product image URLs for ${active_products} active products; each active product must have a reachable image" >&2
+  echo "Checked ${checked_images} product image URLs for ${active_products} active products; each active product must have at least one reachable image" >&2
   exit 1
 fi
 
-printf '{"event":"launch_readiness_verified","frontend":"%s","backend":"%s","preview":"%s","active_shops":%s,"active_products":%s}\n' \
+printf '{"event":"launch_readiness_verified","frontend":"%s","backend":"%s","preview":"%s","active_shops":%s,"active_products":%s,"checked_product_images":%s}\n' \
   "$FRONTEND_BASE_URL" \
   "$BACKEND_BASE_URL" \
   "$PREVIEW_BASE_URL" \
   "$active_shops" \
-  "$active_products"
+  "$active_products" \
+  "$checked_images"
