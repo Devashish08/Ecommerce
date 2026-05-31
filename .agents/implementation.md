@@ -430,12 +430,15 @@ End-to-end tests:
 - [x] Add product to cart.
 - [x] Checkout as guest.
 - [x] View guest order detail.
-- [ ] Login customer.
-- [ ] Checkout as logged-in customer.
-- [ ] Admin updates order status.
-- [ ] Customer sees status update.
-- [ ] Admin product CRUD.
-- [ ] Admin settings affect checkout.
+- [x] Login customer.
+- [x] Checkout as logged-in customer.
+- [x] Admin updates order status.
+- [x] Customer sees status update.
+- [x] Admin product CRUD.
+- [x] Admin settings affect checkout.
+  - Verified locally with `backend/scripts/smoke_mvp_api.sh` against the
+    migrated/seeded Postgres database and backend running with
+    `DEV_AUTH_ENABLED=true`.
 
 Minimum recurring verification:
 

@@ -38,6 +38,21 @@ func TestLoadRequiresProductionFirebaseProject(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsProductionDevAuth(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("ENV", "production")
+	t.Setenv("CORS_ALLOW_ORIGINS", "https://shop.example")
+	t.Setenv("FIREBASE_PROJECT_ID", "project")
+	t.Setenv("DEV_AUTH_ENABLED", "true")
+	t.Setenv("CLOUDINARY_CLOUD_NAME", "cloud")
+	t.Setenv("CLOUDINARY_API_KEY", "key")
+	t.Setenv("CLOUDINARY_API_SECRET", "secret")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("expected production dev auth error")
+	}
+}
+
 func TestLoadRequiresProductionCloudinaryCredentials(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://example")
 	t.Setenv("ENV", "production")
@@ -49,6 +64,20 @@ func TestLoadRequiresProductionCloudinaryCredentials(t *testing.T) {
 
 	if _, err := Load(); err == nil {
 		t.Fatal("expected production Cloudinary credentials error")
+	}
+}
+
+func TestLoadDevelopmentDevAuth(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("ENV", "development")
+	t.Setenv("DEV_AUTH_ENABLED", "true")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !cfg.DevAuthEnabled {
+		t.Fatal("expected DevAuthEnabled")
 	}
 }
 

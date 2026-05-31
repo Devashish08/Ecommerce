@@ -105,6 +105,18 @@ set +a
 go run ./cmd/server
 ```
 
+For local API smoke tests without real Firebase credentials, run the backend
+with `DEV_AUTH_ENABLED=true`. This mode accepts only `dev:` bearer tokens and
+is rejected by config when `ENV=production`.
+
+```bash
+cd backend
+set -a
+source .env
+set +a
+DEV_AUTH_ENABLED=true go run ./cmd/server
+```
+
 If local Go is unavailable, use Docker from the repo root:
 
 ```bash
@@ -140,6 +152,17 @@ cd backend && go test ./...
 cd frontend && npm run lint
 cd frontend && npm run build
 ```
+
+Authenticated local MVP API smoke, with the backend already running in
+development mode with `DEV_AUTH_ENABLED=true`:
+
+```bash
+./backend/scripts/smoke_mvp_api.sh
+```
+
+This smoke verifies dev customer login, logged-in checkout, admin status update,
+customer order status visibility, admin product CRUD, and checkout totals from
+admin shop settings.
 
 ## Production Runbooks
 

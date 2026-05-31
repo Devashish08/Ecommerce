@@ -21,6 +21,7 @@ type Config struct {
 
 	// Auth
 	FirebaseProjectID string
+	DevAuthEnabled    bool
 
 	// Image uploads
 	CloudinaryCloudName    string
@@ -64,6 +65,7 @@ func Load() (Config, error) {
 	}
 
 	cfg.FirebaseProjectID = strings.TrimSpace(os.Getenv("FIREBASE_PROJECT_ID"))
+	cfg.DevAuthEnabled = readBoolEnv("DEV_AUTH_ENABLED", false)
 	// Firebase is required for protected endpoints, but the service can still boot without it for health checks.
 
 	cfg.CloudinaryCloudName = strings.TrimSpace(os.Getenv("CLOUDINARY_CLOUD_NAME"))
@@ -89,6 +91,9 @@ func Load() (Config, error) {
 		if cfg.FirebaseProjectID == "" {
 			return Config{}, errors.New("FIREBASE_PROJECT_ID is required in production")
 		}
+		if cfg.DevAuthEnabled {
+			return Config{}, errors.New("DEV_AUTH_ENABLED must be false in production")
+		}
 		if cfg.CloudinaryCloudName == "" || cfg.CloudinaryAPIKey == "" || cfg.CloudinaryAPISecret == "" {
 			return Config{}, errors.New("Cloudinary credentials are required in production")
 		}
@@ -111,6 +116,21 @@ func readIntEnv(key string, fallback int) int {
 		return fallback
 	}
 	return v
+}
+
+func readBoolEnv(key string, fallback bool) bool {
+	raw := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	if raw == "" {
+		return fallback
+	}
+	switch raw {
+	case "1", "true", "yes", "y", "on":
+		return true
+	case "0", "false", "no", "n", "off":
+		return false
+	default:
+		return fallback
+	}
 }
 
 func parseLogLevel(v string) slog.Level {

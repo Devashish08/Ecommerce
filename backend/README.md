@@ -42,6 +42,16 @@
 6) Run server:
 - `go run ./cmd/server`
 
+7) Optional local authenticated smoke:
+- Start the server with `DEV_AUTH_ENABLED=true` in development only:
+  - `DEV_AUTH_ENABLED=true go run ./cmd/server`
+- From the repo root, run:
+  - `./backend/scripts/smoke_mvp_api.sh`
+- This verifies dev customer login, logged-in checkout, admin order status
+  update, customer-visible status update, admin product CRUD, and admin
+  settings affecting checkout totals.
+- `DEV_AUTH_ENABLED=true` is rejected when `ENV=production`.
+
 ## API base
 - `http://localhost:${PORT}/api`
 

@@ -50,18 +50,21 @@ func main() {
 		_ = db.Close()
 	}()
 
-	var firebaseVerifier *auth.FirebaseVerifier
-	if cfg.FirebaseProjectID != "" {
+	var verifier auth.IDTokenVerifier
+	if cfg.DevAuthEnabled {
+		verifier = auth.NewDevVerifier()
+		slog.Warn("development auth verifier enabled; do not use in production")
+	} else if cfg.FirebaseProjectID != "" {
 		v, err := auth.NewFirebaseVerifier(context.Background(), cfg.FirebaseProjectID)
 		if err != nil {
 			slog.Warn("firebase verifier not configured; auth endpoints will fail until fixed", "error", err)
 		} else {
-			firebaseVerifier = v
+			verifier = v
 		}
 	} else {
 		slog.Warn("FIREBASE_PROJECT_ID not set; auth endpoints will fail until fixed")
 	}
-	authService := auth.NewService(db, firebaseVerifier)
+	authService := auth.NewService(db, verifier)
 
 	router, err := api.NewRouter(api.RouterDeps{
 		Config:      cfg,

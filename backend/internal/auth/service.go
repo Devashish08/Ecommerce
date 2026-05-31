@@ -69,17 +69,17 @@ WITH upsert AS (
   INSERT INTO users (firebase_uid, phone, email, name)
   VALUES ($1, NULLIF($2, ''), NULLIF($3, ''), NULLIF($4, ''))
   ON CONFLICT (firebase_uid) DO UPDATE SET
-    phone = EXCLUDED.phone,
-    email = EXCLUDED.email,
-    name = EXCLUDED.name,
+    phone = COALESCE(EXCLUDED.phone, users.phone),
+    email = COALESCE(EXCLUDED.email, users.email),
+    name = COALESCE(EXCLUDED.name, users.name),
     updated_at = NOW()
-  WHERE users.phone IS DISTINCT FROM EXCLUDED.phone
-     OR users.email IS DISTINCT FROM EXCLUDED.email
-     OR users.name IS DISTINCT FROM EXCLUDED.name
-  RETURNING id::text, firebase_uid, COALESCE(phone, ''), COALESCE(email, ''), COALESCE(name, ''), role, preferred_language,
-            created_at::text, updated_at::text
+  WHERE users.phone IS DISTINCT FROM COALESCE(EXCLUDED.phone, users.phone)
+     OR users.email IS DISTINCT FROM COALESCE(EXCLUDED.email, users.email)
+     OR users.name IS DISTINCT FROM COALESCE(EXCLUDED.name, users.name)
+  RETURNING id::text, firebase_uid, COALESCE(phone, '') AS phone, COALESCE(email, '') AS email, COALESCE(name, '') AS name,
+            role, preferred_language, created_at::text, updated_at::text
 )
-SELECT id::text, firebase_uid, COALESCE(phone, ''), COALESCE(email, ''), COALESCE(name, ''), role, preferred_language,
+SELECT id::text, firebase_uid, phone, email, name, role, preferred_language,
        created_at::text, updated_at::text
 FROM upsert
 UNION ALL
