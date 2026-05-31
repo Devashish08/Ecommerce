@@ -386,7 +386,7 @@ Acceptance:
 Acceptance:
 
 - [x] Unauthorized requests fail.
-- [ ] Shop admin cannot access another shop by changing IDs.
+- [x] Shop admin cannot access another shop by changing IDs.
 - [x] Production config fails closed on missing critical secrets.
 - [x] Audit logs exist for important admin mutations.
 
@@ -407,7 +407,7 @@ Backend tests:
 - [ ] Guest order token access.
 - [ ] Order cancellation rules.
 - [ ] Admin status transitions.
-- [ ] Admin CRUD shop isolation.
+- [x] Admin CRUD shop isolation.
 - [x] Super-admin role checks.
 
 Frontend tests:

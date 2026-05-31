@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"ecommerce/backend/internal/auth"
 	"ecommerce/backend/internal/config"
 	"ecommerce/backend/internal/middleware"
 
@@ -16,7 +15,7 @@ import (
 type RouterDeps struct {
 	Config      config.Config
 	DB          *sql.DB
-	AuthService *auth.Service
+	AuthService middleware.AuthService
 }
 
 func NewRouter(deps RouterDeps) (*gin.Engine, error) {
