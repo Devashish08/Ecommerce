@@ -18,8 +18,22 @@ function requireHostedEnv(name: string): string {
 
 if (hostedFrontendBuild) {
   const apiUrl = requireHostedEnv("NEXT_PUBLIC_API_URL");
-  if (!apiUrl.startsWith("https://")) {
-    throw new Error("NEXT_PUBLIC_API_URL must start with https:// for hosted frontend builds");
+  const parsedApiUrl = new URL(apiUrl);
+  if (parsedApiUrl.protocol !== "https:") {
+    throw new Error("NEXT_PUBLIC_API_URL must use https:// for hosted frontend builds");
+  }
+  if (parsedApiUrl.pathname.replace(/\/$/, "") !== "/api") {
+    throw new Error("NEXT_PUBLIC_API_URL must point to the backend /api base for hosted frontend builds");
+  }
+  if (
+    parsedApiUrl.hostname === "localhost" ||
+    parsedApiUrl.hostname.startsWith("127.") ||
+    parsedApiUrl.hostname === "0.0.0.0" ||
+    parsedApiUrl.hostname.startsWith("10.") ||
+    parsedApiUrl.hostname.startsWith("192.168.") ||
+    /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(parsedApiUrl.hostname)
+  ) {
+    throw new Error("NEXT_PUBLIC_API_URL must not point to a local or private host for hosted frontend builds");
   }
 
   [

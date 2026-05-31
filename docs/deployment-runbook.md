@@ -121,7 +121,8 @@ hosting provider.
 Vercel preview and production builds validate these values automatically through
 `VERCEL_ENV`. Set `REQUIRE_FRONTEND_HOSTED_ENV=true` on non-Vercel hosts to make
 the Next.js build fail closed when required public config is missing,
-placeholder, or insecure.
+placeholder, or insecure. The API URL must use HTTPS, point to the backend
+`/api` base, and not use a local or private host.
 
 Frontend release checks:
 

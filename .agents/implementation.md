@@ -488,6 +488,8 @@ Minimum recurring verification:
   - Hosted frontend builds now fail closed when preview/production API URL or
     Firebase public config is missing, placeholder, or insecure. Vercel uses
     `VERCEL_ENV`; equivalent hosts should set `REQUIRE_FRONTEND_HOSTED_ENV=true`.
+    The build guard requires `NEXT_PUBLIC_API_URL` to use HTTPS, point at the
+    backend `/api` base, and avoid local/private hosts.
 - [x] Build command succeeds.
 - [ ] Preview environment works.
 - [ ] Production domain configured.
