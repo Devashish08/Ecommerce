@@ -81,9 +81,8 @@ export default function AdminOrdersPage() {
       const response = await adminApi.getOrders(params);
 
       if (response.success && response.data) {
-        // Backend returns Order[] directly, no pagination currently
-        setOrders(response.data);
-        setPagination(null);
+        setOrders(response.data.items);
+        setPagination(response.data.pagination);
       } else {
         toast.error(response.error?.message || 'Failed to fetch orders');
       }
@@ -130,6 +129,10 @@ export default function AdminOrdersPage() {
 
   const getItemCount = (order: Order) => {
     return order.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+  };
+
+  const canCancel = (order: Order) => {
+    return ['pending', 'confirmed', 'processing'].includes(order.status);
   };
 
   if (isLoading && orders.length === 0) {
@@ -254,6 +257,7 @@ export default function AdminOrdersPage() {
                       <OrderStatusSelect
                         orderId={order.id}
                         currentStatus={order.status}
+                        deliveryMethod={order.delivery_method}
                         onStatusChange={(newStatus) =>
                           handleStatusChange(order.id, newStatus)
                         }
@@ -296,8 +300,7 @@ export default function AdminOrdersPage() {
                             <CheckCircle className="h-4 w-4" />
                           </Button>
                         )}
-                        {order.status !== 'cancelled' &&
-                          order.status !== 'delivered' && (
+                        {canCancel(order) && (
                             <Button
                               variant="ghost"
                               size="icon-sm"

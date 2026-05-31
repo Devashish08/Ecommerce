@@ -245,13 +245,13 @@ Acceptance:
 
 ### Order Management
 
-- [ ] Review allowed status transitions against architecture.
-- [ ] Ensure admin cancellation restores stock once.
+- [x] Review allowed status transitions against architecture.
+- [x] Ensure admin cancellation restores stock once.
 - [ ] Add payment collection state for COD and pay-at-store.
 - [ ] Add printable order/packing slip view that includes shop/customer/order
   details.
 - [ ] Ensure customer order timeline matches pickup vs delivery flows.
-- [ ] Add backend tests for status transitions.
+- [x] Add backend tests for status transitions.
 
 Acceptance:
 

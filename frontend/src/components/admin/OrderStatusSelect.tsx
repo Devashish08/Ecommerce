@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Select,
   SelectContent,
@@ -11,11 +11,12 @@ import {
 import { adminApi } from '@/lib/api';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { toast } from 'sonner';
-import type { OrderStatus } from '@/types';
+import type { DeliveryMethod, OrderStatus } from '@/types';
 
 interface OrderStatusSelectProps {
   orderId: string;
   currentStatus: OrderStatus;
+  deliveryMethod?: DeliveryMethod;
   onStatusChange?: (newStatus: OrderStatus) => void;
   disabled?: boolean;
 }
@@ -31,14 +32,47 @@ const statusOptions: { value: OrderStatus; label: string }[] = [
   { value: 'cancelled', label: 'Cancelled' },
 ];
 
+function allowedNextStatuses(
+  currentStatus: OrderStatus,
+  deliveryMethod?: DeliveryMethod
+): OrderStatus[] {
+  if (!deliveryMethod) {
+    return statusOptions.map((option) => option.value);
+  }
+
+  const flow: OrderStatus[] =
+    deliveryMethod === 'pickup'
+      ? ['pending', 'confirmed', 'processing', 'ready', 'delivered']
+      : ['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered'];
+
+  const currentIndex = flow.indexOf(currentStatus);
+  const next: OrderStatus[] = [currentStatus];
+  if (currentIndex >= 0 && currentIndex < flow.length - 1) {
+    next.push(flow[currentIndex + 1]);
+  }
+  if (['pending', 'confirmed', 'processing'].includes(currentStatus)) {
+    next.push('cancelled');
+  }
+  return next;
+}
+
 export function OrderStatusSelect({
   orderId,
   currentStatus,
+  deliveryMethod,
   onStatusChange,
   disabled = false,
 }: OrderStatusSelectProps) {
   const [isUpdating, setIsUpdating] = useState(false);
   const [status, setStatus] = useState<OrderStatus>(currentStatus);
+  const visibleStatusOptions = useMemo(() => {
+    const allowed = new Set(allowedNextStatuses(status, deliveryMethod));
+    return statusOptions.filter((option) => allowed.has(option.value));
+  }, [deliveryMethod, status]);
+
+  useEffect(() => {
+    setStatus(currentStatus);
+  }, [currentStatus]);
 
   const handleStatusChange = async (newStatus: OrderStatus) => {
     if (newStatus === status) return;
@@ -79,7 +113,7 @@ export function OrderStatusSelect({
           )}
         </SelectTrigger>
         <SelectContent>
-          {statusOptions.map((option) => (
+          {visibleStatusOptions.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}
             </SelectItem>

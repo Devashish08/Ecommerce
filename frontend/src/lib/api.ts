@@ -303,6 +303,11 @@ type ProductListResponse = {
   pagination: PaginatedResponse<Product>['pagination'];
 };
 
+type OrderListResponse = {
+  orders: Order[];
+  pagination: PaginatedResponse<Order>['pagination'];
+};
+
 type CategoryProductsResponse = {
   category: Category;
   products: Product[];
@@ -596,16 +601,18 @@ export const adminApi = {
     api.put<Category>(`/admin/categories/${id}`, data, true),
   deleteCategory: (id: string) => api.delete<void>(`/admin/categories/${id}`, true),
 
-  // Orders - returns { orders: [...] }
-  getOrders: async (params?: URLSearchParams): Promise<ApiResponse<Order[]>> => {
-    const response = await api.get<{ orders: Order[] }>(
+  getOrders: async (params?: URLSearchParams): Promise<ApiResponse<PaginatedResponse<Order>>> => {
+    const response = await api.get<OrderListResponse>(
       `/admin/orders${params ? `?${params}` : ''}`,
       true
     );
     if (response.success && response.data) {
       return {
         success: true,
-        data: response.data.orders,
+        data: {
+          items: response.data.orders,
+          pagination: response.data.pagination,
+        },
         error: null,
       };
     }

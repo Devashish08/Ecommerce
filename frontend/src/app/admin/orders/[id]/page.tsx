@@ -180,6 +180,7 @@ export default function AdminOrderDetailPage() {
                 <OrderStatusSelect
                   orderId={order.id}
                   currentStatus={order.status}
+                  deliveryMethod={order.delivery_method}
                   onStatusChange={handleStatusChange}
                 />
               </div>

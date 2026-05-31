@@ -850,22 +850,66 @@ func (s *Server) AdminListOrders(c *gin.Context) {
 		return
 	}
 
-	status := strings.TrimSpace(c.Query("status"))
+	page := clampInt(readIntQuery(c, "page", 1), 1, 10000)
+	limit := clampInt(readIntQuery(c, "limit", 50), 1, 100)
+	offset := (page - 1) * limit
 
-	query := `
+	status := strings.ToLower(strings.TrimSpace(c.Query("status")))
+	startDate := strings.TrimSpace(c.Query("start_date"))
+	endDate := strings.TrimSpace(c.Query("end_date"))
+
+	where := []string{"shop_id = $1"}
+	args := []interface{}{shopID}
+
+	if status != "" && status != "all" {
+		if !isKnownOrderStatus(status) {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid status", nil)
+			return
+		}
+		args = append(args, status)
+		where = append(where, fmt.Sprintf("status = $%d", len(args)))
+	}
+
+	if startDate != "" {
+		if _, err := time.Parse("2006-01-02", startDate); err != nil {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid start_date", nil)
+			return
+		}
+		args = append(args, startDate)
+		where = append(where, fmt.Sprintf("created_at >= $%d::date", len(args)))
+	}
+
+	if endDate != "" {
+		if _, err := time.Parse("2006-01-02", endDate); err != nil {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid end_date", nil)
+			return
+		}
+		args = append(args, endDate)
+		where = append(where, fmt.Sprintf("created_at < ($%d::date + INTERVAL '1 day')", len(args)))
+	}
+
+	whereSQL := strings.Join(where, " AND ")
+
+	var total int
+	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM orders WHERE %s", whereSQL)
+	if err := s.deps.DB.QueryRowContext(c.Request.Context(), countQuery, args...).Scan(&total); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to count orders", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	queryArgs := append(append([]interface{}{}, args...), limit, offset)
+	limitPlaceholder := fmt.Sprintf("$%d", len(queryArgs)-1)
+	offsetPlaceholder := fmt.Sprintf("$%d", len(queryArgs))
+	query := fmt.Sprintf(`
 SELECT id::text, order_number, status, total, payment_method, payment_status, delivery_method,
        COALESCE(guest_name, ''), COALESCE(guest_phone, ''), created_at::text
 FROM orders
-WHERE shop_id = $1
-`
-	args := []interface{}{shopID}
-	if status != "" {
-		args = append(args, status)
-		query += fmt.Sprintf(" AND status = $%d", len(args))
-	}
-	query += " ORDER BY created_at DESC LIMIT 500"
+WHERE %s
+ORDER BY created_at DESC
+LIMIT %s OFFSET %s
+`, whereSQL, limitPlaceholder, offsetPlaceholder)
 
-	rows, err := s.deps.DB.QueryContext(c.Request.Context(), query, args...)
+	rows, err := s.deps.DB.QueryContext(c.Request.Context(), query, queryArgs...)
 	if err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list orders", map[string]interface{}{"error": err.Error()})
 		return
@@ -899,7 +943,20 @@ WHERE shop_id = $1
 		return
 	}
 
-	httpapi.OK(c, gin.H{"orders": out})
+	totalPages := 0
+	if total > 0 {
+		totalPages = (total + limit - 1) / limit
+	}
+
+	httpapi.OK(c, gin.H{
+		"orders": out,
+		"pagination": gin.H{
+			"page":        page,
+			"limit":       limit,
+			"total":       total,
+			"total_pages": totalPages,
+		},
+	})
 }
 
 func (s *Server) AdminGetOrder(c *gin.Context) {
@@ -910,8 +967,8 @@ func (s *Server) AdminGetOrder(c *gin.Context) {
 	}
 
 	orderID := strings.TrimSpace(c.Param("id"))
-	if orderID == "" {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "order id is required", nil)
+	if orderID == "" || !isUUID(orderID) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid order id", nil)
 		return
 	}
 
@@ -985,8 +1042,8 @@ func (s *Server) AdminUpdateOrderStatus(c *gin.Context) {
 	}
 
 	orderID := strings.TrimSpace(c.Param("id"))
-	if orderID == "" {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "order id is required", nil)
+	if orderID == "" || !isUUID(orderID) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid order id", nil)
 		return
 	}
 
@@ -1009,15 +1066,14 @@ func (s *Server) AdminUpdateOrderStatus(c *gin.Context) {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var current string
+	var current, deliveryMethod, paymentStatus string
 	row := tx.QueryRowContext(ctx, `
-SELECT status, delivery_method
+SELECT status, delivery_method, payment_status
 FROM orders
 WHERE id = $1 AND shop_id = $2
 FOR UPDATE
 `, orderID, shopID)
-	var deliveryMethod string
-	if err := row.Scan(&current, &deliveryMethod); err != nil {
+	if err := row.Scan(&current, &deliveryMethod, &paymentStatus); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			httpapi.Fail(c, http.StatusNotFound, "ORDER_NOT_FOUND", "order not found", nil)
 			return
@@ -1026,32 +1082,18 @@ FOR UPDATE
 		return
 	}
 
-	if current == "delivered" || current == "cancelled" {
-		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "cannot change status after delivered/cancelled", map[string]interface{}{
-			"current": current,
+	if req.Status == "cancelled" && paymentStatus == "paid" {
+		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "paid orders cannot be cancelled without a refund workflow", map[string]interface{}{
+			"payment_status": paymentStatus,
 		})
 		return
 	}
 
-	if deliveryMethod == "pickup" && (req.Status == "shipped" || req.Status == "out_for_delivery") {
-		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "pickup orders cannot be shipped", map[string]interface{}{
-			"delivery_method": deliveryMethod,
-			"to":              req.Status,
-		})
-		return
-	}
-	if deliveryMethod == "delivery" && req.Status == "ready" {
-		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "delivery orders cannot be marked ready-for-pickup", map[string]interface{}{
-			"delivery_method": deliveryMethod,
-			"to":              req.Status,
-		})
-		return
-	}
-
-	if !isAllowedStatusTransition(current, req.Status) {
+	if !isAllowedStatusTransitionForDeliveryMethod(current, req.Status, deliveryMethod) {
 		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "invalid status transition", map[string]interface{}{
-			"from": current,
-			"to":   req.Status,
+			"delivery_method": deliveryMethod,
+			"from":            current,
+			"to":              req.Status,
 		})
 		return
 	}
@@ -1545,20 +1587,45 @@ WHERE id = $1 AND role = 'shop_admin'
 
 // --- helpers ---
 
-func isAllowedStatusTransition(from, to string) bool {
-	allowed := map[string]map[string]bool{
-		"pending":    {"confirmed": true, "cancelled": true},
-		"confirmed":  {"processing": true, "cancelled": true},
-		"processing": {"ready": true, "shipped": true, "cancelled": true},
-		"ready":      {"delivered": true},
-		"shipped":    {"out_for_delivery": true, "delivered": true},
-		"out_for_delivery": {
-			"delivered": true,
-		},
+func isKnownOrderStatus(status string) bool {
+	switch status {
+	case "pending", "confirmed", "processing", "ready", "shipped", "out_for_delivery", "delivered", "cancelled":
+		return true
+	default:
+		return false
 	}
+}
+
+func isAllowedStatusTransitionForDeliveryMethod(from, to, deliveryMethod string) bool {
 	if from == to {
 		return true
 	}
+
+	if to == "cancelled" {
+		return from == "pending" || from == "confirmed" || from == "processing"
+	}
+
+	var allowed map[string]map[string]bool
+	switch deliveryMethod {
+	case "pickup":
+		allowed = map[string]map[string]bool{
+			"pending":    {"confirmed": true},
+			"confirmed":  {"processing": true},
+			"processing": {"ready": true},
+			"ready":      {"delivered": true},
+		}
+	case "delivery":
+		allowed = map[string]map[string]bool{
+			"pending":          {"confirmed": true},
+			"confirmed":        {"processing": true},
+			"processing":       {"shipped": true},
+			"shipped":          {"out_for_delivery": true},
+			"out_for_delivery": {"delivered": true},
+		}
+	default:
+		return false
+	}
+
 	if next, ok := allowed[from]; ok {
 		return next[to]
 	}
