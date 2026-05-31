@@ -8,6 +8,11 @@ API. Use Vercel or another Next.js-capable service for the frontend.
 
 ## Backend API
 
+Repo deployment manifest:
+
+- `railway.json` builds `backend/Dockerfile`, starts `/ecommerce-api`, and uses
+  `/api/health` as the Railway health check.
+
 Build the API container from the repo root:
 
 ```bash
@@ -74,6 +79,11 @@ NAME="<owner-name>" \
 ## Frontend
 
 Deploy `frontend/` as the Next.js project root.
+
+Repo deployment manifest:
+
+- `frontend/vercel.json` sets the Vercel framework, install, build, and dev
+  commands for the frontend project root.
 
 Build command:
 
