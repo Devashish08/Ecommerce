@@ -29,20 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
-import type { DashboardStats, Order, Product } from '@/types';
-
-interface ExtendedDashboardStats extends DashboardStats {
-  // Extended stats (not currently in backend)
-  revenue_today?: number;
-  orders_this_week?: number;
-  orders_this_month?: number;
-  revenue_this_week?: number;
-  revenue_this_month?: number;
-  total_products?: number;
-  total_customers?: number;
-  recent_orders?: Order[];
-  low_stock_products?: Product[];
-}
+import type { DashboardStats } from '@/types';
 
 const orderStatusColors: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
   pending: 'secondary',
@@ -56,7 +43,7 @@ const orderStatusColors: Record<string, 'default' | 'secondary' | 'destructive' 
 };
 
 export default function AdminDashboardPage() {
-  const [stats, setStats] = useState<ExtendedDashboardStats | null>(null);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,7 +53,7 @@ export default function AdminDashboardPage() {
         setIsLoading(true);
         const response = await adminApi.getDashboard();
         if (response.success && response.data) {
-          setStats(response.data as ExtendedDashboardStats);
+          setStats(response.data);
         } else {
           setError(response.error?.message || 'Failed to load dashboard data');
         }

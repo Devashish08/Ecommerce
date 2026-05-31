@@ -28,48 +28,171 @@ func (s *Server) AdminDashboard(c *gin.Context) {
 
 	ctx := c.Request.Context()
 
-	var ordersToday int
+	var ordersToday, revenueToday, pending, ordersThisWeek, ordersThisMonth, revenueThisWeek, revenueThisMonth int
 	if err := s.deps.DB.QueryRowContext(ctx, `
-SELECT COUNT(*)
+SELECT
+  COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE)::int,
+  COALESCE(SUM(total) FILTER (WHERE created_at >= CURRENT_DATE AND status <> 'cancelled'), 0)::int,
+  COUNT(*) FILTER (WHERE status IN ('pending', 'confirmed', 'processing'))::int,
+  COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('week', NOW()))::int,
+  COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('month', NOW()))::int,
+  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('week', NOW()) AND status <> 'cancelled'), 0)::int,
+  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('month', NOW()) AND status <> 'cancelled'), 0)::int
 FROM orders
 WHERE shop_id = $1
-  AND created_at >= CURRENT_DATE
-`, shopID).Scan(&ordersToday); err != nil {
+`, shopID).Scan(&ordersToday, &revenueToday, &pending, &ordersThisWeek, &ordersThisMonth, &revenueThisWeek, &revenueThisMonth); err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load dashboard", map[string]interface{}{"error": err.Error()})
 		return
 	}
 
-	var pending int
+	var totalProducts, lowStock int
 	if err := s.deps.DB.QueryRowContext(ctx, `
-SELECT COUNT(*)
-FROM orders
-WHERE shop_id = $1
-  AND status IN ('pending', 'confirmed', 'processing')
-`, shopID).Scan(&pending); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load dashboard", map[string]interface{}{"error": err.Error()})
-		return
-	}
-
-	var lowStock int
-	if err := s.deps.DB.QueryRowContext(ctx, `
-SELECT COUNT(*)
+SELECT
+  COUNT(*) FILTER (WHERE is_active = TRUE)::int,
+  COUNT(*) FILTER (WHERE is_active = TRUE AND stock <= low_stock_threshold)::int
 FROM products
 WHERE shop_id = $1
-  AND is_active = TRUE
-  AND stock <= low_stock_threshold
-`, shopID).Scan(&lowStock); err != nil {
+`, shopID).Scan(&totalProducts, &lowStock); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load dashboard", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	var totalCustomers int
+	if err := s.deps.DB.QueryRowContext(ctx, `
+SELECT ((
+  SELECT COUNT(DISTINCT user_id)
+  FROM orders
+  WHERE shop_id = $1 AND user_id IS NOT NULL
+) + (
+  SELECT COUNT(DISTINCT guest_phone)
+  FROM orders
+  WHERE shop_id = $1 AND user_id IS NULL AND COALESCE(guest_phone, '') <> ''
+))::int
+`, shopID).Scan(&totalCustomers); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load dashboard", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	recentOrders, err := s.adminDashboardRecentOrders(ctx, shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load dashboard", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	lowStockProducts, err := s.adminDashboardLowStockProducts(ctx, shopID)
+	if err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load dashboard", map[string]interface{}{"error": err.Error()})
 		return
 	}
 
 	httpapi.OK(c, gin.H{
-		"orders_today":     ordersToday,
-		"pending_orders":   pending,
-		"low_stock_count":  lowStock,
-		"shop_id":          shopID,
-		"operational":      s.deps.Metrics.Snapshot(),
-		"generated_at_utc": time.Now().UTC().Format(time.RFC3339),
+		"orders_today":       ordersToday,
+		"revenue_today":      revenueToday,
+		"pending_orders":     pending,
+		"low_stock_count":    lowStock,
+		"orders_this_week":   ordersThisWeek,
+		"orders_this_month":  ordersThisMonth,
+		"revenue_this_week":  revenueThisWeek,
+		"revenue_this_month": revenueThisMonth,
+		"total_products":     totalProducts,
+		"total_customers":    totalCustomers,
+		"recent_orders":      recentOrders,
+		"low_stock_products": lowStockProducts,
+		"shop_id":            shopID,
+		"operational":        s.deps.Metrics.Snapshot(),
+		"generated_at_utc":   time.Now().UTC().Format(time.RFC3339),
 	})
+}
+
+func (s *Server) adminDashboardRecentOrders(ctx context.Context, shopID string) ([]gin.H, error) {
+	rows, err := s.deps.DB.QueryContext(ctx, `
+SELECT id::text, order_number, status, total, payment_method, payment_status, delivery_method,
+       COALESCE(guest_name, ''), COALESCE(guest_phone, ''), created_at::text
+FROM orders
+WHERE shop_id = $1
+ORDER BY created_at DESC
+LIMIT 5
+`, shopID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]gin.H, 0)
+	for rows.Next() {
+		var id, orderNumber, status, paymentMethod, paymentStatus, deliveryMethod, guestName, guestPhone, createdAt string
+		var total int
+		if err := rows.Scan(&id, &orderNumber, &status, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &guestName, &guestPhone, &createdAt); err != nil {
+			return nil, err
+		}
+		out = append(out, gin.H{
+			"id":              id,
+			"order_number":    orderNumber,
+			"status":          status,
+			"total":           total,
+			"payment_method":  paymentMethod,
+			"payment_status":  paymentStatus,
+			"delivery_method": deliveryMethod,
+			"guest_name":      guestName,
+			"guest_phone":     guestPhone,
+			"created_at":      createdAt,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return out, nil
+}
+
+func (s *Server) adminDashboardLowStockProducts(ctx context.Context, shopID string) ([]gin.H, error) {
+	rows, err := s.deps.DB.QueryContext(ctx, `
+SELECT id::text, COALESCE(category_id::text, ''), name, slug, COALESCE(description, ''),
+       price, COALESCE(compare_price, 0), images::text, stock, low_stock_threshold,
+       COALESCE(sku, ''), is_active, hide_when_out_of_stock, attributes::text,
+       created_at::text, updated_at::text
+FROM products
+WHERE shop_id = $1
+  AND is_active = TRUE
+  AND stock <= low_stock_threshold
+ORDER BY stock ASC, updated_at DESC
+LIMIT 5
+`, shopID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]gin.H, 0)
+	for rows.Next() {
+		p, err := scanAdminProduct(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, gin.H{
+			"id":                     p.ID,
+			"category_id":            p.CategoryID,
+			"name":                   p.Name,
+			"slug":                   p.Slug,
+			"description":            p.Description,
+			"price":                  p.Price,
+			"compare_price":          p.ComparePrice,
+			"images":                 p.Images,
+			"stock":                  p.Stock,
+			"low_stock_threshold":    p.LowStockThreshold,
+			"sku":                    p.SKU,
+			"is_active":              p.IsActive,
+			"hide_when_out_of_stock": p.HideWhenOutOfStock,
+			"attributes":             p.Attributes,
+			"created_at":             p.CreatedAt,
+			"updated_at":             p.UpdatedAt,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return out, nil
 }
 
 // --- Products ---

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -27,15 +28,34 @@ func TestAdminDashboardIncludesOperationalMetrics(t *testing.T) {
 	metricsForTest(metrics, "/api/shops/:slug/orders", http.MethodPost, http.StatusBadRequest)
 
 	expectUploadShopAdmin(mock)
-	mock.ExpectQuery("FROM orders").
+	mock.ExpectQuery("COUNT\\(\\*\\) FILTER").
 		WithArgs("10000000-0000-0000-0000-000000000001").
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
-	mock.ExpectQuery("FROM orders").
-		WithArgs("10000000-0000-0000-0000-000000000001").
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+		WillReturnRows(sqlmock.NewRows([]string{
+			"orders_today", "revenue_today", "pending_orders", "orders_this_week",
+			"orders_this_month", "revenue_this_week", "revenue_this_month",
+		}).AddRow(2, 15000, 1, 7, 20, 53000, 125000))
 	mock.ExpectQuery("FROM products").
 		WithArgs("10000000-0000-0000-0000-000000000001").
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(3))
+		WillReturnRows(sqlmock.NewRows([]string{"total_products", "low_stock_count"}).AddRow(12, 3))
+	mock.ExpectQuery("COUNT\\(DISTINCT user_id\\)").
+		WithArgs("10000000-0000-0000-0000-000000000001").
+		WillReturnRows(sqlmock.NewRows([]string{"total_customers"}).AddRow(5))
+	mock.ExpectQuery("ORDER BY created_at DESC").
+		WithArgs("10000000-0000-0000-0000-000000000001").
+		WillReturnRows(sqlmock.NewRows([]string{
+			"id", "order_number", "status", "total", "payment_method", "payment_status", "delivery_method",
+			"guest_name", "guest_phone", "created_at",
+		}).AddRow("50000000-0000-0000-0000-000000000001", "GG-0001", "pending", 15000, "cod", "pending", "delivery", "Dev Customer", "9876543210", "2026-05-31 10:00:00+00"))
+	mock.ExpectQuery("ORDER BY stock ASC").
+		WithArgs("10000000-0000-0000-0000-000000000001").
+		WillReturnRows(sqlmock.NewRows([]string{
+			"id", "category_id", "name", "slug", "description", "price", "compare_price", "images",
+			"stock", "low_stock_threshold", "sku", "is_active", "hide_when_out_of_stock",
+			"attributes", "created_at", "updated_at",
+		}).AddRow(
+			"30000000-0000-0000-0000-000000000001", "", "Widget", "widget", "Description", 1000, 0, `["https://placehold.co/100x100"]`,
+			2, 5, "SKU-1", true, false, `{}`, "2026-05-31 10:00:00+00", "2026-05-31 10:00:00+00",
+		))
 
 	router, err := NewRouter(RouterDeps{
 		Config:  config.Config{CORSAllowOrigins: []string{"*"}},
@@ -66,6 +86,31 @@ func TestAdminDashboardIncludesOperationalMetrics(t *testing.T) {
 	}
 	if !strings.Contains(res.Body.String(), `"order_creation_failures":1`) {
 		t.Fatalf("expected order creation failure count in response: %s", res.Body.String())
+	}
+
+	var out struct {
+		Data struct {
+			OrdersToday      int           `json:"orders_today"`
+			RevenueToday     int           `json:"revenue_today"`
+			OrdersThisWeek   int           `json:"orders_this_week"`
+			RevenueThisMonth int           `json:"revenue_this_month"`
+			TotalProducts    int           `json:"total_products"`
+			TotalCustomers   int           `json:"total_customers"`
+			RecentOrders     []interface{} `json:"recent_orders"`
+			LowStockProducts []interface{} `json:"low_stock_products"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &out); err != nil {
+		t.Fatalf("unmarshal dashboard response: %v", err)
+	}
+	if out.Data.OrdersToday != 2 || out.Data.RevenueToday != 15000 || out.Data.OrdersThisWeek != 7 || out.Data.RevenueThisMonth != 125000 {
+		t.Fatalf("unexpected order dashboard metrics: %+v", out.Data)
+	}
+	if out.Data.TotalProducts != 12 || out.Data.TotalCustomers != 5 {
+		t.Fatalf("unexpected catalog/customer metrics: %+v", out.Data)
+	}
+	if len(out.Data.RecentOrders) != 1 || len(out.Data.LowStockProducts) != 1 {
+		t.Fatalf("expected recent order and low stock product in dashboard: %+v", out.Data)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)

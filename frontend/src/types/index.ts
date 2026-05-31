@@ -244,8 +244,17 @@ export interface OperationalMetrics {
 
 export interface DashboardStats {
   orders_today: number;
+  revenue_today: number;
   pending_orders: number;
   low_stock_count: number;
+  orders_this_week: number;
+  orders_this_month: number;
+  revenue_this_week: number;
+  revenue_this_month: number;
+  total_products: number;
+  total_customers: number;
+  recent_orders: Order[];
+  low_stock_products: Product[];
   shop_id: string;
   generated_at_utc: string;
   operational?: OperationalMetrics;
