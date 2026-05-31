@@ -460,6 +460,7 @@ Minimum recurring verification:
     production provider confirmations, production database checks, and live
     health checks are supplied. Use `docs/launch-evidence-template.md` to
     capture final provider evidence before checking live deployment items.
+    Added `backend/.env.production.example` as the provider-secret checklist.
 - [x] Explicit CORS origins configured.
 - [x] Health check enabled.
 - [x] Logs structured and searchable.
@@ -477,7 +478,9 @@ Minimum recurring verification:
     and preview health URLs, `NEXT_PUBLIC_API_URL`, and Firebase web config
     environment values before launch. It also sends a live CORS preflight from
     the production frontend origin to the backend health endpoint and checks
-    each active shop page on the production storefront domain.
+    each active shop page on the production storefront domain. Added
+    `frontend/.env.production.example` as the frontend provider environment
+    checklist.
 
 ### Observability
 

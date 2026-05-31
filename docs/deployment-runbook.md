@@ -38,6 +38,10 @@ CLOUDINARY_UPLOAD_FOLDER=ecommerce
 LOG_LEVEL=info
 ```
 
+Use `backend/.env.production.example` as the provider-secret checklist. It is
+a template only; real values belong in the deployment provider, not in the
+repository.
+
 Service requirements:
 
 - Health check: `GET /api/health`.
@@ -105,6 +109,10 @@ NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=<project>.appspot.com
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=<sender-id>
 NEXT_PUBLIC_FIREBASE_APP_ID=<app-id>
 ```
+
+Use `frontend/.env.production.example` as the frontend provider environment
+checklist. Real production values must be configured in Vercel or the chosen
+hosting provider.
 
 Frontend release checks:
 

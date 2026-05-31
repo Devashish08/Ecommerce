@@ -27,6 +27,15 @@ require_https_url() {
   fi
 }
 
+require_real_value() {
+  local name="$1"
+  require_env "$name"
+  if [[ "${!name}" =~ \<|\>|your_|example|placeholder ]]; then
+    echo "${name} still contains a placeholder value" >&2
+    exit 1
+  fi
+}
+
 for binary in curl jq psql; do
   if ! command -v "$binary" >/dev/null 2>&1; then
     echo "${binary} is required" >&2
@@ -46,11 +55,22 @@ require_env NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
 require_env NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
 require_env NEXT_PUBLIC_FIREBASE_APP_ID
 require_env SUPER_ADMIN_ID_TOKEN
-SHOP_ADMIN_ID_TOKENS="${SHOP_ADMIN_ID_TOKENS:-${SHOP_ADMIN_ID_TOKEN:-}}"
-if [[ -z "$SHOP_ADMIN_ID_TOKENS" ]]; then
-  echo "SHOP_ADMIN_ID_TOKENS is required" >&2
-  exit 1
-fi
+require_env SHOP_ADMIN_ID_TOKENS
+SHOP_ADMIN_ID_TOKENS="${SHOP_ADMIN_ID_TOKENS}"
+
+require_real_value DATABASE_URL
+require_real_value FRONTEND_BASE_URL
+require_real_value BACKEND_BASE_URL
+require_real_value NEXT_PUBLIC_API_URL
+require_real_value PREVIEW_BASE_URL
+require_real_value NEXT_PUBLIC_FIREBASE_API_KEY
+require_real_value NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+require_real_value NEXT_PUBLIC_FIREBASE_PROJECT_ID
+require_real_value NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+require_real_value NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+require_real_value NEXT_PUBLIC_FIREBASE_APP_ID
+require_real_value SUPER_ADMIN_ID_TOKEN
+require_real_value SHOP_ADMIN_ID_TOKENS
 
 require_true RAILWAY_SERVICE_CONFIGURED
 require_true PRODUCTION_POSTGRES_CONFIGURED
