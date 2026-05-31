@@ -13,6 +13,10 @@ type Config struct {
 	Port        int
 	DatabaseURL string
 
+	DatabaseMaxOpenConns          int
+	DatabaseMaxIdleConns          int
+	DatabaseConnMaxLifetimeMinute int
+
 	Env string
 
 	// Auth
@@ -37,6 +41,21 @@ func Load() (Config, error) {
 	cfg.DatabaseURL = strings.TrimSpace(os.Getenv("DATABASE_URL"))
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
+	}
+	cfg.DatabaseMaxOpenConns = readIntEnv("DATABASE_MAX_OPEN_CONNS", 25)
+	cfg.DatabaseMaxIdleConns = readIntEnv("DATABASE_MAX_IDLE_CONNS", 25)
+	cfg.DatabaseConnMaxLifetimeMinute = readIntEnv("DATABASE_CONN_MAX_LIFETIME_MINUTES", 30)
+	if cfg.DatabaseMaxOpenConns <= 0 {
+		return Config{}, errors.New("DATABASE_MAX_OPEN_CONNS must be positive")
+	}
+	if cfg.DatabaseMaxIdleConns < 0 {
+		return Config{}, errors.New("DATABASE_MAX_IDLE_CONNS cannot be negative")
+	}
+	if cfg.DatabaseMaxIdleConns > cfg.DatabaseMaxOpenConns {
+		return Config{}, errors.New("DATABASE_MAX_IDLE_CONNS cannot exceed DATABASE_MAX_OPEN_CONNS")
+	}
+	if cfg.DatabaseConnMaxLifetimeMinute <= 0 {
+		return Config{}, errors.New("DATABASE_CONN_MAX_LIFETIME_MINUTES must be positive")
 	}
 
 	cfg.Env = strings.ToLower(strings.TrimSpace(os.Getenv("ENV")))

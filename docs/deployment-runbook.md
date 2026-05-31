@@ -25,6 +25,9 @@ Required production environment:
 ENV=production
 PORT=8080
 DATABASE_URL=<production-postgres-url>
+DATABASE_MAX_OPEN_CONNS=25
+DATABASE_MAX_IDLE_CONNS=25
+DATABASE_CONN_MAX_LIFETIME_MINUTES=30
 FIREBASE_PROJECT_ID=<firebase-project-id>
 GOOGLE_APPLICATION_CREDENTIALS=<mounted-service-account-path>
 CORS_ALLOW_ORIGINS=https://<frontend-domain>,https://<admin-domain>

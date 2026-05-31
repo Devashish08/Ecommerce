@@ -54,6 +54,9 @@ func TestLoadRequiresProductionCloudinaryCredentials(t *testing.T) {
 
 func TestLoadProductionConfig(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("DATABASE_MAX_OPEN_CONNS", "12")
+	t.Setenv("DATABASE_MAX_IDLE_CONNS", "6")
+	t.Setenv("DATABASE_CONN_MAX_LIFETIME_MINUTES", "15")
 	t.Setenv("ENV", "production")
 	t.Setenv("CORS_ALLOW_ORIGINS", "https://shop.example,https://admin.example")
 	t.Setenv("FIREBASE_PROJECT_ID", "project")
@@ -70,5 +73,24 @@ func TestLoadProductionConfig(t *testing.T) {
 	}
 	if len(cfg.CORSAllowOrigins) != 2 {
 		t.Fatalf("CORSAllowOrigins length = %d", len(cfg.CORSAllowOrigins))
+	}
+	if cfg.DatabaseMaxOpenConns != 12 {
+		t.Fatalf("DatabaseMaxOpenConns = %d", cfg.DatabaseMaxOpenConns)
+	}
+	if cfg.DatabaseMaxIdleConns != 6 {
+		t.Fatalf("DatabaseMaxIdleConns = %d", cfg.DatabaseMaxIdleConns)
+	}
+	if cfg.DatabaseConnMaxLifetimeMinute != 15 {
+		t.Fatalf("DatabaseConnMaxLifetimeMinute = %d", cfg.DatabaseConnMaxLifetimeMinute)
+	}
+}
+
+func TestLoadRejectsInvalidDatabasePoolConfig(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("DATABASE_MAX_OPEN_CONNS", "2")
+	t.Setenv("DATABASE_MAX_IDLE_CONNS", "3")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("expected invalid database pool config error")
 	}
 }

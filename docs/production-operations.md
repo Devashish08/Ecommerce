@@ -59,6 +59,19 @@ Backup health checks:
 - Record restore-drill date, backup timestamp, restore target, operator, and
   verification result.
 
+## PostgreSQL Connection Pool
+
+The API reads database pool limits from environment variables:
+
+- `DATABASE_MAX_OPEN_CONNS`
+- `DATABASE_MAX_IDLE_CONNS`
+- `DATABASE_CONN_MAX_LIFETIME_MINUTES`
+
+Set these below the managed PostgreSQL plan's maximum connection count, leaving
+headroom for migrations, admin tools, provider maintenance connections, and
+restore verification. Do not increase API replicas without recalculating the
+total possible open connections across all replicas.
+
 ## Restore Procedure
 
 1. Pause writes by putting the API in maintenance mode or stopping the API.
