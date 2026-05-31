@@ -222,7 +222,7 @@ Acceptance:
   ownership.
 - [x] Decide whether deleting product hard-deletes or deactivates when it has
   order history.
-- [ ] Add product policy/warranty fields if required for launch.
+- [x] Add product policy/warranty fields if required for launch.
 
 Acceptance:
 

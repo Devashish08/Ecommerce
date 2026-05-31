@@ -5,6 +5,7 @@ const validProductForm: ProductFormData = {
   name: 'Widget',
   slug: 'widget',
   description: '',
+  attributes: '',
   price: '100.00',
   compare_price: '',
   stock: '10',
@@ -37,5 +38,13 @@ describe('validateProductFormData', () => {
       category_id: 'Category is required',
     });
   });
-});
 
+  it('rejects invalid attributes JSON', () => {
+    expect(validateProductFormData({
+      ...validProductForm,
+      attributes: '["warranty"]',
+    })).toEqual({
+      attributes: 'Attributes must be a valid JSON object',
+    });
+  });
+});

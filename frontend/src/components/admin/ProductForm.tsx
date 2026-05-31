@@ -29,6 +29,7 @@ export interface ProductFormData {
   name: string;
   slug: string;
   description: string;
+  attributes: string;
   price: string;
   compare_price: string;
   stock: string;
@@ -47,6 +48,28 @@ export interface ProductFormErrors {
   stock?: string;
   category_id?: string;
   images?: string;
+  attributes?: string;
+}
+
+function formatAttributes(attributes?: Record<string, unknown>): string {
+  if (!attributes || Object.keys(attributes).length === 0) {
+    return '';
+  }
+  return JSON.stringify(attributes, null, 2);
+}
+
+function parseAttributes(value: string): Record<string, unknown> | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return {};
+  }
+
+  const parsed = JSON.parse(trimmed) as unknown;
+  if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+    throw new Error('Attributes must be a JSON object');
+  }
+
+  return parsed as Record<string, unknown>;
 }
 
 export function validateProductFormData(formData: ProductFormData): ProductFormErrors {
@@ -76,6 +99,12 @@ export function validateProductFormData(formData: ProductFormData): ProductFormE
     errors.category_id = 'Category is required';
   }
 
+  try {
+    parseAttributes(formData.attributes);
+  } catch {
+    errors.attributes = 'Attributes must be a valid JSON object';
+  }
+
   return errors;
 }
 
@@ -103,6 +132,7 @@ export function ProductForm({
     name: initialData?.name || '',
     slug: initialData?.slug || '',
     description: initialData?.description || '',
+    attributes: formatAttributes(initialData?.attributes),
     price: initialData?.price !== undefined ? paiseToRupees(initialData.price) : '',
     compare_price: initialData?.compare_price !== undefined ? paiseToRupees(initialData.compare_price) : '',
     stock: initialData?.stock?.toString() || '',
@@ -221,6 +251,7 @@ export function ProductForm({
       sku: formData.sku.trim() || undefined,
       is_active: formData.is_active,
       hide_when_out_of_stock: formData.hide_when_out_of_stock,
+      attributes: parseAttributes(formData.attributes),
     };
 
     await onSubmit(submitData);
@@ -443,6 +474,31 @@ export function ProductForm({
           <Label htmlFor="hide_when_out_of_stock" className="font-normal">
             Hide product when out of stock
           </Label>
+        </div>
+      </div>
+
+      {/* Attributes */}
+      <div className="space-y-4">
+        <h3 className="text-lg font-medium">Product Details</h3>
+
+        <div className="space-y-2">
+          <Label htmlFor="attributes">Attributes</Label>
+          <Textarea
+            id="attributes"
+            name="attributes"
+            value={formData.attributes}
+            onChange={handleInputChange}
+            placeholder={'{\n  "warranty": "1 year",\n  "material": "Cotton"\n}'}
+            rows={5}
+            disabled={isLoading}
+            aria-invalid={!!errors.attributes}
+          />
+          {errors.attributes && (
+            <p className="text-sm text-destructive">{errors.attributes}</p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Add warranty, material, size, or other customer-visible details as a JSON object.
+          </p>
         </div>
       </div>
 
