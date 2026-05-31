@@ -28,6 +28,9 @@ jobs:
       - name: Test uptime helper
         run: bash backend/scripts/test_check_uptime.sh
 
+      - name: Test retention helper
+        run: bash backend/scripts/test_run_retention.sh
+
       - name: Build backend container
         run: docker build -f backend/Dockerfile -t ecommerce-api:ci .
 

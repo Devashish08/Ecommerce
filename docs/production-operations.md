@@ -42,6 +42,24 @@ backend stores only token hashes. Retention policy:
   dispute or support case.
 - Keep audit logs for at least 1 year.
 
+Run the retention helper in dry-run mode first:
+
+```bash
+DATABASE_URL=<production-postgres-url> \
+./backend/scripts/run_retention.sh
+```
+
+Apply retention only after reviewing the dry-run counts:
+
+```bash
+DATABASE_URL=<production-postgres-url> \
+APPLY_RETENTION=1 \
+./backend/scripts/run_retention.sh
+```
+
+The helper refuses retention windows shorter than the policy minimums unless
+`ALLOW_SHORT_RETENTION=1` is set for a deliberate non-production drill.
+
 ## PostgreSQL Backups
 
 Minimum production backup policy:
@@ -134,8 +152,8 @@ Process:
 Recommended future implementation:
 
 - Add a super-admin customer data workflow.
-- Add a scheduled retention job for stale carts, guest token hashes, closed
-  inquiries, and old audit logs.
+- Schedule `backend/scripts/run_retention.sh` through the hosting provider or
+  operations runner after production backup and restore evidence exists.
 - Add export support before deletion/anonymization.
 
 ## Image Asset Cleanup

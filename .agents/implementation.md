@@ -409,6 +409,9 @@ Acceptance:
 ### Data and Compliance
 
 - [x] Decide data retention for guest order tokens and PII.
+  - Added `backend/scripts/run_retention.sh` as a dry-run-first operational
+    helper for clearing expired guest order token hashes, abandoned guest carts,
+    closed inquiries, and audit logs after the documented retention windows.
 - [x] Add backup policy for PostgreSQL.
 - [x] Add restore procedure.
 - [x] Add admin process for deleting/deactivating customer data if required.
@@ -479,8 +482,9 @@ Minimum recurring verification:
 - [x] frontend `npm run lint`
 - [x] frontend `npm run build`
 - [x] CI workflow for backend, frontend, and dependency vulnerability checks.
-  - CI now also runs `backend/scripts/test_check_uptime.sh` so uptime monitor
-    helper regressions fail before deployment.
+  - CI now also runs `backend/scripts/test_check_uptime.sh` and
+    `backend/scripts/test_run_retention.sh` so operational helper regressions
+    fail before deployment.
 - [x] browser smoke test for core flows
 
 ## Phase 7 - Deployment Readiness
