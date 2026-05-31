@@ -388,6 +388,9 @@ Acceptance:
     metadata, and timestamp.
 - [x] Enforce one shop assignment per shop admin through explicit API
   validation.
+  - Super-admin shop-user assignment now validates target shop/user existence
+    and returns a clear 404 when a remove request does not match an existing
+    assignment, instead of relying on FK failures or silent deletes.
 - [x] Avoid logging PII and tokens.
 - [x] Add dependency vulnerability checks.
   - Added `scripts/check_dependency_vulnerabilities.sh` to run backend

@@ -1790,6 +1790,26 @@ func (s *Server) SuperUpsertShopUser(c *gin.Context) {
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	var shopExists bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM shops WHERE id = $1)`, req.ShopID).Scan(&shopExists); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to validate shop", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	if !shopExists {
+		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		return
+	}
+
+	var userExists bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, req.UserID).Scan(&userExists); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to validate user", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	if !userExists {
+		httpapi.Fail(c, http.StatusNotFound, "USER_NOT_FOUND", "user not found", nil)
+		return
+	}
+
 	switch req.Action {
 	case "assign":
 		var existingShopID string
@@ -1827,8 +1847,14 @@ WHERE id = $1 AND role != 'super_admin'
 		}
 
 	case "remove":
-		if _, err := tx.ExecContext(ctx, `DELETE FROM shop_users WHERE shop_id = $1 AND user_id = $2`, req.ShopID, req.UserID); err != nil {
+		res, err := tx.ExecContext(ctx, `DELETE FROM shop_users WHERE shop_id = $1 AND user_id = $2`, req.ShopID, req.UserID)
+		if err != nil {
 			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to remove admin from shop", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		affected, _ := res.RowsAffected()
+		if affected == 0 {
+			httpapi.Fail(c, http.StatusNotFound, "SHOP_USER_NOT_FOUND", "shop admin assignment not found", nil)
 			return
 		}
 

@@ -34,6 +34,7 @@ func TestSuperShopUserAssignmentDoesNotDowngradeSuperAdmin(t *testing.T) {
 			action: "assign",
 			setupMock: func(mock sqlmock.Sqlmock) {
 				mock.ExpectBegin()
+				expectSuperShopUserEntitiesExist(mock)
 				mock.ExpectQuery("FROM shop_users").
 					WithArgs(superAdminUserID, superAdminShopID).
 					WillReturnError(sql.ErrNoRows)
@@ -52,6 +53,7 @@ func TestSuperShopUserAssignmentDoesNotDowngradeSuperAdmin(t *testing.T) {
 			action: "remove",
 			setupMock: func(mock sqlmock.Sqlmock) {
 				mock.ExpectBegin()
+				expectSuperShopUserEntitiesExist(mock)
 				mock.ExpectExec("DELETE FROM shop_users").
 					WithArgs(superAdminShopID, superAdminUserID).
 					WillReturnResult(sqlmock.NewResult(0, 1))
@@ -96,6 +98,7 @@ func TestSuperShopUserAssignmentRejectsDifferentExistingShop(t *testing.T) {
 	defer cleanup()
 
 	mock.ExpectBegin()
+	expectSuperShopUserEntitiesExist(mock)
 	mock.ExpectQuery("FROM shop_users").
 		WithArgs(superAdminUserID, superAdminShopID).
 		WillReturnRows(sqlmock.NewRows([]string{"shop_id"}).AddRow("30000000-0000-0000-0000-000000000001"))
@@ -112,6 +115,79 @@ func TestSuperShopUserAssignmentRejectsDifferentExistingShop(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
+	}
+}
+
+func TestSuperShopUserAssignmentRejectsMissingShopOrUser(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name       string
+		setupMock  func(sqlmock.Sqlmock)
+		wantStatus int
+	}{
+		{
+			name: "missing shop",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectQuery("SELECT EXISTS").
+					WithArgs(superAdminShopID).
+					WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+				mock.ExpectRollback()
+			},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name: "missing user",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectQuery("SELECT EXISTS").
+					WithArgs(superAdminShopID).
+					WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+				mock.ExpectQuery("SELECT EXISTS").
+					WithArgs(superAdminUserID).
+					WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+				mock.ExpectRollback()
+			},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name: "missing assignment on remove",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				expectSuperShopUserEntitiesExist(mock)
+				mock.ExpectExec("DELETE FROM shop_users").
+					WithArgs(superAdminShopID, superAdminUserID).
+					WillReturnResult(sqlmock.NewResult(0, 0))
+				mock.ExpectRollback()
+			},
+			wantStatus: http.StatusNotFound,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router, mock, cleanup := newSuperAdminRouter(t)
+			defer cleanup()
+			tt.setupMock(mock)
+
+			action := "assign"
+			if tt.name == "missing assignment on remove" {
+				action = "remove"
+			}
+			res := performSuperAdminJSONRequest(router, http.MethodPut, "/api/super-admin/shop-users", map[string]interface{}{
+				"shop_id": superAdminShopID,
+				"user_id": superAdminUserID,
+				"action":  action,
+			})
+
+			if res.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", res.Code, tt.wantStatus, res.Body.String())
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet expectations: %v", err)
+			}
+		})
 	}
 }
 
@@ -149,4 +225,13 @@ func performSuperAdminJSONRequest(router http.Handler, method, path string, body
 	res := httptest.NewRecorder()
 	router.ServeHTTP(res, req)
 	return res
+}
+
+func expectSuperShopUserEntitiesExist(mock sqlmock.Sqlmock) {
+	mock.ExpectQuery("SELECT EXISTS").
+		WithArgs(superAdminShopID).
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+	mock.ExpectQuery("SELECT EXISTS").
+		WithArgs(superAdminUserID).
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
 }
