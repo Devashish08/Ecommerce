@@ -523,8 +523,8 @@ Minimum recurring verification:
     comma-separated `SHOP_ADMIN_ID_TOKENS` values, verifies them through the
     deployed `/api/auth/verify-token`, confirms access to
     `/api/super-admin/shops` and `/api/admin/settings`, checks that the
-    super-admin API returns the active production shops, and requires at least
-    one verified shop-admin token for every active production shop.
+    super-admin API returns the exact active production shop slugs, and requires
+    at least one verified shop-admin token for every active production shop.
 - [ ] Shops configured with real names, contacts, addresses, pickup hours, and
   delivery pincodes.
   - Launch readiness verification now checks each active production shop through

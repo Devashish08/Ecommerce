@@ -427,6 +427,14 @@ active_shop_rows_file="$(mktemp)"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "SELECT slug FROM shops WHERE is_active = TRUE ORDER BY slug" >"$active_shop_slugs_file"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "SELECT slug || E'\t' || name FROM shops WHERE is_active = TRUE ORDER BY slug" >"$active_shop_rows_file"
 
+super_admin_shop_slugs_file="$(mktemp)"
+jq -r '.data.shops[] | select(.is_active == true) | .slug' <<<"$super_shops_response" | sort -u >"$super_admin_shop_slugs_file"
+if ! cmp -s "$active_shop_slugs_file" "$super_admin_shop_slugs_file"; then
+  echo "Super-admin API active shop slugs do not match production database active shops" >&2
+  rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$super_admin_shop_slugs_file"
+  exit 1
+fi
+
 verified_shop_slugs_file="$(mktemp)"
 IFS=',' read -r -a shop_admin_tokens <<<"$SHOP_ADMIN_ID_TOKENS"
 for raw_token in "${shop_admin_tokens[@]}"; do
@@ -438,12 +446,12 @@ for raw_token in "${shop_admin_tokens[@]}"; do
   shop_admin_auth_response="$(api_request POST '/auth/verify-token' "$token" '{}')"
   if [[ "$(jq -r '.data.user.role // empty' <<<"$shop_admin_auth_response")" != "shop_admin" ]]; then
     echo "A provided shop-admin token did not verify as a shop_admin user" >&2
-    rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$verified_shop_slugs_file"
+    rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$super_admin_shop_slugs_file" "$verified_shop_slugs_file"
     exit 1
   fi
   if ! jq -e '(.data.admin_shops // []) | length > 0' <<<"$shop_admin_auth_response" >/dev/null; then
     echo "A provided shop-admin token has no assigned admin shops" >&2
-    rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$verified_shop_slugs_file"
+    rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$super_admin_shop_slugs_file" "$verified_shop_slugs_file"
     exit 1
   fi
   jq -r '.data.admin_shops[].slug' <<<"$shop_admin_auth_response" >>"$verified_shop_slugs_file"
@@ -460,7 +468,7 @@ done <"$active_shop_slugs_file"
 
 if (( ${#missing_admin_shop_slugs[@]} > 0 )); then
   echo "No verified shop-admin token was provided for active shops: ${missing_admin_shop_slugs[*]}" >&2
-  rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$verified_shop_slugs_file"
+  rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$super_admin_shop_slugs_file" "$verified_shop_slugs_file"
   exit 1
 fi
 
@@ -472,21 +480,21 @@ while IFS=$'\t' read -r shop_slug shop_name; do
   shop_api_response="$(curl -sS --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" "${BACKEND_BASE_URL%/}/api/shops/${shop_slug}")"
   if ! jq -e --arg slug "$shop_slug" --arg name "$shop_name" '.success == true and .data.slug == $slug and .data.name == $name' <<<"$shop_api_response" >/dev/null; then
     echo "Public shop API did not return expected shop data for ${shop_slug}" >&2
-    rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$verified_shop_slugs_file"
+    rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$super_admin_shop_slugs_file" "$verified_shop_slugs_file"
     exit 1
   fi
 
   products_api_response="$(curl -sS --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" "${BACKEND_BASE_URL%/}/api/shops/${shop_slug}/products?limit=1")"
   if ! jq -e '.success == true and ((.data.products // []) | length > 0)' <<<"$products_api_response" >/dev/null; then
     echo "Public product API returned no launch products for ${shop_slug}" >&2
-    rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$verified_shop_slugs_file"
+    rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$super_admin_shop_slugs_file" "$verified_shop_slugs_file"
     exit 1
   fi
 
   check_html_success "storefront ${shop_slug}" "${FRONTEND_BASE_URL%/}/${shop_slug}" "$shop_name"
 done <"$active_shop_rows_file"
 
-rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$verified_shop_slugs_file"
+rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$super_admin_shop_slugs_file" "$verified_shop_slugs_file"
 
 if (( super_admins < 1 )); then
   echo "No super_admin user found in production database" >&2
