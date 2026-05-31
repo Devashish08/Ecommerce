@@ -215,6 +215,9 @@ BACKEND_HEALTH_URL=https://<api-domain>/api/health \
 ./backend/scripts/check_uptime.sh
 ```
 
-Alert on any non-200 response, timeout, or missing check result for more than
-three minutes. The script emits structured JSON lines for successful checks and
-`backend_alert` JSON lines with `alert_kind=uptime_failure` for failed checks.
+Alert on any non-200 response, timeout, invalid health JSON payload, or missing
+check result for more than three minutes. If the monitor supports response-body
+assertions, require frontend `status=ok` with `service=frontend` and backend
+`success=true` with `data.status=ok`. The script emits structured JSON lines
+for successful checks and `backend_alert` JSON lines with
+`alert_kind=uptime_failure` for failed checks.

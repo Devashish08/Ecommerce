@@ -146,6 +146,7 @@ backend/scripts/verify_launch_readiness.sh
 - Evidence:
   - [ ] Monitor checks frontend `/health`.
   - [ ] Monitor checks backend `/api/health`.
+  - [ ] Monitor asserts the expected frontend/backend health JSON payload.
   - [ ] Monitor interval and failure threshold are documented.
   - [ ] Alert destination has been tested or provider test notification passed.
   - [ ] `backend/scripts/check_uptime.sh` passes for production URLs.

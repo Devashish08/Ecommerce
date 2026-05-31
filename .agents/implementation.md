@@ -498,8 +498,10 @@ Minimum recurring verification:
 - [ ] Uptime monitor for frontend and backend health.
   - Prepared repo-side frontend `/health` route and
     `backend/scripts/check_uptime.sh`; production monitor remains unchecked
-    until configured against live frontend/backend URLs. Launch readiness
-    verification also requires `UPTIME_MONITOR_CONFIGURED=true`.
+    until configured against live frontend/backend URLs. The uptime helper now
+    validates expected frontend/backend health JSON payloads, not just HTTP
+    status. Launch readiness verification also requires
+    `UPTIME_MONITOR_CONFIGURED=true`.
 - [x] Basic dashboard for error rate and order creation failures.
 - [x] Manual incident checklist.
 
