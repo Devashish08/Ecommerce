@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ShoppingCart,
@@ -47,26 +47,27 @@ export default function AdminDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchDashboard = async () => {
-      try {
-        setIsLoading(true);
-        const response = await adminApi.getDashboard();
-        if (response.success && response.data) {
-          setStats(response.data);
-        } else {
-          setError(response.error?.message || 'Failed to load dashboard data');
-        }
-      } catch (err) {
-        setError('An error occurred while loading the dashboard');
-        console.error('Dashboard fetch error:', err);
-      } finally {
-        setIsLoading(false);
+  const fetchDashboard = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const response = await adminApi.getDashboard();
+      if (response.success && response.data) {
+        setStats(response.data);
+      } else {
+        setError(response.error?.message || 'Failed to load dashboard data');
       }
-    };
-
-    fetchDashboard();
+    } catch (err) {
+      setError('An error occurred while loading the dashboard');
+      console.error('Dashboard fetch error:', err);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [fetchDashboard]);
 
   if (isLoading) {
     return <DashboardSkeleton />;
@@ -78,7 +79,7 @@ export default function AdminDashboardPage() {
         <AlertTriangle className="h-12 w-12 text-destructive" />
         <h2 className="text-xl font-semibold">Error Loading Dashboard</h2>
         <p className="text-muted-foreground">{error}</p>
-        <Button onClick={() => window.location.reload()}>Try Again</Button>
+        <Button onClick={fetchDashboard}>Try Again</Button>
       </div>
     );
   }
