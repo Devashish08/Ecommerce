@@ -145,6 +145,30 @@ check_cors_origin() {
 
 check_cors_origin "${FRONTEND_BASE_URL%/}"
 
+check_html_success() {
+  local label="$1"
+  local url="$2"
+  local expected_text="$3"
+  local response_file
+  response_file="$(mktemp)"
+  local status
+
+  status="$(curl -L -sS -o "$response_file" -w '%{http_code}' --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" "$url")"
+  if [[ ! "$status" =~ ^(2|3)[0-9][0-9]$ ]]; then
+    echo "${label} page failed: ${url} -> HTTP ${status}" >&2
+    rm -f "$response_file"
+    exit 1
+  fi
+
+  if ! grep -Fqi "$expected_text" "$response_file"; then
+    echo "${label} page did not contain expected text ${expected_text}: ${url}" >&2
+    rm -f "$response_file"
+    exit 1
+  fi
+
+  rm -f "$response_file"
+}
+
 api_request() {
   local method="$1"
   local path="$2"
@@ -249,7 +273,9 @@ production_quality_products="$(count_value production_quality_products)"
 rm -f "$launch_counts_file"
 
 active_shop_slugs_file="$(mktemp)"
+active_shop_rows_file="$(mktemp)"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "SELECT slug FROM shops WHERE is_active = TRUE ORDER BY slug" >"$active_shop_slugs_file"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "SELECT slug || E'\t' || name FROM shops WHERE is_active = TRUE ORDER BY slug" >"$active_shop_rows_file"
 
 verified_shop_slugs_file="$(mktemp)"
 IFS=',' read -r -a shop_admin_tokens <<<"$SHOP_ADMIN_ID_TOKENS"
@@ -262,12 +288,12 @@ for raw_token in "${shop_admin_tokens[@]}"; do
   shop_admin_auth_response="$(api_request POST '/auth/verify-token' "$token" '{}')"
   if [[ "$(jq -r '.data.user.role // empty' <<<"$shop_admin_auth_response")" != "shop_admin" ]]; then
     echo "A provided shop-admin token did not verify as a shop_admin user" >&2
-    rm -f "$active_shop_slugs_file" "$verified_shop_slugs_file"
+    rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$verified_shop_slugs_file"
     exit 1
   fi
   if ! jq -e '(.data.admin_shops // []) | length > 0' <<<"$shop_admin_auth_response" >/dev/null; then
     echo "A provided shop-admin token has no assigned admin shops" >&2
-    rm -f "$active_shop_slugs_file" "$verified_shop_slugs_file"
+    rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$verified_shop_slugs_file"
     exit 1
   fi
   jq -r '.data.admin_shops[].slug' <<<"$shop_admin_auth_response" >>"$verified_shop_slugs_file"
@@ -282,12 +308,35 @@ while IFS= read -r active_slug; do
   fi
 done <"$active_shop_slugs_file"
 
-rm -f "$active_shop_slugs_file" "$verified_shop_slugs_file"
-
 if (( ${#missing_admin_shop_slugs[@]} > 0 )); then
   echo "No verified shop-admin token was provided for active shops: ${missing_admin_shop_slugs[*]}" >&2
+  rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$verified_shop_slugs_file"
   exit 1
 fi
+
+while IFS=$'\t' read -r shop_slug shop_name; do
+  if [[ "$shop_slug" == "" || "$shop_name" == "" ]]; then
+    continue
+  fi
+
+  shop_api_response="$(curl -sS --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" "${BACKEND_BASE_URL%/}/api/shops/${shop_slug}")"
+  if ! jq -e --arg slug "$shop_slug" --arg name "$shop_name" '.success == true and .data.slug == $slug and .data.name == $name' <<<"$shop_api_response" >/dev/null; then
+    echo "Public shop API did not return expected shop data for ${shop_slug}" >&2
+    rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$verified_shop_slugs_file"
+    exit 1
+  fi
+
+  products_api_response="$(curl -sS --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" "${BACKEND_BASE_URL%/}/api/shops/${shop_slug}/products?limit=1")"
+  if ! jq -e '.success == true and ((.data.products // []) | length > 0)' <<<"$products_api_response" >/dev/null; then
+    echo "Public product API returned no launch products for ${shop_slug}" >&2
+    rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$verified_shop_slugs_file"
+    exit 1
+  fi
+
+  check_html_success "storefront ${shop_slug}" "${FRONTEND_BASE_URL%/}/${shop_slug}" "$shop_name"
+done <"$active_shop_rows_file"
+
+rm -f "$active_shop_slugs_file" "$active_shop_rows_file" "$verified_shop_slugs_file"
 
 if (( super_admins < 1 )); then
   echo "No super_admin user found in production database" >&2

@@ -475,7 +475,8 @@ Minimum recurring verification:
   - Prepared `backend/scripts/verify_launch_readiness.sh` to verify production
     and preview health URLs, `NEXT_PUBLIC_API_URL`, and Firebase web config
     environment values before launch. It also sends a live CORS preflight from
-    the production frontend origin to the backend health endpoint.
+    the production frontend origin to the backend health endpoint and checks
+    each active shop page on the production storefront domain.
 
 ### Observability
 
@@ -500,6 +501,9 @@ Minimum recurring verification:
     one verified shop-admin token for every active production shop.
 - [ ] Shops configured with real names, contacts, addresses, pickup hours, and
   delivery pincodes.
+  - Launch readiness verification now checks each active production shop through
+    `/api/shops/:slug`, `/api/shops/:slug/products`, and the deployed
+    `/<shop-slug>` storefront page.
 - [ ] Product images and descriptions are production quality.
   - Prepared `backend/scripts/verify_launch_readiness.sh` to query production
     Postgres for super-admins, assigned shop admins, configured active shops,
