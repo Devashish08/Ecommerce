@@ -4,8 +4,8 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { adminApi } from '@/lib/api';
 import type { Category, CreateCategoryInput, UpdateCategoryInput } from '@/types';
@@ -29,14 +29,25 @@ function generateSlug(name: string): string {
 export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormProps) {
   const [name, setName] = useState(initialData?.name || '');
   const [slug, setSlug] = useState(initialData?.slug || '');
-  const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState(initialData?.image_url || '');
+  const [sortOrder, setSortOrder] = useState(String(initialData?.sort_order ?? 0));
+  const [isActive, setIsActive] = useState(initialData?.is_active ?? true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
 
   const isEditing = !!initialData;
+
+  useEffect(() => {
+    setName(initialData?.name || '');
+    setSlug(initialData?.slug || '');
+    setImageUrl(initialData?.image_url || '');
+    setSortOrder(String(initialData?.sort_order ?? 0));
+    setIsActive(initialData?.is_active ?? true);
+    setSlugManuallyEdited(false);
+    setError(null);
+  }, [initialData]);
 
   // Auto-generate slug from name when creating new category
   useEffect(() => {
@@ -59,8 +70,8 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
     if (!file) return;
 
     // Validate file type
-    if (!file.type.startsWith('image/')) {
-      setError('Please select an image file');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Please select a JPG, PNG, or WebP image');
       return;
     }
 
@@ -98,6 +109,16 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
       setError('Name is required');
       return;
     }
+    if (!slug.trim()) {
+      setError('Slug is required');
+      return;
+    }
+
+    const parsedSortOrder = Number.parseInt(sortOrder, 10);
+    if (!Number.isFinite(parsedSortOrder)) {
+      setError('Sort order must be a number');
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
@@ -105,18 +126,15 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
     try {
       const data: CreateCategoryInput | UpdateCategoryInput = {
         name: name.trim(),
+        slug: slug.trim(),
         image_url: imageUrl || undefined,
-        is_active: true,
+        sort_order: parsedSortOrder,
+        is_active: isActive,
       };
 
-      // Only include slug for new categories
-      if (!isEditing) {
-        (data as CreateCategoryInput).name = name.trim();
-      }
-
       await onSubmit(data);
-    } catch {
-      setError('Failed to save category');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save category');
     } finally {
       setIsSubmitting(false);
     }
@@ -148,22 +166,28 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
           value={slug}
           onChange={handleSlugChange}
           placeholder="category-slug"
-          disabled={isEditing}
         />
-        <p className="text-xs text-muted-foreground">
-          {isEditing ? 'Slug cannot be changed after creation' : 'Auto-generated from name, editable'}
-        </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="description">Description</Label>
-        <Textarea
-          id="description"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Category description (optional)"
-          rows={3}
-        />
+      <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+        <div className="space-y-2">
+          <Label htmlFor="sort_order">Sort Order</Label>
+          <Input
+            id="sort_order"
+            type="number"
+            value={sortOrder}
+            onChange={(e) => setSortOrder(e.target.value)}
+            min={0}
+          />
+        </div>
+        <div className="flex h-10 items-center gap-3 rounded-md border px-3">
+          <Switch
+            id="is_active"
+            checked={isActive}
+            onCheckedChange={setIsActive}
+          />
+          <Label htmlFor="is_active">Active</Label>
+        </div>
       </div>
 
       <div className="space-y-2">
@@ -189,7 +213,7 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
             <label className="flex flex-col items-center justify-center cursor-pointer">
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={handleImageUpload}
                 className="hidden"
                 disabled={isUploading}
@@ -205,7 +229,7 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
                     <Upload className="h-4 w-4" /> Click to upload
                   </span>
                   <span className="text-xs text-muted-foreground mt-1">
-                    PNG, JPG up to 5MB
+                    JPG, PNG, WebP up to 5MB
                   </span>
                 </>
               )}

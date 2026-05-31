@@ -274,6 +274,7 @@ export type UpdateProductInput = Partial<CreateProductInput>;
 
 export interface CreateCategoryInput {
   name: string;
+  slug?: string;
   parent_id?: string;
   image_url?: string;
   sort_order?: number;

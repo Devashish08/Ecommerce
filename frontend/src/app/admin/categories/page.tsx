@@ -174,6 +174,7 @@ export default function CategoriesPage() {
                   <TableHead className="w-16">Image</TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead>Slug</TableHead>
+                  <TableHead className="text-center">Sort</TableHead>
                   <TableHead className="text-center">Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -198,6 +199,7 @@ export default function CategoriesPage() {
                     </TableCell>
                     <TableCell className="font-medium">{category.name}</TableCell>
                     <TableCell className="text-muted-foreground">{category.slug}</TableCell>
+                    <TableCell className="text-center">{category.sort_order}</TableCell>
                     <TableCell className="text-center">
                       <Badge variant={category.is_active ? 'default' : 'secondary'}>
                         {category.is_active ? 'Active' : 'Inactive'}
@@ -254,9 +256,10 @@ export default function CategoriesPage() {
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Category</DialogTitle>
+            <DialogTitle>Deactivate Category</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete &quot;{deletingCategory?.name}&quot;? This action cannot be undone.
+              Are you sure you want to deactivate &quot;{deletingCategory?.name}&quot;?
+              Products keep their current category reference.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2 pt-4">
@@ -272,7 +275,7 @@ export default function CategoriesPage() {
               onClick={handleDeleteConfirm}
               disabled={isDeleting}
             >
-              {isDeleting ? 'Deleting...' : 'Delete'}
+              {isDeleting ? 'Deactivating...' : 'Deactivate'}
             </Button>
           </div>
         </DialogContent>

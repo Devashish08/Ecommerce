@@ -232,11 +232,11 @@ Acceptance:
 
 ### Category Management
 
-- [ ] Validate category slug uniqueness per shop.
-- [ ] Validate parent category belongs to same shop.
-- [ ] Prevent unsafe category delete when products still reference it, or use
+- [x] Validate category slug uniqueness per shop.
+- [x] Validate parent category belongs to same shop.
+- [x] Prevent unsafe category delete when products still reference it, or use
   clear documented behavior.
-- [ ] Add sorting/order controls if needed for shop homepage.
+- [x] Add sorting/order controls if needed for shop homepage.
 
 Acceptance:
 

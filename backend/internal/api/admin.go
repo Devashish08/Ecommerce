@@ -536,6 +536,63 @@ type adminCategoryPayload struct {
 	IsActive  *bool  `json:"is_active"`
 }
 
+type adminCategoryResponse struct {
+	ID        string `json:"id"`
+	ParentID  string `json:"parent_id,omitempty"`
+	Name      string `json:"name"`
+	Slug      string `json:"slug"`
+	ImageURL  string `json:"image_url,omitempty"`
+	SortOrder int    `json:"sort_order"`
+	IsActive  bool   `json:"is_active"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+func adminCategorySelectSQL() string {
+	return `
+SELECT id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_url, ''), sort_order, is_active,
+       created_at::text, updated_at::text
+FROM categories`
+}
+
+func scanAdminCategory(scanner interface{ Scan(dest ...any) error }) (adminCategoryResponse, error) {
+	var item adminCategoryResponse
+	if err := scanner.Scan(
+		&item.ID,
+		&item.ParentID,
+		&item.Name,
+		&item.Slug,
+		&item.ImageURL,
+		&item.SortOrder,
+		&item.IsActive,
+		&item.CreatedAt,
+		&item.UpdatedAt,
+	); err != nil {
+		return adminCategoryResponse{}, err
+	}
+	return item, nil
+}
+
+func (s *Server) categorySlugAvailable(ctx context.Context, shopID, slug, excludeID string) (bool, error) {
+	if excludeID == "" {
+		var exists bool
+		err := s.deps.DB.QueryRowContext(ctx, `
+SELECT EXISTS (
+  SELECT 1 FROM categories WHERE shop_id = $1 AND slug = $2
+)
+`, shopID, slug).Scan(&exists)
+		return !exists, err
+	}
+
+	var exists bool
+	err := s.deps.DB.QueryRowContext(ctx, `
+SELECT EXISTS (
+  SELECT 1 FROM categories WHERE shop_id = $1 AND slug = $2 AND id <> $3
+)
+`, shopID, slug, excludeID).Scan(&exists)
+	return !exists, err
+}
+
 func (s *Server) AdminListCategories(c *gin.Context) {
 	shopID, ok := middleware.ShopID(c)
 	if !ok {
@@ -543,35 +600,21 @@ func (s *Server) AdminListCategories(c *gin.Context) {
 		return
 	}
 
-	rows, err := s.deps.DB.QueryContext(c.Request.Context(), `
-SELECT id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_url, ''), sort_order, is_active,
-       created_at::text, updated_at::text
-FROM categories
+	rows, err := s.deps.DB.QueryContext(c.Request.Context(), fmt.Sprintf(`
+%s
 WHERE shop_id = $1
 ORDER BY sort_order ASC, name ASC
-`, shopID)
+`, adminCategorySelectSQL()), shopID)
 	if err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list categories", map[string]interface{}{"error": err.Error()})
 		return
 	}
 	defer rows.Close()
 
-	type category struct {
-		ID        string `json:"id"`
-		ParentID  string `json:"parent_id,omitempty"`
-		Name      string `json:"name"`
-		Slug      string `json:"slug"`
-		ImageURL  string `json:"image_url,omitempty"`
-		SortOrder int    `json:"sort_order"`
-		IsActive  bool   `json:"is_active"`
-		CreatedAt string `json:"created_at"`
-		UpdatedAt string `json:"updated_at"`
-	}
-
-	out := make([]category, 0)
+	out := make([]adminCategoryResponse, 0)
 	for rows.Next() {
-		var item category
-		if err := rows.Scan(&item.ID, &item.ParentID, &item.Name, &item.Slug, &item.ImageURL, &item.SortOrder, &item.IsActive, &item.CreatedAt, &item.UpdatedAt); err != nil {
+		item, err := scanAdminCategory(rows)
+		if err != nil {
 			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan category", map[string]interface{}{"error": err.Error()})
 			return
 		}
@@ -609,8 +652,18 @@ func (s *Server) AdminCreateCategory(c *gin.Context) {
 	if req.Slug == "" {
 		req.Slug = slugify(req.Name)
 	}
-	if req.Slug == "" {
+	if req.Slug == "" || !isValidSlug(req.Slug) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
+		return
+	}
+
+	available, err := s.categorySlugAvailable(c.Request.Context(), shopID, req.Slug, "")
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to validate slug", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	if !available {
+		httpapi.Fail(c, http.StatusConflict, "CATEGORY_SLUG_EXISTS", "category slug already exists in this shop", nil)
 		return
 	}
 
@@ -639,18 +692,19 @@ SELECT EXISTS (
 		isActive = *req.IsActive
 	}
 
-	var id string
 	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
 INSERT INTO categories (shop_id, parent_id, name, slug, image_url, sort_order, is_active)
 VALUES ($1, NULLIF($2, '')::uuid, $3, $4, NULLIF($5, ''), $6, $7)
-RETURNING id::text
+RETURNING id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_url, ''), sort_order, is_active,
+          created_at::text, updated_at::text
 `, shopID, req.ParentID, req.Name, req.Slug, req.ImageURL, req.SortOrder, isActive)
-	if err := row.Scan(&id); err != nil {
+	category, err := scanAdminCategory(row)
+	if err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create category", map[string]interface{}{"error": err.Error()})
 		return
 	}
 
-	httpapi.OK(c, gin.H{"id": id})
+	httpapi.OK(c, category)
 }
 
 func (s *Server) AdminUpdateCategory(c *gin.Context) {
@@ -661,8 +715,8 @@ func (s *Server) AdminUpdateCategory(c *gin.Context) {
 	}
 
 	categoryID := strings.TrimSpace(c.Param("id"))
-	if categoryID == "" {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "category id is required", nil)
+	if categoryID == "" || !isUUID(categoryID) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid category id", nil)
 		return
 	}
 
@@ -683,8 +737,18 @@ func (s *Server) AdminUpdateCategory(c *gin.Context) {
 	if req.Slug == "" {
 		req.Slug = slugify(req.Name)
 	}
-	if req.Slug == "" {
+	if req.Slug == "" || !isValidSlug(req.Slug) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
+		return
+	}
+
+	available, err := s.categorySlugAvailable(c.Request.Context(), shopID, req.Slug, categoryID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to validate slug", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	if !available {
+		httpapi.Fail(c, http.StatusConflict, "CATEGORY_SLUG_EXISTS", "category slug already exists in this shop", nil)
 		return
 	}
 
@@ -717,7 +781,7 @@ SELECT EXISTS (
 		isActive = *req.IsActive
 	}
 
-	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
 UPDATE categories
 SET
   parent_id = NULLIF($1, '')::uuid,
@@ -728,18 +792,20 @@ SET
   is_active = $6,
   updated_at = NOW()
 WHERE id = $7 AND shop_id = $8
+RETURNING id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_url, ''), sort_order, is_active,
+          created_at::text, updated_at::text
 `, req.ParentID, req.Name, req.Slug, req.ImageURL, req.SortOrder, isActive, categoryID, shopID)
+	category, err := scanAdminCategory(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		httpapi.Fail(c, http.StatusNotFound, "CATEGORY_NOT_FOUND", "category not found", nil)
+		return
+	}
 	if err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update category", map[string]interface{}{"error": err.Error()})
 		return
 	}
-	affected, _ := res.RowsAffected()
-	if affected == 0 {
-		httpapi.Fail(c, http.StatusNotFound, "CATEGORY_NOT_FOUND", "category not found", nil)
-		return
-	}
 
-	httpapi.OK(c, gin.H{"id": categoryID})
+	httpapi.OK(c, category)
 }
 
 func (s *Server) AdminDeleteCategory(c *gin.Context) {
@@ -750,28 +816,29 @@ func (s *Server) AdminDeleteCategory(c *gin.Context) {
 	}
 
 	categoryID := strings.TrimSpace(c.Param("id"))
-	if categoryID == "" {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "category id is required", nil)
+	if categoryID == "" || !isUUID(categoryID) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid category id", nil)
 		return
 	}
 
-	// Soft delete by setting inactive.
-	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
 UPDATE categories
 SET is_active = FALSE, updated_at = NOW()
 WHERE id = $1 AND shop_id = $2
+RETURNING id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_url, ''), sort_order, is_active,
+          created_at::text, updated_at::text
 `, categoryID, shopID)
+	category, err := scanAdminCategory(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		httpapi.Fail(c, http.StatusNotFound, "CATEGORY_NOT_FOUND", "category not found", nil)
+		return
+	}
 	if err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to delete category", map[string]interface{}{"error": err.Error()})
 		return
 	}
-	affected, _ := res.RowsAffected()
-	if affected == 0 {
-		httpapi.Fail(c, http.StatusNotFound, "CATEGORY_NOT_FOUND", "category not found", nil)
-		return
-	}
 
-	httpapi.OK(c, gin.H{"id": categoryID})
+	httpapi.OK(c, category)
 }
 
 // --- Orders ---
