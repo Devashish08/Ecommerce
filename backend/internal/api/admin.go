@@ -1736,6 +1736,10 @@ func (s *Server) SuperUpsertShopUser(c *gin.Context) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "shop_id, user_id and action are required", nil)
 		return
 	}
+	if !isUUID(req.ShopID) || !isUUID(req.UserID) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "shop_id and user_id must be valid UUIDs", nil)
+		return
+	}
 
 	ctx := c.Request.Context()
 	tx, err := s.deps.DB.BeginTx(ctx, &sql.TxOptions{})

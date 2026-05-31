@@ -27,12 +27,12 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 
 	srv := NewServer(deps)
 
-	authLimiter := middleware.NewRateLimiter(30, time.Minute)
-	inquiryLimiter := middleware.NewRateLimiter(10, time.Minute)
+	authLimiter := middleware.NewRateLimiter(10, time.Minute)
+	inquiryLimiter := middleware.NewRateLimiter(5, time.Minute)
 	cartLimiter := middleware.NewRateLimiter(120, time.Minute)
-	orderLimiter := middleware.NewRateLimiter(10, time.Minute)
+	orderLimiter := middleware.NewRateLimiter(5, time.Minute)
 	orderReadLimiter := middleware.NewRateLimiter(60, time.Minute)
-	uploadLimiter := middleware.NewRateLimiter(30, time.Minute)
+	uploadLimiter := middleware.NewRateLimiter(10, time.Minute)
 
 	router.Use(cors.New(cors.Config{
 		AllowOrigins:     deps.Config.CORSAllowOrigins,
