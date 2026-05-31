@@ -149,14 +149,15 @@ docker compose up -d
 ./backend/scripts/migrate_psql.sh
 ./backend/scripts/seed_dev.sh
 cd backend && go test ./...
+docker build -f backend/Dockerfile -t ecommerce-api:local .
 cd frontend && npm run lint
 cd frontend && npm run build
 ./scripts/check_dependency_vulnerabilities.sh
 ```
 
 The GitHub Actions workflow in `.github/workflows/ci.yml` runs backend tests,
-frontend lint/tests/build, and dependency vulnerability checks for pushes and
-pull requests.
+backend container build, frontend lint/tests/build, and dependency
+vulnerability checks for pushes and pull requests.
 
 Authenticated local MVP API smoke, with the backend already running in
 development mode with `DEV_AUTH_ENABLED=true`:

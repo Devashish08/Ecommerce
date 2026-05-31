@@ -25,6 +25,9 @@ jobs:
         working-directory: backend
         run: go test ./...
 
+      - name: Build backend container
+        run: docker build -f backend/Dockerfile -t ecommerce-api:ci .
+
   frontend:
     name: Frontend Checks
     runs-on: ubuntu-latest

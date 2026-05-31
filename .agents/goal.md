@@ -183,6 +183,7 @@ Backend:
 
 ```bash
 cd backend && go test ./...
+docker build -f backend/Dockerfile -t ecommerce-api:local .
 ```
 
 If local Go is unavailable:

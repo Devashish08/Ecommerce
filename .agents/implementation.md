@@ -458,6 +458,7 @@ Minimum recurring verification:
 
 - [x] `git diff --check`
 - [x] backend `go test ./...`
+- [x] backend Docker image build.
 - [x] frontend `npm run lint`
 - [x] frontend `npm run build`
 - [x] CI workflow for backend, frontend, and dependency vulnerability checks.
