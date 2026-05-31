@@ -149,6 +149,39 @@ Before launch:
 - Uptime monitor is active for frontend and backend health.
 - Error tracking or structured log alerts are active.
 
+Run the fail-closed launch readiness verifier after production and preview are
+configured:
+
+```bash
+DATABASE_URL=<production-postgres-url> \
+FRONTEND_BASE_URL=https://<frontend-domain> \
+BACKEND_BASE_URL=https://<api-domain> \
+PREVIEW_BASE_URL=https://<preview-domain> \
+NEXT_PUBLIC_API_URL=https://<api-domain>/api \
+NEXT_PUBLIC_FIREBASE_API_KEY=<firebase-web-api-key> \
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=<project>.firebaseapp.com \
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=<firebase-project-id> \
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=<project>.appspot.com \
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=<sender-id> \
+NEXT_PUBLIC_FIREBASE_APP_ID=<app-id> \
+RAILWAY_SERVICE_CONFIGURED=true \
+PRODUCTION_POSTGRES_CONFIGURED=true \
+FIREBASE_ADMIN_SECRET_CONFIGURED=true \
+VERCEL_PROJECT_CONFIGURED=true \
+FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED=true \
+UPTIME_MONITOR_CONFIGURED=true \
+BACKUPS_ENABLED_CONFIRMED=true \
+BACKUP_RESTORE_DRILL_CONFIRMED=true \
+./backend/scripts/verify_launch_readiness.sh
+```
+
+This script checks live frontend/backend/preview health, production database
+launch data, API URL wiring, Firebase web config presence, and explicit
+operator confirmations for provider resources, uptime monitoring, and backups.
+Do not check off the live launch items in `.agents/implementation.md` until
+this script passes against production and any remaining provider consoles have
+matching evidence.
+
 ## Uptime Monitor Setup
 
 Configure an external uptime monitor, hosting-provider monitor, or cron runner

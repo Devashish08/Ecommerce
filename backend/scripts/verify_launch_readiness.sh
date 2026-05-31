@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+require_env() {
+  local name="$1"
+  if [[ -z "${!name:-}" ]]; then
+    echo "${name} is required" >&2
+    exit 1
+  fi
+}
+
+require_true() {
+  local name="$1"
+  require_env "$name"
+  if [[ "${!name}" != "true" ]]; then
+    echo "${name} must be true" >&2
+    exit 1
+  fi
+}
+
+require_https_url() {
+  local name="$1"
+  require_env "$name"
+  if [[ ! "${!name}" =~ ^https:// ]]; then
+    echo "${name} must start with https://" >&2
+    exit 1
+  fi
+}
+
+for binary in curl jq psql; do
+  if ! command -v "$binary" >/dev/null 2>&1; then
+    echo "${binary} is required" >&2
+    exit 1
+  fi
+done
+
+require_env DATABASE_URL
+require_https_url FRONTEND_BASE_URL
+require_https_url BACKEND_BASE_URL
+require_https_url NEXT_PUBLIC_API_URL
+require_https_url PREVIEW_BASE_URL
+require_env NEXT_PUBLIC_FIREBASE_API_KEY
+require_env NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+require_env NEXT_PUBLIC_FIREBASE_PROJECT_ID
+require_env NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+require_env NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+require_env NEXT_PUBLIC_FIREBASE_APP_ID
+
+require_true RAILWAY_SERVICE_CONFIGURED
+require_true PRODUCTION_POSTGRES_CONFIGURED
+require_true FIREBASE_ADMIN_SECRET_CONFIGURED
+require_true VERCEL_PROJECT_CONFIGURED
+require_true FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED
+require_true UPTIME_MONITOR_CONFIGURED
+require_true BACKUPS_ENABLED_CONFIRMED
+require_true BACKUP_RESTORE_DRILL_CONFIRMED
+
+expected_api_url="${BACKEND_BASE_URL%/}/api"
+if [[ "${NEXT_PUBLIC_API_URL%/}" != "$expected_api_url" ]]; then
+  echo "NEXT_PUBLIC_API_URL must equal ${expected_api_url}" >&2
+  exit 1
+fi
+
+if [[ "$DATABASE_URL" =~ localhost|127\.0\.0\.1|0\.0\.0\.0 ]]; then
+  echo "DATABASE_URL appears to be local; refusing launch readiness pass" >&2
+  exit 1
+fi
+
+frontend_health_url="${FRONTEND_BASE_URL%/}/health"
+backend_health_url="${BACKEND_BASE_URL%/}/api/health"
+preview_health_url="${PREVIEW_BASE_URL%/}/health"
+
+check_json_success() {
+  local label="$1"
+  local url="$2"
+  local response_file
+  response_file="$(mktemp)"
+  local status
+
+  status="$(curl -sS -o "$response_file" -w '%{http_code}' --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" "$url")"
+  if [[ "$status" != "200" ]]; then
+    echo "${label} health failed: ${url} -> HTTP ${status}" >&2
+    cat "$response_file" >&2
+    rm -f "$response_file"
+    exit 1
+  fi
+
+  if ! jq -e '.success == true or .status == "ok"' "$response_file" >/dev/null; then
+    echo "${label} health returned unexpected response: ${url}" >&2
+    cat "$response_file" >&2
+    rm -f "$response_file"
+    exit 1
+  fi
+  rm -f "$response_file"
+}
+
+check_json_success "frontend" "$frontend_health_url"
+check_json_success "backend" "$backend_health_url"
+check_json_success "preview" "$preview_health_url"
+
+launch_counts_file="$(mktemp)"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At <<'SQL' >"$launch_counts_file"
+SELECT 'super_admins=' || COUNT(*) FROM users WHERE role = 'super_admin'
+UNION ALL
+SELECT 'assigned_shop_admins=' || COUNT(DISTINCT su.user_id)
+FROM shop_users su
+JOIN users u ON u.id = su.user_id
+JOIN shops s ON s.id = su.shop_id
+WHERE u.role = 'shop_admin' AND s.is_active = TRUE
+UNION ALL
+SELECT 'active_shops=' || COUNT(*) FROM shops WHERE is_active = TRUE
+UNION ALL
+SELECT 'configured_shops=' || COUNT(*)
+FROM shops
+WHERE is_active = TRUE
+  AND NULLIF(TRIM(name), '') IS NOT NULL
+  AND NULLIF(TRIM(city), '') IS NOT NULL
+  AND NULLIF(TRIM(address), '') IS NOT NULL
+  AND pincode ~ '^[0-9]{6}$'
+  AND NULLIF(TRIM(whatsapp_number), '') IS NOT NULL
+  AND COALESCE(jsonb_array_length(settings->'serviceable_pincodes'), 0) > 0
+  AND NULLIF(TRIM(settings->>'pickup_hours'), '') IS NOT NULL
+  AND NULLIF(TRIM(settings->>'store_address'), '') IS NOT NULL
+  AND (
+    COALESCE((settings->>'pickup_enabled')::boolean, false)
+    OR COALESCE((settings->>'delivery_enabled')::boolean, false)
+  )
+UNION ALL
+SELECT 'active_products=' || COUNT(*) FROM products WHERE is_active = TRUE
+UNION ALL
+SELECT 'production_quality_products=' || COUNT(*)
+FROM products
+WHERE is_active = TRUE
+  AND NULLIF(TRIM(name), '') IS NOT NULL
+  AND LENGTH(TRIM(COALESCE(description, ''))) >= 12
+  AND price > 0
+  AND stock >= 0
+  AND jsonb_array_length(images) > 0
+  AND images::text NOT ILIKE '%placehold.co%'
+  AND images::text NOT ILIKE '%placeholder%';
+SQL
+
+count_value() {
+  local key="$1"
+  awk -F= -v key="$key" '$1 == key {print $2}' "$launch_counts_file"
+}
+
+super_admins="$(count_value super_admins)"
+assigned_shop_admins="$(count_value assigned_shop_admins)"
+active_shops="$(count_value active_shops)"
+configured_shops="$(count_value configured_shops)"
+active_products="$(count_value active_products)"
+production_quality_products="$(count_value production_quality_products)"
+rm -f "$launch_counts_file"
+
+if (( super_admins < 1 )); then
+  echo "No super_admin user found in production database" >&2
+  exit 1
+fi
+if (( assigned_shop_admins < 1 )); then
+  echo "No active shop_admin assignment found in production database" >&2
+  exit 1
+fi
+if (( active_shops < 1 )); then
+  echo "No active shops found in production database" >&2
+  exit 1
+fi
+if (( configured_shops != active_shops )); then
+  echo "Not all active shops have launch-ready contacts, addresses, pickup hours, and serviceable pincodes" >&2
+  exit 1
+fi
+if (( active_products < 1 )); then
+  echo "No active products found in production database" >&2
+  exit 1
+fi
+if (( production_quality_products != active_products )); then
+  echo "Not all active products have launch-ready descriptions and non-placeholder images" >&2
+  exit 1
+fi
+
+printf '{"event":"launch_readiness_verified","frontend":"%s","backend":"%s","preview":"%s","active_shops":%s,"active_products":%s}\n' \
+  "$FRONTEND_BASE_URL" \
+  "$BACKEND_BASE_URL" \
+  "$PREVIEW_BASE_URL" \
+  "$active_shops" \
+  "$active_products"

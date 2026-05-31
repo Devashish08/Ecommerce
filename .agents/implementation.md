@@ -456,6 +456,9 @@ Minimum recurring verification:
 - [ ] Production Postgres configured.
 - [x] Migrations run safely in production.
 - [ ] Firebase Admin credentials configured as secret.
+  - Prepared `backend/scripts/verify_launch_readiness.sh` to fail closed unless
+    production provider confirmations, production database checks, and live
+    health checks are supplied.
 - [x] Explicit CORS origins configured.
 - [x] Health check enabled.
 - [x] Logs structured and searchable.
@@ -469,6 +472,9 @@ Minimum recurring verification:
 - [x] Build command succeeds.
 - [ ] Preview environment works.
 - [ ] Production domain configured.
+  - Prepared `backend/scripts/verify_launch_readiness.sh` to verify production
+    and preview health URLs, `NEXT_PUBLIC_API_URL`, and Firebase web config
+    environment values before launch.
 
 ### Observability
 
@@ -477,7 +483,8 @@ Minimum recurring verification:
 - [ ] Uptime monitor for frontend and backend health.
   - Prepared repo-side frontend `/health` route and
     `backend/scripts/check_uptime.sh`; production monitor remains unchecked
-    until configured against live frontend/backend URLs.
+    until configured against live frontend/backend URLs. Launch readiness
+    verification also requires `UPTIME_MONITOR_CONFIGURED=true`.
 - [x] Basic dashboard for error rate and order creation failures.
 - [x] Manual incident checklist.
 
@@ -488,6 +495,9 @@ Minimum recurring verification:
 - [ ] Shops configured with real names, contacts, addresses, pickup hours, and
   delivery pincodes.
 - [ ] Product images and descriptions are production quality.
+  - Prepared `backend/scripts/verify_launch_readiness.sh` to query production
+    Postgres for super-admins, assigned shop admins, configured active shops,
+    and non-placeholder active products.
 - [x] Test order placed for each shop.
 - [x] Admin order workflow tested for each shop.
   - Verified for seeded `green-grocery` and `paper-trail` shops with
@@ -499,7 +509,9 @@ Minimum recurring verification:
 - [ ] Backups enabled.
   - Prepared `backend/scripts/backup_postgres.sh` and
     `backend/scripts/verify_restore.sh`; production managed backups remain
-    unchecked until enabled and restore-drilled against production infrastructure.
+    unchecked until enabled and restore-drilled against production
+    infrastructure. Launch readiness verification requires
+    `BACKUPS_ENABLED_CONFIRMED=true` and `BACKUP_RESTORE_DRILL_CONFIRMED=true`.
 - [x] Secrets verified not committed.
 
 ## Phase 8 - Post-MVP Enhancements
