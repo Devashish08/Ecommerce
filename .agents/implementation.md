@@ -258,7 +258,7 @@ Acceptance:
 - [x] Admin can move pickup order through ready/delivered.
 - [x] Admin can move delivery order through shipped/out-for-delivery/delivered.
 - [x] Invalid transitions are blocked.
-- [ ] Customer sees updated status.
+- [x] Customer sees updated status.
 
 ### Shop Settings
 
@@ -318,7 +318,7 @@ Acceptance:
 
 - [x] For logged-in users, optionally load saved addresses.
 - [x] Allow selecting saved address.
-- [ ] Keep guest checkout path fast.
+- [x] Keep guest checkout path fast.
 - [x] Confirm order notes are saved.
 - [x] Confirm product-level special instructions are either persisted or removed
   from UI if unsupported.
@@ -478,11 +478,11 @@ Minimum recurring verification:
 - [ ] Shops configured with real names, contacts, addresses, pickup hours, and
   delivery pincodes.
 - [ ] Product images and descriptions are production quality.
-- [ ] Test order placed for each shop.
+- [x] Test order placed for each shop.
 - [ ] Admin order workflow tested for each shop.
 - [x] Privacy/terms/refund pages visible.
 - [ ] Backups enabled.
-- [ ] Secrets verified not committed.
+- [x] Secrets verified not committed.
 
 ## Phase 8 - Post-MVP Enhancements
 
