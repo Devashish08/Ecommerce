@@ -67,6 +67,12 @@ func Load() (Config, error) {
 				return Config{}, errors.New("CORS_ALLOW_ORIGINS must be an explicit allowlist in production")
 			}
 		}
+		if cfg.FirebaseProjectID == "" {
+			return Config{}, errors.New("FIREBASE_PROJECT_ID is required in production")
+		}
+		if cfg.CloudinaryCloudName == "" || cfg.CloudinaryAPIKey == "" || cfg.CloudinaryAPISecret == "" {
+			return Config{}, errors.New("Cloudinary credentials are required in production")
+		}
 	}
 
 	return cfg, nil

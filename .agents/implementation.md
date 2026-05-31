@@ -387,15 +387,15 @@ Acceptance:
 
 - [ ] Unauthorized requests fail.
 - [ ] Shop admin cannot access another shop by changing IDs.
-- [ ] Production config fails closed on missing critical secrets.
+- [x] Production config fails closed on missing critical secrets.
 - [ ] Audit logs exist for important admin mutations.
 
 ## Phase 6 - Tests
 
 Backend tests:
 
-- [ ] Config loading.
-- [ ] Validation helpers.
+- [x] Config loading.
+- [x] Validation helpers.
 - [ ] Firebase auth service with mocked verifier.
 - [ ] Auth middleware.
 - [ ] Shop-admin middleware.
@@ -408,7 +408,7 @@ Backend tests:
 - [ ] Order cancellation rules.
 - [ ] Admin status transitions.
 - [ ] Admin CRUD shop isolation.
-- [ ] Super-admin role checks.
+- [x] Super-admin role checks.
 
 Frontend tests:
 
