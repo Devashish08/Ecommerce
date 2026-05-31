@@ -93,6 +93,79 @@ func TestPublicShopHandlers(t *testing.T) {
 	}
 }
 
+func TestListProductsSupportsPriceFilters(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer db.Close()
+
+	expectActiveShop(mock)
+	mock.ExpectQuery("SELECT COUNT").
+		WithArgs("10000000-0000-0000-0000-000000000001", 500, 2000).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery("FROM products p").
+		WithArgs("10000000-0000-0000-0000-000000000001", 500, 2000, 100, 0).
+		WillReturnRows(sqlmock.NewRows([]string{
+			"id", "name", "slug", "price", "compare_price", "images", "stock", "is_active",
+			"category_id", "category_name", "category_slug",
+		}))
+
+	router, err := NewRouter(RouterDeps{
+		Config:      config.Config{CORSAllowOrigins: []string{"*"}},
+		DB:          db,
+		AuthService: fakeRouterAuthService{},
+	})
+	if err != nil {
+		t.Fatalf("NewRouter: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/shops/main/products?min_price=500&max_price=2000&limit=999", nil)
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+
+	if res.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusOK, res.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
+	}
+}
+
+func TestListProductsRejectsInvalidPriceFilter(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer db.Close()
+
+	expectActiveShop(mock)
+
+	router, err := NewRouter(RouterDeps{
+		Config:      config.Config{CORSAllowOrigins: []string{"*"}},
+		DB:          db,
+		AuthService: fakeRouterAuthService{},
+	})
+	if err != nil {
+		t.Fatalf("NewRouter: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/shops/main/products?min_price=2000&max_price=500", nil)
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+
+	if res.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusBadRequest, res.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
+	}
+}
+
 func assertPublicShopBrandingSettings(t *testing.T, body []byte) {
 	t.Helper()
 

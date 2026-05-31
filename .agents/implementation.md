@@ -226,6 +226,8 @@ Acceptance:
   endpoint instead of fetching a list and searching client-side.
 - [x] Add backend filtering for admin products: search, category, low stock,
   active/inactive.
+- [x] Add backend filtering for public products: category, search, stock,
+  min/max price, and sort.
 - [x] Add pagination for admin product list if needed.
 - [x] Validate slugs, prices, compare prices, stock, threshold, and category
   ownership.

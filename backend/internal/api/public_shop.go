@@ -176,6 +176,29 @@ func (s *Server) ListProducts(c *gin.Context) {
 		where = append(where, "p.stock > 0")
 	}
 
+	minPrice, hasMinPrice, ok := readNonNegativeIntQuery(c, "min_price")
+	if !ok {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "min_price must be a non-negative integer", nil)
+		return
+	}
+	maxPrice, hasMaxPrice, ok := readNonNegativeIntQuery(c, "max_price")
+	if !ok {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "max_price must be a non-negative integer", nil)
+		return
+	}
+	if hasMinPrice && hasMaxPrice && minPrice > maxPrice {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "min_price must be less than or equal to max_price", nil)
+		return
+	}
+	if hasMinPrice {
+		args = append(args, minPrice)
+		where = append(where, fmt.Sprintf("p.price >= $%d", len(args)))
+	}
+	if hasMaxPrice {
+		args = append(args, maxPrice)
+		where = append(where, fmt.Sprintf("p.price <= $%d", len(args)))
+	}
+
 	if search != "" {
 		args = append(args, "%"+search+"%")
 		idx := len(args)
@@ -488,6 +511,18 @@ func readIntQuery(c *gin.Context, key string, fallback int) int {
 		return fallback
 	}
 	return v
+}
+
+func readNonNegativeIntQuery(c *gin.Context, key string) (value int, present bool, ok bool) {
+	raw := strings.TrimSpace(c.Query(key))
+	if raw == "" {
+		return 0, false, true
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil || v < 0 {
+		return 0, true, false
+	}
+	return v, true, true
 }
 
 func clampInt(v, min, max int) int {
