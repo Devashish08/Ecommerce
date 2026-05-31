@@ -13,6 +13,7 @@ type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 // Session ID storage key for guest carts
 const SESSION_ID_KEY = 'guest_session_id';
 const GUEST_ORDER_TOKENS_KEY = 'guest_order_tokens';
+const UUID_RE = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
 /**
  * Generate a UUID v4
@@ -23,6 +24,18 @@ function generateUUID(): string {
     const v = c === 'x' ? r : (r & 0x3) | 0x8;
     return v.toString(16);
   });
+}
+
+function isUUID(value: string): boolean {
+  return UUID_RE.test(value);
+}
+
+function isGuestOrderAccessRequest(endpoint: string, method: HttpMethod): boolean {
+  const orderPath = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
+  return (
+    (method === 'GET' && new RegExp(`^/orders/${orderPath}$`, 'i').test(endpoint)) ||
+    (method === 'POST' && new RegExp(`^/orders/${orderPath}/cancel$`, 'i').test(endpoint))
+  );
 }
 
 /**
@@ -46,9 +59,10 @@ export function getSessionId(): string {
  */
 export function setGuestOrderToken(orderId: string, token: string): void {
   if (typeof window === 'undefined') return;
+  if (!isUUID(orderId) || !token.trim()) return;
 
   const tokens = getGuestOrderTokens();
-  tokens[orderId] = token;
+  tokens[orderId] = token.trim();
   localStorage.setItem(GUEST_ORDER_TOKENS_KEY, JSON.stringify(tokens));
 }
 
@@ -57,6 +71,7 @@ export function setGuestOrderToken(orderId: string, token: string): void {
  */
 export function getGuestOrderToken(orderId: string): string | null {
   if (typeof window === 'undefined') return null;
+  if (!isUUID(orderId)) return null;
 
   const tokens = getGuestOrderTokens();
   return tokens[orderId] || null;
@@ -144,7 +159,7 @@ class ApiClient {
     }
 
     // Add guest order token for guest order operations
-    if (guestOrderToken) {
+    if (guestOrderToken && isGuestOrderAccessRequest(endpoint, method)) {
       requestHeaders['X-Guest-Order-Token'] = guestOrderToken;
     }
 

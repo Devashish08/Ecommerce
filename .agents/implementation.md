@@ -373,7 +373,7 @@ Acceptance:
 - [x] Add security headers through Next/Vercel config.
 - [x] Avoid injecting HTML from product descriptions unless sanitized.
 - [x] Confirm no secrets are committed.
-- [ ] Confirm localStorage guest tokens are only used for intended order access.
+- [x] Confirm localStorage guest tokens are only used for intended order access.
 
 ### Data and Compliance
 
