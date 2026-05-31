@@ -65,6 +65,104 @@ func TestGuestOrderTokenHashMatches(t *testing.T) {
 	}
 }
 
+func TestNormalizeDeliveryShippingAddress(t *testing.T) {
+	raw := map[string]interface{}{
+		"name":          "  Dev Customer  ",
+		"phone":         "+91 98765 43210",
+		"address_line1": "  Main Road  ",
+		"address_line2": "  Near Market  ",
+		"city":          "  Pune  ",
+		"state":         "  Maharashtra  ",
+		"pincode":       " 411001 ",
+	}
+
+	normalized, err := normalizeDeliveryShippingAddress(raw)
+	if err != nil {
+		t.Fatalf("normalizeDeliveryShippingAddress() error = %v", err)
+	}
+
+	expected := map[string]interface{}{
+		"name":          "Dev Customer",
+		"phone":         "9876543210",
+		"address_line1": "Main Road",
+		"address_line2": "Near Market",
+		"city":          "Pune",
+		"state":         "Maharashtra",
+		"pincode":       "411001",
+	}
+	for key, want := range expected {
+		if got := normalized[key]; got != want {
+			t.Fatalf("%s = %v, want %v", key, got, want)
+		}
+	}
+}
+
+func TestNormalizeDeliveryShippingAddressRejectsInvalidInput(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  map[string]interface{}
+	}{
+		{
+			name: "missing required field",
+			raw: map[string]interface{}{
+				"name":          "Dev Customer",
+				"phone":         "9876543210",
+				"address_line1": "Main Road",
+				"city":          "Pune",
+			},
+		},
+		{
+			name: "invalid phone",
+			raw: map[string]interface{}{
+				"name":          "Dev Customer",
+				"phone":         "12345",
+				"address_line1": "Main Road",
+				"city":          "Pune",
+				"pincode":       "411001",
+			},
+		},
+		{
+			name: "extra field",
+			raw: map[string]interface{}{
+				"name":          "Dev Customer",
+				"phone":         "9876543210",
+				"address_line1": "Main Road",
+				"city":          "Pune",
+				"pincode":       "411001",
+				"admin_note":    "not allowed",
+			},
+		},
+		{
+			name: "non-string required field",
+			raw: map[string]interface{}{
+				"name":          "Dev Customer",
+				"phone":         "9876543210",
+				"address_line1": "Main Road",
+				"city":          "Pune",
+				"pincode":       411001,
+			},
+		},
+		{
+			name: "too long address field",
+			raw: map[string]interface{}{
+				"name":          "Dev Customer",
+				"phone":         "9876543210",
+				"address_line1": strings.Repeat("a", maxOrderAddressChars+1),
+				"city":          "Pune",
+				"pincode":       "411001",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := normalizeDeliveryShippingAddress(tt.raw); err == nil {
+				t.Fatal("expected validation error")
+			}
+		})
+	}
+}
+
 func TestCanCancelOrder(t *testing.T) {
 	tests := []struct {
 		name          string

@@ -46,6 +46,11 @@ type cartResponse struct {
 	Subtotal int        `json:"subtotal"`
 }
 
+const (
+	maxOrderNameChars    = 120
+	maxOrderAddressChars = 240
+)
+
 func (s *Server) GetCart(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
@@ -504,6 +509,16 @@ func (s *Server) CreateOrder(c *gin.Context) {
 		req.GuestPhone = phone10
 	}
 
+	var normalizedShippingAddress map[string]interface{}
+	if req.DeliveryMethod == "delivery" {
+		normalizedShippingAddress, err = normalizeDeliveryShippingAddress(req.ShippingAddress)
+		if err != nil {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), nil)
+			return
+		}
+		req.ShippingAddress = normalizedShippingAddress
+	}
+
 	guestAccessToken := ""
 	guestAccessTokenHash := ""
 	if !hasUser {
@@ -590,7 +605,7 @@ func (s *Server) CreateOrder(c *gin.Context) {
 
 	shippingAddressJSON := []byte("null")
 	if req.DeliveryMethod == "delivery" {
-		b, err := json.Marshal(req.ShippingAddress)
+		b, err := json.Marshal(normalizedShippingAddress)
 		if err != nil {
 			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid shipping_address", nil)
 			return
@@ -1049,6 +1064,88 @@ func phoneMatches(a, b string) bool {
 		return false
 	}
 	return da == db
+}
+
+func normalizeDeliveryShippingAddress(raw map[string]interface{}) (map[string]interface{}, error) {
+	if raw == nil {
+		return nil, errors.New("shipping_address is required for delivery")
+	}
+
+	allowed := map[string]struct{}{
+		"name":          {},
+		"phone":         {},
+		"address_line1": {},
+		"address_line2": {},
+		"city":          {},
+		"state":         {},
+		"pincode":       {},
+	}
+	for key := range raw {
+		if _, ok := allowed[key]; !ok {
+			return nil, fmt.Errorf("shipping_address.%s is not allowed", key)
+		}
+	}
+
+	for _, field := range []string{"name", "phone", "address_line1", "city", "pincode"} {
+		if strings.TrimSpace(stringMapValue(raw, field)) == "" {
+			return nil, fmt.Errorf("shipping_address.%s is required for delivery", field)
+		}
+	}
+
+	name := strings.TrimSpace(stringMapValue(raw, "name"))
+	phone, ok := normalizeIndianMobile10(stringMapValue(raw, "phone"))
+	if !ok {
+		return nil, errors.New("shipping_address.phone must be a valid Indian mobile number")
+	}
+	addressLine1 := strings.TrimSpace(stringMapValue(raw, "address_line1"))
+	addressLine2 := strings.TrimSpace(stringMapValue(raw, "address_line2"))
+	city := strings.TrimSpace(stringMapValue(raw, "city"))
+	state := strings.TrimSpace(stringMapValue(raw, "state"))
+	pincode, ok := normalizeIndianPincode6(stringMapValue(raw, "pincode"))
+	if !ok {
+		return nil, errors.New("shipping_address.pincode must be a 6 digit pincode")
+	}
+
+	if len([]rune(name)) > maxOrderNameChars {
+		return nil, errors.New("shipping_address.name is too long")
+	}
+	for field, value := range map[string]string{
+		"address_line1": addressLine1,
+		"address_line2": addressLine2,
+		"city":          city,
+		"state":         state,
+	} {
+		if len([]rune(value)) > maxOrderAddressChars {
+			return nil, fmt.Errorf("shipping_address.%s is too long", field)
+		}
+	}
+
+	normalized := map[string]interface{}{
+		"name":          name,
+		"phone":         phone,
+		"address_line1": addressLine1,
+		"city":          city,
+		"pincode":       pincode,
+	}
+	if addressLine2 != "" {
+		normalized["address_line2"] = addressLine2
+	}
+	if state != "" {
+		normalized["state"] = state
+	}
+	return normalized, nil
+}
+
+func stringMapValue(values map[string]interface{}, key string) string {
+	value, ok := values[key]
+	if !ok || value == nil {
+		return ""
+	}
+	text, ok := value.(string)
+	if !ok {
+		return ""
+	}
+	return text
 }
 
 func canCancelOrder(status, paymentStatus string) (bool, string, map[string]interface{}) {
