@@ -435,10 +435,10 @@ End-to-end tests:
 
 Minimum recurring verification:
 
-- [ ] `git diff --check`
-- [ ] backend `go test ./...`
-- [ ] frontend `npm run lint`
-- [ ] frontend `npm run build`
+- [x] `git diff --check`
+- [x] backend `go test ./...`
+- [x] frontend `npm run lint`
+- [x] frontend `npm run build`
 - [ ] browser smoke test for core flows
 
 ## Phase 7 - Deployment Readiness
