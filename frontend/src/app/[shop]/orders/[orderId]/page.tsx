@@ -126,8 +126,8 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
   }
 
   const statusInfo = statusConfig[order.status];
-  const statusSteps = getOrderStatusSteps(order.status);
   const isPickup = order.delivery_method === 'pickup';
+  const statusSteps = getOrderStatusSteps(order.status, order.delivery_method);
   const canCancel = order.status === 'pending';
 
   return (

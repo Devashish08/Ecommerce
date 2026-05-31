@@ -250,7 +250,7 @@ Acceptance:
 - [ ] Add payment collection state for COD and pay-at-store.
 - [ ] Add printable order/packing slip view that includes shop/customer/order
   details.
-- [ ] Ensure customer order timeline matches pickup vs delivery flows.
+- [x] Ensure customer order timeline matches pickup vs delivery flows.
 - [x] Add backend tests for status transitions.
 
 Acceptance:
