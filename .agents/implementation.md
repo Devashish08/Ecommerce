@@ -515,11 +515,15 @@ Minimum recurring verification:
 ### Launch Checklist
 
 - [ ] First super-admin can login.
+  - V1 does not require a separate production super-admin dashboard; the launch
+    proof is a verified `super_admin` token plus access to the deployed
+    `/api/super-admin/shops` API and documented bootstrap/assignment scripts.
 - [ ] Shop admins can login.
   - Launch readiness verification now requires live `SUPER_ADMIN_ID_TOKEN` and
     comma-separated `SHOP_ADMIN_ID_TOKENS` values, verifies them through the
     deployed `/api/auth/verify-token`, confirms access to
-    `/api/super-admin/shops` and `/api/admin/settings`, and requires at least
+    `/api/super-admin/shops` and `/api/admin/settings`, checks that the
+    super-admin API returns the active production shops, and requires at least
     one verified shop-admin token for every active production shop.
 - [ ] Shops configured with real names, contacts, addresses, pickup hours, and
   delivery pincodes.

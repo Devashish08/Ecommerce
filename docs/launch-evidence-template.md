@@ -164,7 +164,9 @@ backend/scripts/verify_launch_readiness.sh
 - Shop-admin Firebase UIDs:
 - Evidence:
   - [ ] `SUPER_ADMIN_ID_TOKEN` verified as `super_admin`.
-  - [ ] Super-admin can load the production super-admin dashboard.
+  - [ ] Super-admin can access production `/api/super-admin/shops`.
+  - [ ] Super-admin shop bootstrap/assignment runbook path is available for
+        v1 operations.
   - [ ] At least one shop-admin token is provided for every active production
         shop.
   - [ ] Shop-admin tokens can access production `/api/admin/settings`.

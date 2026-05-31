@@ -303,7 +303,7 @@ if [[ "$(jq -r '.data.user.role // empty' <<<"$super_auth_response")" != "super_
   echo "SUPER_ADMIN_ID_TOKEN did not verify as a super_admin user" >&2
   exit 1
 fi
-api_request GET '/super-admin/shops' "$SUPER_ADMIN_ID_TOKEN" >/dev/null
+super_shops_response="$(api_request GET '/super-admin/shops' "$SUPER_ADMIN_ID_TOKEN")"
 
 verify_migrations() {
   local expected_versions_file
@@ -413,6 +413,14 @@ configured_shops="$(count_value configured_shops)"
 active_products="$(count_value active_products)"
 production_quality_products="$(count_value production_quality_products)"
 rm -f "$launch_counts_file"
+
+if ! jq -e --argjson active_shop_count "$active_shops" '
+  (($active_shop_count > 0)
+    and (((.data.shops // []) | map(select(.is_active == true)) | length) == $active_shop_count))
+' <<<"$super_shops_response" >/dev/null; then
+  echo "Super-admin API did not return the expected active production shops" >&2
+  exit 1
+fi
 
 active_shop_slugs_file="$(mktemp)"
 active_shop_rows_file="$(mktemp)"
