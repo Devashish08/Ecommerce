@@ -552,6 +552,8 @@ Minimum recurring verification:
     unchecked until enabled and restore-drilled against production
     infrastructure. Launch readiness verification requires
     `BACKUPS_ENABLED_CONFIRMED=true` and `BACKUP_RESTORE_DRILL_CONFIRMED=true`.
+    Backup helper output is written with owner-only permissions because dumps
+    contain production customer and order data.
 - [x] Secrets verified not committed.
 
 ## Phase 8 - Post-MVP Enhancements

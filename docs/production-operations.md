@@ -79,6 +79,11 @@ ALLOW_RESTORE_OVERWRITE=1 \
 The restore script refuses to run unless `ALLOW_RESTORE_OVERWRITE=1` is set and
 also refuses when `RESTORE_DATABASE_URL` equals `DATABASE_URL`.
 
+The backup script creates the backup directory with owner-only access and writes
+dump and metadata files with owner-only read/write permissions. Keep generated
+backup files out of the repository and move them only through approved provider
+or operator storage.
+
 ## PostgreSQL Connection Pool
 
 The API reads database pool limits from environment variables:

@@ -16,6 +16,13 @@ if [[ ! -f "${BACKUP_FILE}" ]]; then
   exit 1
 fi
 
+for binary in pg_restore psql; do
+  if ! command -v "$binary" >/dev/null 2>&1; then
+    echo "${binary} is required" >&2
+    exit 1
+  fi
+done
+
 if [[ "${DATABASE_URL:-}" != "" && "${DATABASE_URL}" == "${RESTORE_DATABASE_URL}" ]]; then
   echo "RESTORE_DATABASE_URL must not equal DATABASE_URL" >&2
   exit 1

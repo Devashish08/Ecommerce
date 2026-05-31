@@ -6,8 +6,18 @@ if [[ -z "${DATABASE_URL:-}" ]]; then
   exit 1
 fi
 
+for binary in pg_dump pg_restore; do
+  if ! command -v "$binary" >/dev/null 2>&1; then
+    echo "${binary} is required" >&2
+    exit 1
+  fi
+done
+
+umask 077
+
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 mkdir -p "${BACKUP_DIR}"
+chmod 700 "${BACKUP_DIR}"
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 backup_file="${BACKUP_DIR%/}/ecommerce-${timestamp}.dump"
@@ -30,5 +40,7 @@ cat >"${metadata_file}" <<JSON
   "verified_with_pg_restore_list": true
 }
 JSON
+
+chmod 600 "${backup_file}" "${metadata_file}"
 
 printf '{"event":"postgres_backup","file":"%s","metadata":"%s"}\n' "${backup_file}" "${metadata_file}"
