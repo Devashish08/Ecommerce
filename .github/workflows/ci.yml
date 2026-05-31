@@ -25,6 +25,9 @@ jobs:
         working-directory: backend
         run: go test ./...
 
+      - name: Test uptime helper
+        run: bash backend/scripts/test_check_uptime.sh
+
       - name: Build backend container
         run: docker build -f backend/Dockerfile -t ecommerce-api:ci .
 

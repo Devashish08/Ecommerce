@@ -432,6 +432,7 @@ Backend tests:
 - [x] Admin status transitions.
 - [x] Admin CRUD shop isolation.
 - [x] Super-admin role checks.
+- [x] Uptime helper success and structured failure paths.
 
 Frontend tests:
 
@@ -467,6 +468,8 @@ Minimum recurring verification:
 - [x] frontend `npm run lint`
 - [x] frontend `npm run build`
 - [x] CI workflow for backend, frontend, and dependency vulnerability checks.
+  - CI now also runs `backend/scripts/test_check_uptime.sh` so uptime monitor
+    helper regressions fail before deployment.
 - [x] browser smoke test for core flows
 
 ## Phase 7 - Deployment Readiness
@@ -527,8 +530,10 @@ Minimum recurring verification:
   - Prepared repo-side frontend `/health` route and
     `backend/scripts/check_uptime.sh`; production monitor remains unchecked
     until configured against live frontend/backend URLs. The uptime helper now
-    validates expected frontend/backend health JSON payloads, not just HTTP
-    status. Launch readiness verification also requires
+    validates expected frontend/backend health JSON payloads, emits structured
+    JSON alert events for HTTP failures, invalid payloads, and curl/network
+    failures, and is covered by a focused shell test. Launch readiness
+    verification also requires
     `UPTIME_MONITOR_CONFIGURED=true`.
 - [x] Basic dashboard for error rate and order creation failures.
 - [x] Manual incident checklist.

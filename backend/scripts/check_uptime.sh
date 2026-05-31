@@ -17,23 +17,47 @@ check_url() {
   local jq_filter="$3"
   local response_file
   response_file="$(mktemp)"
+  local curl_error_file
+  curl_error_file="$(mktemp)"
   local status
+  local curl_exit=0
 
-  status="$(curl -fsS -o "$response_file" -w '%{http_code}' --max-time "${UPTIME_TIMEOUT_SECONDS:-10}" "${url}")"
-  if [[ "${status}" != "200" ]]; then
-    printf '{"event":"backend_alert","alert_kind":"uptime_failure","severity":"page","service":"%s","url":"%s","status":%s}\n' "${service}" "${url}" "${status}" >&2
-    rm -f "$response_file"
+  status="$(curl -sS -o "$response_file" -w '%{http_code}' --max-time "${UPTIME_TIMEOUT_SECONDS:-10}" "${url}" 2>"$curl_error_file")" || curl_exit=$?
+
+  local status_code=0
+  if [[ "$status" =~ ^[0-9]+$ ]]; then
+    status_code=$((10#$status))
+  fi
+
+  if [[ "$curl_exit" -ne 0 || "${status_code}" -ne 200 ]]; then
+    jq -nc \
+      --arg service "$service" \
+      --arg url "$url" \
+      --arg reason "$([[ "$curl_exit" -ne 0 ]] && printf 'curl_failed' || printf 'http_status')" \
+      --arg error "$(tr '\n' ' ' <"$curl_error_file")" \
+      --argjson status "$status_code" \
+      '{event:"backend_alert",alert_kind:"uptime_failure",severity:"page",service:$service,url:$url,status:$status,reason:$reason}
+        + (if $error == "" then {} else {error:$error} end)' >&2
+    rm -f "$response_file" "$curl_error_file"
     return 1
   fi
 
   if ! jq -e "$jq_filter" "$response_file" >/dev/null; then
-    printf '{"event":"backend_alert","alert_kind":"uptime_failure","severity":"page","service":"%s","url":"%s","status":%s,"reason":"invalid_health_payload"}\n' "${service}" "${url}" "${status}" >&2
-    rm -f "$response_file"
+    jq -nc \
+      --arg service "$service" \
+      --arg url "$url" \
+      --argjson status "$status_code" \
+      '{event:"backend_alert",alert_kind:"uptime_failure",severity:"page",service:$service,url:$url,status:$status,reason:"invalid_health_payload"}' >&2
+    rm -f "$response_file" "$curl_error_file"
     return 1
   fi
 
-  rm -f "$response_file"
-  printf '{"event":"uptime_check","service":"%s","url":"%s","status":%s}\n' "${service}" "${url}" "${status}"
+  rm -f "$response_file" "$curl_error_file"
+  jq -nc \
+    --arg service "$service" \
+    --arg url "$url" \
+    --argjson status "$status_code" \
+    '{event:"uptime_check",service:$service,url:$url,status:$status}'
 }
 
 check_url frontend "${FRONTEND_HEALTH_URL}" '.status == "ok" and .service == "frontend"'
