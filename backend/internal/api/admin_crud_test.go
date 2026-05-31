@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"ecommerce/backend/internal/auth"
@@ -323,6 +324,60 @@ func TestAdminSettingsSaveHandler(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
+	}
+}
+
+func TestAdminSettingsRejectsOverlongTextSettings(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name     string
+		settings map[string]interface{}
+	}{
+		{
+			name: "pickup hours too long",
+			settings: map[string]interface{}{
+				"pickup_enabled": true,
+				"pickup_hours":   strings.Repeat("a", adminShopSettingTextLimits["pickup_hours"]+1),
+			},
+		},
+		{
+			name: "store address too long",
+			settings: map[string]interface{}{
+				"pickup_enabled": true,
+				"store_address":  strings.Repeat("a", adminShopSettingTextLimits["store_address"]+1),
+			},
+		},
+		{
+			name: "short description too long",
+			settings: map[string]interface{}{
+				"pickup_enabled":    true,
+				"short_description": strings.Repeat("a", adminShopSettingTextLimits["short_description"]+1),
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router, mock, closeDB := newAdminCRUDRouter(t)
+			defer closeDB()
+			expectAdminShopResolution(mock)
+
+			res := performAdminJSONRequest(router, http.MethodPut, "/api/admin/settings", map[string]interface{}{
+				"whatsapp_number": "9876543210",
+				"city":            "Pune",
+				"address":         "Main Road",
+				"pincode":         "411001",
+				"settings":        tt.settings,
+			})
+
+			if res.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusBadRequest, res.Body.String())
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet expectations: %v", err)
+			}
+		})
 	}
 }
 

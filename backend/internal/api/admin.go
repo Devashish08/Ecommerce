@@ -1456,6 +1456,14 @@ type adminSettingsPayload struct {
 	IsActive       *bool                  `json:"is_active"`
 }
 
+var adminShopSettingTextLimits = map[string]int{
+	"pickup_hours":      120,
+	"store_address":     240,
+	"short_description": 300,
+	"logo_url":          2048,
+	"banner_url":        2048,
+}
+
 func normalizeAdminShopSettings(settings map[string]interface{}) error {
 	if settings == nil {
 		return nil
@@ -1493,7 +1501,11 @@ func normalizeAdminShopSettings(settings map[string]interface{}) error {
 			if !valid {
 				return fmt.Errorf("%s must be a string", key)
 			}
-			settings[key] = strings.TrimSpace(text)
+			text = strings.TrimSpace(text)
+			if limit, ok := adminShopSettingTextLimits[key]; ok && len([]rune(text)) > limit {
+				return fmt.Errorf("%s is too long", key)
+			}
+			settings[key] = text
 		}
 	}
 	for _, key := range []string{"logo_url", "banner_url"} {
