@@ -485,6 +485,9 @@ Minimum recurring verification:
 - [ ] Vercel project configured.
 - [ ] `NEXT_PUBLIC_API_URL` points to production backend.
 - [ ] Firebase web config configured.
+  - Hosted frontend builds now fail closed when preview/production API URL or
+    Firebase public config is missing, placeholder, or insecure. Vercel uses
+    `VERCEL_ENV`; equivalent hosts should set `REQUIRE_FRONTEND_HOSTED_ENV=true`.
 - [x] Build command succeeds.
 - [ ] Preview environment works.
 - [ ] Production domain configured.

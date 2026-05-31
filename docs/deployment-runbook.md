@@ -105,6 +105,7 @@ npm run build
 Required production environment:
 
 ```text
+REQUIRE_FRONTEND_HOSTED_ENV=true
 NEXT_PUBLIC_API_URL=https://<api-domain>/api
 NEXT_PUBLIC_FIREBASE_API_KEY=<firebase-web-api-key>
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=<project>.firebaseapp.com
@@ -117,6 +118,10 @@ NEXT_PUBLIC_FIREBASE_APP_ID=<app-id>
 Use `frontend/.env.production.example` as the frontend provider environment
 checklist. Real production values must be configured in Vercel or the chosen
 hosting provider.
+Vercel preview and production builds validate these values automatically through
+`VERCEL_ENV`. Set `REQUIRE_FRONTEND_HOSTED_ENV=true` on non-Vercel hosts to make
+the Next.js build fail closed when required public config is missing,
+placeholder, or insecure.
 
 Frontend release checks:
 
