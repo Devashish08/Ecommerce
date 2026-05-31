@@ -326,6 +326,60 @@ func TestAdminSettingsSaveHandler(t *testing.T) {
 	}
 }
 
+func TestAdminSettingsRejectsUnsafeBrandingImageURLs(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name     string
+		settings map[string]interface{}
+	}{
+		{
+			name: "http logo",
+			settings: map[string]interface{}{
+				"pickup_enabled": true,
+				"logo_url":       "http://cdn.example/logo.png",
+			},
+		},
+		{
+			name: "local banner",
+			settings: map[string]interface{}{
+				"pickup_enabled": true,
+				"banner_url":     "https://localhost:3000/banner.png",
+			},
+		},
+		{
+			name: "svg logo",
+			settings: map[string]interface{}{
+				"pickup_enabled": true,
+				"logo_url":       "https://cdn.example/logo.svg",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router, mock, closeDB := newAdminCRUDRouter(t)
+			defer closeDB()
+			expectAdminShopResolution(mock)
+
+			res := performAdminJSONRequest(router, http.MethodPut, "/api/admin/settings", map[string]interface{}{
+				"whatsapp_number": "9876543210",
+				"city":            "Pune",
+				"address":         "Main Road",
+				"pincode":         "411001",
+				"settings":        tt.settings,
+			})
+
+			if res.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusBadRequest, res.Body.String())
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet expectations: %v", err)
+			}
+		})
+	}
+}
+
 func newAdminCRUDRouter(t *testing.T) (*gin.Engine, sqlmock.Sqlmock, func()) {
 	t.Helper()
 

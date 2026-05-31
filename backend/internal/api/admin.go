@@ -1373,6 +1373,16 @@ func normalizeAdminShopSettings(settings map[string]interface{}) error {
 			settings[key] = strings.TrimSpace(text)
 		}
 	}
+	for _, key := range []string{"logo_url", "banner_url"} {
+		if v, ok := settings[key]; ok {
+			text, _ := v.(string)
+			normalized, err := normalizeAdminImageURL(text)
+			if err != nil {
+				return fmt.Errorf("%s: %w", key, err)
+			}
+			settings[key] = normalized
+		}
+	}
 
 	if v, ok := settings["serviceable_pincodes"]; ok && v != nil {
 		values, valid := v.([]interface{})
@@ -1638,6 +1648,11 @@ func (s *Server) SuperCreateShop(c *gin.Context) {
 		isActive = *req.IsActive
 	}
 
+	if err := normalizeAdminShopSettings(req.Settings); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), nil)
+		return
+	}
+
 	settingsJSON := []byte("{}")
 	if req.Settings != nil {
 		settingsJSON, _ = json.Marshal(req.Settings)
@@ -1695,6 +1710,11 @@ func (s *Server) SuperUpdateShop(c *gin.Context) {
 	}
 	if isReservedShopSlug(req.Slug) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "slug is reserved", map[string]interface{}{"slug": req.Slug})
+		return
+	}
+
+	if err := normalizeAdminShopSettings(req.Settings); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), nil)
 		return
 	}
 

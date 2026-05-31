@@ -191,6 +191,50 @@ func TestSuperShopUserAssignmentRejectsMissingShopOrUser(t *testing.T) {
 	}
 }
 
+func TestSuperShopRejectsUnsafeBrandingImageURLs(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name   string
+		method string
+		path   string
+	}{
+		{
+			name:   "create",
+			method: http.MethodPost,
+			path:   "/api/super-admin/shops",
+		},
+		{
+			name:   "update",
+			method: http.MethodPut,
+			path:   "/api/super-admin/shops/" + superAdminShopID,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router, mock, cleanup := newSuperAdminRouter(t)
+			defer cleanup()
+
+			res := performSuperAdminJSONRequest(router, tt.method, tt.path, map[string]interface{}{
+				"name": "Unsafe Branding Shop",
+				"slug": "unsafe-branding-shop",
+				"settings": map[string]interface{}{
+					"pickup_enabled": true,
+					"logo_url":       "http://cdn.example/logo.png",
+				},
+			})
+
+			if res.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusBadRequest, res.Body.String())
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet expectations: %v", err)
+			}
+		})
+	}
+}
+
 func newSuperAdminRouter(t *testing.T) (*gin.Engine, sqlmock.Sqlmock, func()) {
 	t.Helper()
 
