@@ -460,6 +460,7 @@ Minimum recurring verification:
 - [x] backend `go test ./...`
 - [x] frontend `npm run lint`
 - [x] frontend `npm run build`
+- [x] CI workflow for backend, frontend, and dependency vulnerability checks.
 - [x] browser smoke test for core flows
 
 ## Phase 7 - Deployment Readiness

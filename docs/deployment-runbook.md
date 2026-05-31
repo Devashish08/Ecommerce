@@ -158,6 +158,7 @@ SQL is reviewed and recorded in the incident notes.
 
 Before launch:
 
+- GitHub Actions CI passes for the target commit.
 - Backend health check passes.
 - Migrations have run against production.
 - Super-admin login works.

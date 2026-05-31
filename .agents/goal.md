@@ -188,13 +188,14 @@ cd backend && go test ./...
 If local Go is unavailable:
 
 ```bash
-docker run --rm -v "$PWD":/app -w /app/backend golang:1.25 go test ./...
+docker run --rm -v "$PWD":/app -w /app/backend golang:1.25.10 go test ./...
 ```
 
 Frontend:
 
 ```bash
 cd frontend && npm run lint
+cd frontend && npm test
 cd frontend && npm run build
 ```
 
@@ -202,6 +203,7 @@ Repo:
 
 ```bash
 git diff --check
+./scripts/check_dependency_vulnerabilities.sh
 ```
 
 Database:
