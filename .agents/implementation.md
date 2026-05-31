@@ -447,7 +447,7 @@ Minimum recurring verification:
 
 - [ ] Railway or equivalent service configured.
 - [ ] Production Postgres configured.
-- [ ] Migrations run safely in production.
+- [x] Migrations run safely in production.
 - [ ] Firebase Admin credentials configured as secret.
 - [ ] Explicit CORS origins configured.
 - [ ] Health check enabled.

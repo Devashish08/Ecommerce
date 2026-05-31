@@ -69,6 +69,15 @@ set +a
 ./backend/scripts/migrate_psql.sh
 ```
 
+The migration script records applied SQL files in `schema_migrations`, verifies
+checksums on reruns, and applies only pending files. If you are upgrading an
+older local database that was migrated before tracking existed, first verify the
+schema manually, then run:
+
+```bash
+MIGRATIONS_BASELINE_EXISTING=1 ./backend/scripts/migrate_psql.sh
+```
+
 Seed local development data:
 
 ```bash

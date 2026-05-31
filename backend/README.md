@@ -19,6 +19,11 @@
 3) Run migrations:
 - Apply using `psql`:
   - `./backend/scripts/migrate_psql.sh`
+- The script records applied files in `schema_migrations`, verifies checksums,
+  and skips already-applied migrations.
+- For an older local database that was migrated before tracking existed, verify
+  the schema first, then run:
+  - `MIGRATIONS_BASELINE_EXISTING=1 ./backend/scripts/migrate_psql.sh`
 
 4) Seed local development data:
 - `SUPER_ADMIN_FIREBASE_UID=<your-firebase-uid> ./backend/scripts/seed_dev.sh`
