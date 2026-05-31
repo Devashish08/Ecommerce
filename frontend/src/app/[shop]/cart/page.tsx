@@ -30,7 +30,7 @@ export default function CartPage({ params }: CartPageProps) {
   const subtotal = useCartSubtotal();
   const itemCount = useCartItemCount();
   const cartShopSlug = useCartShopSlug();
-  const { updateQuantity, removeItem, clearCart } = useCartStore();
+  const { updateQuantity, removeItem, clearCart, isSyncing } = useCartStore();
 
   // Check if cart belongs to a different shop
   const isDifferentShop = cartShopSlug && cartShopSlug !== shop && cartItems.length > 0;
@@ -95,14 +95,25 @@ export default function CartPage({ params }: CartPageProps) {
   return (
     <div className="container mx-auto px-4 py-8">
       {/* Page Header */}
-      <div className="mb-8">
-        <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-3">
-          <ShoppingCart className="h-7 w-7" />
-          Shopping Cart
-        </h1>
-        <p className="text-muted-foreground mt-1">
-          {itemCount} {itemCount === 1 ? 'item' : 'items'} in your cart
-        </p>
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-3">
+            <ShoppingCart className="h-7 w-7" />
+            Shopping Cart
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            {itemCount} {itemCount === 1 ? 'item' : 'items'} in your cart
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          onClick={() => clearCart()}
+          disabled={isSyncing}
+          className="w-full sm:w-auto text-destructive hover:text-destructive"
+        >
+          <Trash2 className="h-4 w-4 mr-2" />
+          Clear Cart
+        </Button>
       </div>
 
       <div className="grid lg:grid-cols-3 gap-8">

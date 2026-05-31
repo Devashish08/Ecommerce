@@ -122,7 +122,7 @@ Acceptance:
 - [x] Pick one frontend type shape: `PaginatedResponse<T>` should use either
   `items` or `products`, not both.
 - [x] Update shop home/category/product related-product loading accordingly.
-- [ ] Update any admin endpoints that assume pagination when backend returns
+- [x] Update any admin endpoints that assume pagination when backend returns
   plain arrays.
 - [x] Add defensive parsing only at API-client boundary, not in every page.
 
@@ -138,7 +138,7 @@ Acceptance:
 - [x] Change cart page update/remove calls to use `item.id`, not
   `item.product.id`.
 - [x] Keep product ID only for product links and duplicate detection.
-- [ ] Verify optimistic updates rollback correctly.
+- [x] Verify optimistic updates rollback correctly.
 - [x] Verify `clearCart` behavior does not erase shop context unexpectedly during
   checkout redirects.
 
@@ -147,7 +147,7 @@ Acceptance:
 - [x] Add item to cart.
 - [x] Increase/decrease quantity.
 - [x] Remove item.
-- [ ] Clear cart.
+- [x] Clear cart.
 - [x] Backend cart matches UI state after refresh.
 
 ### Checkout Totals and Delivery Fee
