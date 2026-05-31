@@ -23,6 +23,7 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 	router := gin.New()
 	router.Use(gin.Recovery())
 	router.Use(gin.Logger())
+	router.Use(middleware.LimitJSONBody(middleware.DefaultMaxJSONBodyBytes))
 
 	srv := NewServer(deps)
 
