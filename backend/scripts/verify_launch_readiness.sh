@@ -235,6 +235,19 @@ check_html_success() {
   rm -f "$response_file"
 }
 
+reject_private_url() {
+  local label="$1"
+  local url="$2"
+  local host
+  host="$(printf '%s' "$url" | awk -F/ '{print tolower($3)}' | sed 's/:.*$//')"
+
+  if [[ "$host" == "localhost" || "$host" == "127."* || "$host" == "0.0.0.0" || "$host" == "10."* || "$host" == "192.168."* || "$host" =~ ^172\.(1[6-9]|2[0-9]|3[0-1])\. ]]; then
+    echo "${label} points to a local or private host: ${url}" >&2
+    return 1
+  fi
+  return 0
+}
+
 api_request() {
   local method="$1"
   local path="$2"
@@ -455,6 +468,10 @@ while IFS=$'\t' read -r product_slug image_url; do
   fi
   if [[ ! "$image_url" =~ ^https:// ]]; then
     echo "Product ${product_slug} has non-HTTPS image URL: ${image_url}" >&2
+    rm -f "$product_images_file"
+    exit 1
+  fi
+  if ! reject_private_url "Product ${product_slug} image URL" "$image_url"; then
     rm -f "$product_images_file"
     exit 1
   fi

@@ -195,7 +195,7 @@ For each active production shop:
 - Evidence:
   - [ ] Active products have production descriptions.
   - [ ] Active products have valid pricing and compare-price values.
-  - [ ] Active products have non-placeholder HTTPS image URLs.
+  - [ ] Active products have non-placeholder HTTPS image URLs on public hosts.
   - [ ] Every active product image URL is reachable.
   - [ ] Storefront product cards render product images.
 
