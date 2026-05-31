@@ -34,6 +34,9 @@ jobs:
       - name: Test backup helper
         run: bash backend/scripts/test_backup_postgres.sh
 
+      - name: Test restore helper
+        run: bash backend/scripts/test_verify_restore.sh
+
       - name: Build backend container
         run: docker build -f backend/Dockerfile -t ecommerce-api:ci .
 
