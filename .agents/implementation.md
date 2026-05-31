@@ -207,10 +207,10 @@ Acceptance:
 
 Acceptance:
 
-- [ ] Product image upload works.
-- [ ] Category image upload works.
+- [x] Product image upload works.
+- [x] Category image upload works.
 - [x] Oversized/invalid files fail safely.
-- [ ] Uploaded images render in storefront and admin.
+- [x] Uploaded images render in storefront and admin.
 
 ### Product Management
 

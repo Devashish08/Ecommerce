@@ -335,13 +335,13 @@ export function ProductForm({
             </SelectTrigger>
             <SelectContent>
               {loadingCategories ? (
-                <SelectItem value="" disabled>
+                <div className="px-2 py-1.5 text-sm text-muted-foreground">
                   Loading categories...
-                </SelectItem>
+                </div>
               ) : categories.length === 0 ? (
-                <SelectItem value="" disabled>
+                <div className="px-2 py-1.5 text-sm text-muted-foreground">
                   No categories available
-                </SelectItem>
+                </div>
               ) : (
                 categories.map((category) => (
                   <SelectItem key={category.id} value={category.id}>

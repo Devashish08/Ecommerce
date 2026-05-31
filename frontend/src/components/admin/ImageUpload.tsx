@@ -146,7 +146,7 @@ export function ImageUpload({
           <input
             ref={inputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
+            accept="image/jpeg,image/png,image/webp"
             multiple
             onChange={(e) => handleUpload(e.target.files)}
             className="hidden"
