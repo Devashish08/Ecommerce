@@ -486,6 +486,8 @@ Minimum recurring verification:
 - [x] Explicit CORS origins configured.
 - [x] Health check enabled.
 - [x] Logs structured and searchable.
+- [x] Backend HTTP server has explicit read-header, read, write, and idle
+  timeouts with provider env overrides.
 - [x] Rollback path documented.
 
 ### Frontend Deployment

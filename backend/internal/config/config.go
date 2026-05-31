@@ -31,13 +31,18 @@ type Config struct {
 	CloudinaryUploadFolder string
 
 	// Runtime
-	LogLevel slog.Level
+	LogLevel                       slog.Level
+	ServerReadHeaderTimeoutSeconds int
+	ServerReadTimeoutSeconds       int
+	ServerWriteTimeoutSeconds      int
+	ServerIdleTimeoutSeconds       int
 
 	CORSAllowOrigins []string
 }
 
 func Load() (Config, error) {
 	var cfg Config
+	var err error
 
 	cfg.Port = readIntEnv("PORT", 8080)
 	cfg.DatabaseURL = strings.TrimSpace(os.Getenv("DATABASE_URL"))
@@ -81,6 +86,18 @@ func Load() (Config, error) {
 	if v := strings.TrimSpace(os.Getenv("LOG_LEVEL")); v != "" {
 		cfg.LogLevel = parseLogLevel(v)
 	}
+	if cfg.ServerReadHeaderTimeoutSeconds, err = readPositiveIntEnv("SERVER_READ_HEADER_TIMEOUT_SECONDS", 10); err != nil {
+		return Config{}, err
+	}
+	if cfg.ServerReadTimeoutSeconds, err = readPositiveIntEnv("SERVER_READ_TIMEOUT_SECONDS", 30); err != nil {
+		return Config{}, err
+	}
+	if cfg.ServerWriteTimeoutSeconds, err = readPositiveIntEnv("SERVER_WRITE_TIMEOUT_SECONDS", 30); err != nil {
+		return Config{}, err
+	}
+	if cfg.ServerIdleTimeoutSeconds, err = readPositiveIntEnv("SERVER_IDLE_TIMEOUT_SECONDS", 60); err != nil {
+		return Config{}, err
+	}
 
 	cfg.CORSAllowOrigins = parseCSVEnv("CORS_ALLOW_ORIGINS", []string{"*"})
 	if cfg.Env == "production" {
@@ -120,6 +137,18 @@ func readIntEnv(key string, fallback int) int {
 		return fallback
 	}
 	return v
+}
+
+func readPositiveIntEnv(key string, fallback int) (int, error) {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil || v <= 0 {
+		return 0, fmt.Errorf("%s must be a positive integer", key)
+	}
+	return v, nil
 }
 
 func readBoolEnv(key string, fallback bool) bool {
