@@ -3,6 +3,7 @@ package api
 import (
 	"database/sql"
 	"net/http"
+	"net/mail"
 	"regexp"
 	"strings"
 
@@ -21,6 +22,12 @@ type createInquiryRequest struct {
 	Message   string `json:"message"`
 	ProductID string `json:"product_id"`
 }
+
+const (
+	maxInquiryNameChars    = 120
+	maxInquiryEmailChars   = 254
+	maxInquiryMessageChars = 1000
+)
 
 func (s *Server) CreateInquiry(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
@@ -42,6 +49,25 @@ func (s *Server) CreateInquiry(c *gin.Context) {
 
 	if req.Name == "" || req.Phone == "" || req.Message == "" {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "name, phone and message are required", nil)
+		return
+	}
+	if len([]rune(req.Name)) > maxInquiryNameChars {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "name is too long", nil)
+		return
+	}
+	if len([]rune(req.Email)) > maxInquiryEmailChars {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "email is too long", nil)
+		return
+	}
+	if req.Email != "" {
+		addr, err := mail.ParseAddress(req.Email)
+		if err != nil || addr.Address != req.Email {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid email", nil)
+			return
+		}
+	}
+	if len([]rune(req.Message)) > maxInquiryMessageChars {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "message is too long", nil)
 		return
 	}
 
