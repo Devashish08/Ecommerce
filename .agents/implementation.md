@@ -247,17 +247,17 @@ Acceptance:
 
 - [x] Review allowed status transitions against architecture.
 - [x] Ensure admin cancellation restores stock once.
-- [ ] Add payment collection state for COD and pay-at-store.
-- [ ] Add printable order/packing slip view that includes shop/customer/order
+- [x] Add payment collection state for COD and pay-at-store.
+- [x] Add printable order/packing slip view that includes shop/customer/order
   details.
 - [x] Ensure customer order timeline matches pickup vs delivery flows.
 - [x] Add backend tests for status transitions.
 
 Acceptance:
 
-- [ ] Admin can move pickup order through ready/delivered.
-- [ ] Admin can move delivery order through shipped/out-for-delivery/delivered.
-- [ ] Invalid transitions are blocked.
+- [x] Admin can move pickup order through ready/delivered.
+- [x] Admin can move delivery order through shipped/out-for-delivery/delivered.
+- [x] Invalid transitions are blocked.
 - [ ] Customer sees updated status.
 
 ### Shop Settings
