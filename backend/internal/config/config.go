@@ -105,8 +105,8 @@ func Load() (Config, error) {
 			return Config{}, errors.New("DATABASE_URL must use sslmode=require, verify-ca, or verify-full in production")
 		}
 		for _, origin := range cfg.CORSAllowOrigins {
-			if strings.TrimSpace(origin) == "*" {
-				return Config{}, errors.New("CORS_ALLOW_ORIGINS must be an explicit allowlist in production")
+			if err := validateProductionCORSOrigin(origin); err != nil {
+				return Config{}, err
 			}
 		}
 		if cfg.FirebaseProjectID == "" {
@@ -211,4 +211,46 @@ func hasSecureDatabaseSSLMode(databaseURL string) bool {
 	default:
 		return false
 	}
+}
+
+func validateProductionCORSOrigin(origin string) error {
+	origin = strings.TrimSpace(origin)
+	if origin == "" || origin == "*" {
+		return errors.New("CORS_ALLOW_ORIGINS must be an explicit allowlist in production")
+	}
+
+	parsed, err := url.Parse(origin)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+		return errors.New("CORS_ALLOW_ORIGINS must contain only HTTPS origins in production")
+	}
+	if parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil {
+		return errors.New("CORS_ALLOW_ORIGINS entries must be origins only in production")
+	}
+
+	host := strings.ToLower(parsed.Hostname())
+	if host == "localhost" ||
+		host == "0.0.0.0" ||
+		strings.HasPrefix(host, "127.") ||
+		strings.HasPrefix(host, "10.") ||
+		strings.HasPrefix(host, "192.168.") ||
+		isPrivate172Host(host) {
+		return errors.New("CORS_ALLOW_ORIGINS must not contain local or private hosts in production")
+	}
+
+	return nil
+}
+
+func isPrivate172Host(host string) bool {
+	if !strings.HasPrefix(host, "172.") {
+		return false
+	}
+	parts := strings.Split(host, ".")
+	if len(parts) < 2 {
+		return false
+	}
+	second, err := strconv.Atoi(parts[1])
+	if err != nil {
+		return false
+	}
+	return second >= 16 && second <= 31
 }

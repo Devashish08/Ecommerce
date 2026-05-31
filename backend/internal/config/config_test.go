@@ -29,6 +29,38 @@ func TestLoadRejectsWildcardCORSInProduction(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsInsecureOrPrivateCORSInProduction(t *testing.T) {
+	tests := []struct {
+		name   string
+		origin string
+	}{
+		{name: "http origin", origin: "http://shop.example"},
+		{name: "localhost", origin: "https://localhost:3000"},
+		{name: "loopback", origin: "https://127.0.0.1:3000"},
+		{name: "private ten", origin: "https://10.1.2.3"},
+		{name: "private 172", origin: "https://172.20.1.2"},
+		{name: "private 192", origin: "https://192.168.1.10"},
+		{name: "path", origin: "https://shop.example/app"},
+		{name: "query", origin: "https://shop.example?preview=true"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("DATABASE_URL", productionDatabaseURL)
+			t.Setenv("ENV", "production")
+			t.Setenv("CORS_ALLOW_ORIGINS", tt.origin)
+			t.Setenv("FIREBASE_PROJECT_ID", "project")
+			t.Setenv("CLOUDINARY_CLOUD_NAME", "cloud")
+			t.Setenv("CLOUDINARY_API_KEY", "key")
+			t.Setenv("CLOUDINARY_API_SECRET", "secret")
+
+			if _, err := Load(); err == nil {
+				t.Fatal("expected production CORS origin error")
+			}
+		})
+	}
+}
+
 func TestLoadRejectsProductionDatabaseURLWithoutSecureSSLMode(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://appuser:secret@db.prod.internal:5432/ecommerce?sslmode=disable")
 	t.Setenv("ENV", "production")
