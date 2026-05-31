@@ -12,6 +12,7 @@ import { Card, CardHeader, CardContent, CardFooter, CardTitle, CardDescription }
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
@@ -68,6 +69,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const [continueAsGuest, setContinueAsGuest] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   // UI state
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -206,6 +208,11 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
 
     if (cartItems.length === 0) {
       toast.error('Your cart is empty');
+      return;
+    }
+
+    if (!termsAccepted) {
+      toast.error('Please accept the terms before placing your order');
       return;
     }
 
@@ -823,11 +830,30 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                 )}
             </CardContent>
             <CardFooter className="flex-col gap-3">
+              <div className="flex items-start gap-3 rounded-md border p-3">
+                <Checkbox
+                  id="termsAccepted"
+                  checked={termsAccepted}
+                  onCheckedChange={(checked) => setTermsAccepted(checked === true)}
+                  className="mt-0.5"
+                />
+                <Label htmlFor="termsAccepted" className="text-sm font-normal leading-relaxed">
+                  I agree to the{' '}
+                  <Link href={`/${shopSlug}/policies/terms`} className="font-medium underline">
+                    terms of service
+                  </Link>
+                  ,{' '}
+                  <Link href={`/${shopSlug}/policies/privacy`} className="font-medium underline">
+                    privacy policy
+                  </Link>
+                  , and shop fulfillment policies.
+                </Label>
+              </div>
               <Button
                 className="w-full"
                 size="lg"
                 onClick={handlePlaceOrder}
-                disabled={isSubmitting || checkoutUnavailable}
+                disabled={isSubmitting || checkoutUnavailable || !termsAccepted}
               >
                 {isSubmitting ? (
                   <>
@@ -840,9 +866,6 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                   </>
                 )}
               </Button>
-              <p className="text-xs text-center text-muted-foreground">
-                By placing your order, you agree to our terms and conditions.
-              </p>
             </CardFooter>
           </Card>
         </div>

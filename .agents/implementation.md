@@ -322,7 +322,7 @@ Acceptance:
 - [ ] Confirm order notes are saved.
 - [x] Confirm product-level special instructions are either persisted or removed
   from UI if unsupported.
-- [ ] Add final confirmation/terms acknowledgement if required.
+- [x] Add final confirmation/terms acknowledgement if required.
 
 ### Account
 
