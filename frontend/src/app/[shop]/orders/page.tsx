@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, use } from 'react';
+import { useState, useEffect, use, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { orderApi } from '@/lib/api';
@@ -48,33 +48,36 @@ export default function OrdersPage({ params }: OrdersPageProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const fetchOrders = useCallback(async () => {
+    if (!isAuthenticated) {
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await orderApi.getOrders();
+      if (response.success && response.data) {
+        // Filter orders for current shop if needed, or show all
+        setOrders(response.data);
+      } else {
+        setError(response.error?.message || 'Failed to load orders');
+      }
+    } catch (err) {
+      console.error('Error fetching orders:', err);
+      setError('Failed to load orders');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isAuthenticated]);
+
   useEffect(() => {
-    const fetchOrders = async () => {
-      if (!isAuthenticated) {
-        setIsLoading(false);
-        return;
-      }
-
-      try {
-        const response = await orderApi.getOrders();
-        if (response.success && response.data) {
-          // Filter orders for current shop if needed, or show all
-          setOrders(response.data);
-        } else {
-          setError(response.error?.message || 'Failed to load orders');
-        }
-      } catch (err) {
-        console.error('Error fetching orders:', err);
-        setError('Failed to load orders');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     if (!authLoading) {
       fetchOrders();
     }
-  }, [isAuthenticated, authLoading]);
+  }, [authLoading, fetchOrders]);
 
   // Loading state
   if (authLoading || isLoading) {
@@ -108,7 +111,7 @@ export default function OrdersPage({ params }: OrdersPageProps) {
           description={error}
           action={{
             label: 'Try Again',
-            onClick: () => window.location.reload(),
+            onClick: fetchOrders,
           }}
         />
       </div>
