@@ -30,7 +30,7 @@ DATABASE_MAX_IDLE_CONNS=25
 DATABASE_CONN_MAX_LIFETIME_MINUTES=30
 FIREBASE_PROJECT_ID=<firebase-project-id>
 GOOGLE_APPLICATION_CREDENTIALS=<mounted-service-account-path>
-CORS_ALLOW_ORIGINS=https://<frontend-domain>,https://<admin-domain>
+CORS_ALLOW_ORIGINS=https://<frontend-domain>,https://<preview-domain>
 CLOUDINARY_CLOUD_NAME=<cloud-name>
 CLOUDINARY_API_KEY=<api-key>
 CLOUDINARY_API_SECRET=<api-secret>
@@ -120,10 +120,11 @@ hosting provider.
 Frontend release checks:
 
 - Preview deployment builds successfully.
+- Preview deployment URL is distinct from the production frontend URL.
 - Frontend health check `GET /health` returns success.
 - Preview points to the intended API environment.
 - Firebase web config matches the backend Firebase project.
-- Production domain is added to Firebase authorized domains.
+- Production and preview domains are added to Firebase authorized domains.
 - Production and preview domains are included in backend
   `CORS_ALLOW_ORIGINS`.
 
@@ -192,10 +193,10 @@ BACKUP_RESTORE_DRILL_CONFIRMED=true \
 This script checks live frontend/backend/preview health, production database
 launch data, each active shop's public API and storefront page, every active
 product image URL for HTTPS reachability, API URL wiring, frontend and preview
-public Firebase config, live CORS from the production and preview frontend
-origins to the backend, live super-admin and shop-admin authentication, and
-explicit operator confirmations for provider resources, uptime monitoring, and
-backups.
+public Firebase config, distinct production and preview frontend URLs, live CORS
+from the production and preview frontend origins to the backend, live
+super-admin and shop-admin authentication, and explicit operator confirmations
+for provider resources, uptime monitoring, and backups.
 Do not check off the live launch items in `.agents/implementation.md` until
 this script passes against production and any remaining provider consoles have
 matching evidence.

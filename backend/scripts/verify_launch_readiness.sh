@@ -87,6 +87,11 @@ if [[ "${NEXT_PUBLIC_API_URL%/}" != "$expected_api_url" ]]; then
   exit 1
 fi
 
+if [[ "${PREVIEW_BASE_URL%/}" == "${FRONTEND_BASE_URL%/}" ]]; then
+  echo "PREVIEW_BASE_URL must be distinct from FRONTEND_BASE_URL" >&2
+  exit 1
+fi
+
 if [[ "$DATABASE_URL" =~ localhost|127\.0\.0\.1|0\.0\.0\.0 ]]; then
   echo "DATABASE_URL appears to be local; refusing launch readiness pass" >&2
   exit 1

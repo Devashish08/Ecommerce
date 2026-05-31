@@ -120,6 +120,7 @@ backend/scripts/verify_launch_readiness.sh
   - [ ] `NEXT_PUBLIC_API_URL` equals `https://<api-domain>/api`.
   - [ ] Firebase web env vars are configured in frontend production env.
   - [ ] Production domain is authorized in Firebase Auth.
+  - [ ] Preview domain is authorized in Firebase Auth.
   - [ ] Backend CORS preflight allows the production frontend origin.
   - [ ] Backend CORS preflight allows the preview frontend origin.
 
@@ -131,6 +132,7 @@ backend/scripts/verify_launch_readiness.sh
 - TLS issuer/expiry:
 - Evidence:
   - [ ] Preview deployment builds and `/health` passes.
+  - [ ] Preview URL is distinct from production URL.
   - [ ] Preview `/health` reports the expected backend API URL and Firebase
         project.
   - [ ] Production domain DNS points to the frontend provider.
