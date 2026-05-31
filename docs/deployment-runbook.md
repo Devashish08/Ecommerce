@@ -187,10 +187,10 @@ BACKUP_RESTORE_DRILL_CONFIRMED=true \
 
 This script checks live frontend/backend/preview health, production database
 launch data, each active shop's public API and storefront page, reachable HTTPS
-product image URLs, API URL wiring, Firebase web config presence, live CORS from
-the production frontend origin to the backend, live super-admin and shop-admin
-authentication, and explicit operator confirmations for provider resources,
-uptime monitoring, and backups.
+product image URLs, API URL wiring, frontend and preview public Firebase config,
+live CORS from the production frontend origin to the backend, live super-admin
+and shop-admin authentication, and explicit operator confirmations for provider
+resources, uptime monitoring, and backups.
 Do not check off the live launch items in `.agents/implementation.md` until
 this script passes against production and any remaining provider consoles have
 matching evidence.

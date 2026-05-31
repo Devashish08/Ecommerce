@@ -480,7 +480,8 @@ Minimum recurring verification:
     the production frontend origin to the backend health endpoint and checks
     each active shop page on the production storefront domain. Added
     `frontend/.env.production.example` as the frontend provider environment
-    checklist.
+    checklist. Frontend `/health` now exposes non-secret public API/Firebase
+    config so launch readiness can verify production and preview wiring.
 
 ### Observability
 

@@ -129,7 +129,8 @@ backend/scripts/verify_launch_readiness.sh
 - TLS issuer/expiry:
 - Evidence:
   - [ ] Preview deployment builds and `/health` passes.
-  - [ ] Preview deployment points to the expected backend API.
+  - [ ] Preview `/health` reports the expected backend API URL and Firebase
+        project.
   - [ ] Production domain DNS points to the frontend provider.
   - [ ] Production domain serves a valid HTTPS certificate.
   - [ ] Production storefront loads each active shop page.

@@ -120,9 +120,44 @@ check_json_success() {
   rm -f "$response_file"
 }
 
-check_json_success "frontend" "$frontend_health_url"
 check_json_success "backend" "$backend_health_url"
-check_json_success "preview" "$preview_health_url"
+
+check_frontend_health_config() {
+  local label="$1"
+  local url="$2"
+  local response_file
+  response_file="$(mktemp)"
+  local status
+
+  status="$(curl -sS -o "$response_file" -w '%{http_code}' --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" "$url")"
+  if [[ "$status" != "200" ]]; then
+    echo "${label} health failed: ${url} -> HTTP ${status}" >&2
+    cat "$response_file" >&2
+    rm -f "$response_file"
+    exit 1
+  fi
+
+  if ! jq -e \
+    --arg api_url "${NEXT_PUBLIC_API_URL%/}" \
+    --arg firebase_auth_domain "$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN" \
+    --arg firebase_project_id "$NEXT_PUBLIC_FIREBASE_PROJECT_ID" \
+    '.status == "ok"
+      and .service == "frontend"
+      and ((.public_config.api_url // "") | rtrimstr("/")) == $api_url
+      and (.public_config.firebase_auth_domain // "") == $firebase_auth_domain
+      and (.public_config.firebase_project_id // "") == $firebase_project_id' \
+    "$response_file" >/dev/null; then
+    echo "${label} health public config does not match expected API/Firebase settings: ${url}" >&2
+    cat "$response_file" >&2
+    rm -f "$response_file"
+    exit 1
+  fi
+
+  rm -f "$response_file"
+}
+
+check_frontend_health_config "frontend" "$frontend_health_url"
+check_frontend_health_config "preview" "$preview_health_url"
 
 check_cors_origin() {
   local origin="$1"
