@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { Upload, X, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, safeImageUrl } from '@/lib/utils';
 
 interface ImageUploadProps {
   value: string[];
@@ -185,7 +185,7 @@ export function ImageUpload({
               className="group relative aspect-square rounded-lg border overflow-hidden bg-muted"
             >
               <Image
-                src={url}
+                src={safeImageUrl(url)}
                 alt={`Product image ${index + 1}`}
                 fill
                 className="object-cover"

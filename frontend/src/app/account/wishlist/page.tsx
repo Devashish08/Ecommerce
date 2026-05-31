@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { wishlistApi } from '@/lib/api';
+import { safeImageUrl } from '@/lib/utils';
 import { useAuthStore, useCartStore, useShopStore } from '@/store';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -215,7 +216,7 @@ export default function WishlistPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {wishlistItems.map((item) => {
           const product = item.product;
-          const primaryImage = product.images?.[0] || '/placeholder-product.png';
+          const primaryImage = safeImageUrl(product.images?.[0]);
           const isRemoving = removingItems.has(item.product.id);
           const isAddingToCartItem = addingToCart.has(item.product.id);
 

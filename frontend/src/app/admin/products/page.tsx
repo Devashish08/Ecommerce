@@ -34,7 +34,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { adminApi } from '@/lib/api';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, safeImageUrl } from '@/lib/utils';
 import type { Product, Category, Pagination } from '@/types';
 
 export default function AdminProductsPage() {
@@ -312,9 +312,9 @@ export default function AdminProductsPage() {
                 <TableRow key={product.id}>
                   <TableCell>
                     <div className="relative h-12 w-12 overflow-hidden rounded bg-muted">
-                      {product.images[0] ? (
+                      {safeImageUrl(product.images[0], '') ? (
                         <Image
-                          src={product.images[0]}
+                          src={safeImageUrl(product.images[0], '')}
                           alt={product.name}
                           fill
                           className="object-cover"

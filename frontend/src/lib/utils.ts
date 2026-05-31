@@ -23,6 +23,21 @@ export function paiseToRupees(amountPaise: number): string {
   return (amountPaise / 100).toFixed(2);
 }
 
+export function safeImageUrl(value?: string | null, fallback = '/placeholder-product.png'): string {
+  const url = (value || '').trim();
+  if (!url) return fallback;
+  if (url.startsWith('/')) return url.startsWith('//') ? fallback : url;
+
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return fallback;
+    if (parsed.pathname.toLowerCase().endsWith('.svg')) return fallback;
+    return parsed.toString();
+  } catch {
+    return fallback;
+  }
+}
+
 // Format date
 export function formatDate(dateString: string): string {
   return new Date(dateString).toLocaleDateString('en-IN', {

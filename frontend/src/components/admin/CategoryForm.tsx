@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { adminApi } from '@/lib/api';
+import { safeImageUrl } from '@/lib/utils';
 import type { Category, CreateCategoryInput, UpdateCategoryInput } from '@/types';
 import { ImageIcon, Upload, X } from 'lucide-react';
 
@@ -192,10 +193,10 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
 
       <div className="space-y-2">
         <Label>Image</Label>
-        {imageUrl ? (
+        {safeImageUrl(imageUrl, '') ? (
           <div className="relative w-32 h-32 rounded-md overflow-hidden border">
             <Image
-              src={imageUrl}
+              src={safeImageUrl(imageUrl, '')}
               alt="Category image"
               fill
               className="object-cover"

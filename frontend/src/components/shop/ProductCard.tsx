@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import Image from 'next/image';
 import { Heart } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,7 +8,7 @@ import { PriceDisplay } from '@/components/common/PriceDisplay';
 import { StockBadge } from '@/components/common/StockBadge';
 import { useShopStore, useCartStore, useAuthStore } from '@/store';
 import { wishlistApi } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, safeImageUrl } from '@/lib/utils';
 import type { Product } from '@/types';
 
 interface ProductCardProps {
@@ -39,7 +38,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
     }
   };
 
-  const primaryImage = product.images?.[0] || '/placeholder-product.png';
+  const primaryImage = safeImageUrl(product.images?.[0]);
 
   return (
     <Link href={`/${shopSlug}/product/${product.slug}`}>

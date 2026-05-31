@@ -5,7 +5,7 @@ import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PriceDisplay } from '@/components/common/PriceDisplay';
 import { QuantitySelector } from '@/components/common/QuantitySelector';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, safeImageUrl } from '@/lib/utils';
 import type { LocalCartItem } from '@/store/cartStore';
 
 interface CartItemProps {
@@ -27,7 +27,7 @@ export function CartItem({ item, onUpdateQuantity, onRemove }: CartItemProps) {
   };
 
   // Get product image with fallback
-  const imageUrl = product.images?.[0] || '/placeholder-product.png';
+  const imageUrl = safeImageUrl(product.images?.[0]);
 
   // Format selected attributes for display
   const selectedAttributes = Object.entries(attributes);

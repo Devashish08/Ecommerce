@@ -369,7 +369,7 @@ Acceptance:
 ### Frontend Security
 
 - [x] Keep Firebase config public-only; no service account in frontend.
-- [ ] Add safe handling for user-provided image URLs.
+- [x] Add safe handling for user-provided image URLs.
 - [x] Add security headers through Next/Vercel config.
 - [x] Avoid injecting HTML from product descriptions unless sanitized.
 - [x] Confirm no secrets are committed.

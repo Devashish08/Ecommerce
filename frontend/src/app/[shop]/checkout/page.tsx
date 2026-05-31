@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useCartItems, useCartSubtotal, useCartStore, useAuthStore, useShopStore } from '@/store';
 import { orderApi } from '@/lib/api';
-import { formatPrice, isValidIndianPhone, isValidPincode } from '@/lib/utils';
+import { formatPrice, isValidIndianPhone, isValidPincode, safeImageUrl } from '@/lib/utils';
 import { Card, CardHeader, CardContent, CardFooter, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -712,7 +712,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                   <div key={item.product.id} className="flex gap-3">
                     <div className="w-16 h-16 rounded-md overflow-hidden bg-muted shrink-0">
                       <img
-                        src={item.product.images?.[0] || 'https://placehold.co/100x100/e2e8f0/64748b?text=No+Image'}
+                        src={safeImageUrl(item.product.images?.[0], 'https://placehold.co/100x100/e2e8f0/64748b?text=No+Image')}
                         alt={item.product.name}
                         className="w-full h-full object-cover"
                       />

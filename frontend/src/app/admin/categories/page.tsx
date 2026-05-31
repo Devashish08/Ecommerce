@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { CategoryForm } from '@/components/admin/CategoryForm';
 import { adminApi } from '@/lib/api';
+import { safeImageUrl } from '@/lib/utils';
 import type { Category, CreateCategoryInput, UpdateCategoryInput } from '@/types';
 import { Plus, Pencil, Trash2, ImageIcon, FolderOpen } from 'lucide-react';
 
@@ -184,9 +185,9 @@ export default function CategoriesPage() {
                   <TableRow key={category.id}>
                     <TableCell>
                       <div className="h-10 w-10 rounded-md overflow-hidden bg-muted flex items-center justify-center">
-                        {category.image_url ? (
+                        {safeImageUrl(category.image_url, '') ? (
                           <Image
-                            src={category.image_url}
+                            src={safeImageUrl(category.image_url, '')}
                             alt={category.name}
                             width={40}
                             height={40}

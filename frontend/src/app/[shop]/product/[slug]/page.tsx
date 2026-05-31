@@ -19,7 +19,7 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Label } from '@/components/ui/label';
 import { Heart, ShoppingCart, Share2, ChevronLeft, ChevronRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, safeImageUrl } from '@/lib/utils';
 import type { Product } from '@/types';
 
 interface ProductPageProps {
@@ -164,7 +164,10 @@ export default function ProductPage({ params }: ProductPageProps) {
     );
   }
 
-  const images = product.images?.length > 0 ? product.images : ['https://placehold.co/600x600/e2e8f0/64748b?text=No+Image'];
+  const fallbackImage = 'https://placehold.co/600x600/e2e8f0/64748b?text=No+Image';
+  const images = product.images?.length > 0
+    ? product.images.map((image) => safeImageUrl(image, fallbackImage))
+    : [fallbackImage];
 
   return (
     <div className="container mx-auto px-4 py-8">

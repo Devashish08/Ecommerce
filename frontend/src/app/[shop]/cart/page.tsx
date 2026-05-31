@@ -17,7 +17,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, safeImageUrl } from '@/lib/utils';
 
 interface CartPageProps {
   params: Promise<{ shop: string }>;
@@ -110,7 +110,7 @@ export default function CartPage({ params }: CartPageProps) {
         <div className="lg:col-span-2 space-y-4">
           {cartItems.map((item) => {
             const lineTotal = item.product.price * item.quantity;
-            const productImage = item.product.images?.[0] || '/placeholder-product.png';
+            const productImage = safeImageUrl(item.product.images?.[0]);
 
             return (
               <Card key={item.id || item.product.id} className="overflow-hidden">
