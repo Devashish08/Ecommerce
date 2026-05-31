@@ -241,7 +241,7 @@ Acceptance:
 Acceptance:
 
 - [x] Create/edit/delete category.
-- [ ] Storefront category pages reflect changes.
+- [x] Storefront category pages reflect changes.
 
 ### Order Management
 
