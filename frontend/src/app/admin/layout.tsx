@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Menu, LogOut, User } from 'lucide-react';
 import { useAuthStore } from '@/store';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
@@ -23,6 +23,7 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user, isLoading, isAuthenticated, logout } = useAuthStore();
 
@@ -73,7 +74,7 @@ export default function AdminLayout({
           <p className="text-muted-foreground">
             Please log in to access the admin panel.
           </p>
-          <Button onClick={() => router.push('/auth/login')}>
+          <Button onClick={() => router.push(`/auth/login?redirect=${encodeURIComponent(pathname || '/admin')}`)}>
             Go to Login
           </Button>
         </div>

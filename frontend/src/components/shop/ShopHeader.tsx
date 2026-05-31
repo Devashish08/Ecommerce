@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Search, ShoppingCart, Menu, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { useShopStore, useCartItemCount, useAuthStore } from '@/store';
 
 export function ShopHeader() {
   const router = useRouter();
+  const pathname = usePathname();
   const { currentShop, categories } = useShopStore();
   const cartItemCount = useCartItemCount();
   const { isAuthenticated } = useAuthStore();
@@ -18,6 +19,7 @@ export function ShopHeader() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const shopSlug = currentShop?.slug || '';
+  const loginHref = `/auth/login?redirect=${encodeURIComponent(pathname || `/${shopSlug}`)}`;
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +74,7 @@ export function ShopHeader() {
                 </Button>
               </Link>
             ) : (
-              <Link href="/auth/login">
+              <Link href={loginHref}>
                 <Button variant="ghost" size="sm" className="hidden sm:flex">
                   Login
                 </Button>
@@ -145,7 +147,7 @@ export function ShopHeader() {
                         </li>
                       </ul>
                     ) : (
-                      <Link href="/auth/login" onClick={() => setMobileMenuOpen(false)}>
+                      <Link href={loginHref} onClick={() => setMobileMenuOpen(false)}>
                         <Button className="w-full">Login / Sign Up</Button>
                       </Link>
                     )}
