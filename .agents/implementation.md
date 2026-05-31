@@ -203,6 +203,7 @@ Acceptance:
   - [x] Return provider URL and public ID.
 - [x] Remove frontend calls to missing endpoints.
 - [x] Add user-visible error messages.
+- [x] Persist uploaded image provider metadata for cleanup and auditability.
 
 Acceptance:
 

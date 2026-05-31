@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
@@ -21,6 +22,8 @@ import (
 )
 
 const maxUploadImageBytes = 5 << 20
+
+var uploadImageToProvider = uploadToCloudinary
 
 var allowedImageMIMEs = map[string]struct{}{
 	"image/jpeg": {},
@@ -70,9 +73,15 @@ func (s *Server) AdminUploadImage(c *gin.Context) {
 		return
 	}
 
-	url, publicID, err := uploadToCloudinary(cfg.CloudinaryCloudName, cfg.CloudinaryAPIKey, cfg.CloudinaryAPISecret, cfg.CloudinaryUploadFolder, shopID, file, header.Filename)
+	url, publicID, err := uploadImageToProvider(cfg.CloudinaryCloudName, cfg.CloudinaryAPIKey, cfg.CloudinaryAPISecret, cfg.CloudinaryUploadFolder, shopID, file, header.Filename)
 	if err != nil {
 		httpapi.Fail(c, http.StatusBadGateway, "UPLOAD_FAILED", "failed to upload image", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	user, _ := middleware.CurrentUser(c)
+	if err := s.insertImageAsset(c.Request.Context(), shopID, user.ID, publicID, url, "admin_upload", header.Filename, contentType, header.Size); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to record uploaded image", map[string]interface{}{"error": err.Error()})
 		return
 	}
 
@@ -80,6 +89,23 @@ func (s *Server) AdminUploadImage(c *gin.Context) {
 		"url":       url,
 		"public_id": publicID,
 	})
+}
+
+func (s *Server) insertImageAsset(ctx context.Context, shopID, uploadedByUserID, publicID, secureURL, resourceType, originalFilename, contentType string, sizeBytes int64) error {
+	_, err := s.deps.DB.ExecContext(ctx, `
+INSERT INTO image_assets (
+  shop_id, uploaded_by_user_id, provider, provider_public_id, secure_url,
+  resource_type, original_filename, content_type, size_bytes
+)
+VALUES ($1::uuid, NULLIF($2, '')::uuid, 'cloudinary', $3, $4, $5, NULLIF($6, ''), NULLIF($7, ''), $8)
+ON CONFLICT (provider, provider_public_id) DO UPDATE SET
+  secure_url = EXCLUDED.secure_url,
+  resource_type = EXCLUDED.resource_type,
+  original_filename = EXCLUDED.original_filename,
+  content_type = EXCLUDED.content_type,
+  size_bytes = EXCLUDED.size_bytes
+`, shopID, uploadedByUserID, publicID, secureURL, resourceType, originalFilename, contentType, sizeBytes)
+	return err
 }
 
 func sniffImageContentType(file multipart.File) (string, error) {

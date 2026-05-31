@@ -100,3 +100,18 @@ Recommended future implementation:
   inquiries, and old audit logs.
 - Add export support before deletion/anonymization.
 
+## Image Asset Cleanup
+
+Uploaded image provider metadata is recorded in `image_assets` for each
+successful admin upload. For MVP, cleanup is a manual production operation:
+
+1. Query `image_assets` for assets older than the review window.
+2. Compare `secure_url` against product image arrays, category `image_url`, and
+   shop branding settings.
+3. Delete only provider assets that are not referenced by active shop records.
+4. Keep a record of provider public IDs deleted, operator, and timestamp.
+
+Recommended future implementation:
+
+- Add a scheduled orphan-image report.
+- Add a reviewed deletion workflow before provider deletion.
