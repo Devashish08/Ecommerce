@@ -3,7 +3,6 @@
 import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 import { toast } from 'sonner';
 import { orderApi } from '@/lib/api';
 import { useAuthStore } from '@/store';
@@ -51,7 +50,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
   const { shop: shopSlug, orderId } = use(params);
   const router = useRouter();
 
-  const { isAuthenticated, isLoading: authLoading } = useAuthStore();
+  const { isLoading: authLoading } = useAuthStore();
 
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);

@@ -19,7 +19,7 @@ type RegistrationStep = 'auth' | 'details' | 'complete';
 function RegisterContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { isAuthenticated, isLoading, firebaseUser, syncUser, setLoading } = useAuthStore();
+  const { isAuthenticated, isLoading, syncUser, setLoading } = useAuthStore();
 
   const [step, setStep] = useState<RegistrationStep>('auth');
   const [name, setName] = useState('');

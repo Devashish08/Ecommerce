@@ -21,7 +21,6 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { OrderStatusBadge } from '@/components/admin/OrderStatusBadge';
 import { OrderStatusSelect } from '@/components/admin/OrderStatusSelect';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -86,7 +85,7 @@ export default function AdminOrdersPage() {
       } else {
         toast.error(response.error?.message || 'Failed to fetch orders');
       }
-    } catch (error) {
+    } catch {
       toast.error('An error occurred while fetching orders');
     } finally {
       setIsLoading(false);

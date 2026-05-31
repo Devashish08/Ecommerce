@@ -16,7 +16,7 @@ interface ShopState {
   clearShop: () => void;
 }
 
-export const useShopStore = create<ShopState>()((set, get) => ({
+export const useShopStore = create<ShopState>()((set) => ({
   currentShop: null,
   categories: [],
   isLoading: false,
@@ -42,7 +42,7 @@ export const useShopStore = create<ShopState>()((set, get) => ({
         });
         return null;
       }
-    } catch (error) {
+    } catch {
       set({
         error: 'Failed to load shop',
         isLoading: false

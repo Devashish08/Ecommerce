@@ -62,7 +62,7 @@ export default function AdminOrderDetailPage() {
           toast.error(response.error?.message || 'Failed to fetch order');
           router.push('/admin/orders');
         }
-      } catch (error) {
+      } catch {
         toast.error('An error occurred while fetching order');
         router.push('/admin/orders');
       } finally {
@@ -94,7 +94,7 @@ export default function AdminOrderDetailPage() {
       } else {
         toast.error(response.error?.message || 'Failed to mark as paid');
       }
-    } catch (error) {
+    } catch {
       toast.error('An error occurred');
     } finally {
       setIsMarkingPaid(false);

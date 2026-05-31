@@ -1,3 +1,5 @@
+/* eslint-disable @next/next/no-img-element */
+
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { safeImageUrl } from '@/lib/utils';

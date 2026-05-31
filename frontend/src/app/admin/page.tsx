@@ -11,7 +11,6 @@ import {
   AlertTriangle,
   ArrowRight,
   TrendingUp,
-  TrendingDown,
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
 import { StatsCard } from '@/components/admin/StatsCard';
@@ -27,7 +26,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatPrice, formatDateTime } from '@/lib/utils';
+import { formatPrice } from '@/lib/utils';
 import type { DashboardStats, Order, Product } from '@/types';
 
 interface ExtendedDashboardStats extends DashboardStats {

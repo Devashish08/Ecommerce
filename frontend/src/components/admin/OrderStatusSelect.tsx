@@ -88,7 +88,7 @@ export function OrderStatusSelect({
       } else {
         toast.error(response.error?.message || 'Failed to update order status');
       }
-    } catch (error) {
+    } catch {
       toast.error('An error occurred while updating status');
     } finally {
       setIsUpdating(false);
