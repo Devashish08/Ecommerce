@@ -94,15 +94,19 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   // Shop settings
   const pickupEnabled = currentShop?.settings?.pickup_enabled ?? true;
   const deliveryEnabled = currentShop?.settings?.delivery_enabled ?? true;
+  const checkoutUnavailable = !pickupEnabled && !deliveryEnabled;
 
   // Set default order type based on shop settings
   useEffect(() => {
-    if (!deliveryEnabled && pickupEnabled) {
+    if (checkoutUnavailable) {
+      return;
+    }
+    if (orderType === 'delivery' && !deliveryEnabled && pickupEnabled) {
       setOrderType('pickup');
-    } else if (deliveryEnabled) {
+    } else if (orderType === 'pickup' && !pickupEnabled && deliveryEnabled) {
       setOrderType('delivery');
     }
-  }, [deliveryEnabled, pickupEnabled]);
+  }, [checkoutUnavailable, deliveryEnabled, orderType, pickupEnabled]);
 
   // Reset payment method when order type changes
   useEffect(() => {
@@ -144,6 +148,12 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   // Validate form
   const validateForm = (): boolean => {
     const errors: FormErrors = {};
+
+    if (checkoutUnavailable) {
+      setFormErrors(errors);
+      toast.error('Checkout is currently unavailable for this shop');
+      return false;
+    }
 
     // Validate guest info if not authenticated and continuing as guest
     if (!isAuthenticated && continueAsGuest) {
@@ -470,6 +480,16 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                 )}
               </RadioGroup>
 
+              {checkoutUnavailable && (
+                <Alert variant="destructive" className="mt-4">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertTitle>Checkout unavailable</AlertTitle>
+                  <AlertDescription>
+                    This shop is not accepting pickup or delivery orders right now.
+                  </AlertDescription>
+                </Alert>
+              )}
+
               {/* Store address for pickup */}
               {orderType === 'pickup' && currentShop?.address && (
                 <Alert className="mt-4">
@@ -746,7 +766,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                 className="w-full"
                 size="lg"
                 onClick={handlePlaceOrder}
-                disabled={isSubmitting}
+                disabled={isSubmitting || checkoutUnavailable}
               >
                 {isSubmitting ? (
                   <>

@@ -262,10 +262,10 @@ Acceptance:
 
 ### Shop Settings
 
-- [ ] Validate WhatsApp number.
-- [ ] Validate pincode list.
-- [ ] Validate delivery charge/free-delivery numeric inputs.
-- [ ] Ensure disabled delivery/pickup options are not selectable in checkout.
+- [x] Validate WhatsApp number.
+- [x] Validate pincode list.
+- [x] Validate delivery charge/free-delivery numeric inputs.
+- [x] Ensure disabled delivery/pickup options are not selectable in checkout.
 - [ ] Add shop public branding fields if needed: logo, banner, short
   description.
 

@@ -11,6 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { PageLoader, LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { adminApi } from '@/lib/api';
+import { isValidPincode, paiseToRupees, rupeesToPaise } from '@/lib/utils';
 import type { Shop, ShopSettings } from '@/types';
 import {
   Store,
@@ -24,6 +25,20 @@ import {
   Plus,
   MessageCircle,
 } from 'lucide-react';
+
+function isValidIndianWhatsAppNumber(value: string): boolean {
+  const digits = value.replace(/\D/g, '').replace(/^0+/, '');
+  return /^[6-9]\d{9}$/.test(digits) || /^91[6-9]\d{9}$/.test(digits);
+}
+
+function parseMoneyInput(value: string, fieldName: string): number | null {
+  if (!value.trim()) return null;
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error(`${fieldName} must be a non-negative amount`);
+  }
+  return rupeesToPaise(amount);
+}
 
 export default function SettingsPage() {
   const [shop, setShop] = useState<Shop | null>(null);
@@ -75,8 +90,12 @@ export default function SettingsPage() {
           setPickupHours(settings.pickup_hours || '');
           setStoreAddress(settings.store_address || '');
           setServiceablePincodes(settings.serviceable_pincodes || []);
-          setDeliveryCharge(settings.delivery_charge?.toString() || '');
-          setFreeDeliveryAbove(settings.free_delivery_above?.toString() || '');
+          setDeliveryCharge(
+            settings.delivery_charge != null ? paiseToRupees(settings.delivery_charge) : ''
+          );
+          setFreeDeliveryAbove(
+            settings.free_delivery_above != null ? paiseToRupees(settings.free_delivery_above) : ''
+          );
         }
       } else {
         setError(response.error?.message || 'Failed to fetch settings');
@@ -95,7 +114,7 @@ export default function SettingsPage() {
   const handleAddPincode = () => {
     const trimmedPincode = newPincode.trim();
     if (trimmedPincode && !serviceablePincodes.includes(trimmedPincode)) {
-      if (/^\d{6}$/.test(trimmedPincode)) {
+      if (isValidPincode(trimmedPincode)) {
         setServiceablePincodes([...serviceablePincodes, trimmedPincode]);
         setNewPincode('');
       } else {
@@ -114,14 +133,27 @@ export default function SettingsPage() {
     setSuccess(null);
 
     try {
+      if (whatsappNumber.trim() && !isValidIndianWhatsAppNumber(whatsappNumber)) {
+        throw new Error('WhatsApp number must be a valid Indian mobile number');
+      }
+      if (pincode.trim() && !isValidPincode(pincode)) {
+        throw new Error('Store pincode must be a valid 6-digit pincode');
+      }
+      if (!deliveryEnabled && !pickupEnabled) {
+        throw new Error('Enable delivery or pickup before saving settings');
+      }
+
+      const deliveryChargePaise = parseMoneyInput(deliveryCharge, 'Delivery charge');
+      const freeDeliveryAbovePaise = parseMoneyInput(freeDeliveryAbove, 'Free delivery threshold');
+
       const settings: ShopSettings = {
         delivery_enabled: deliveryEnabled,
         pickup_enabled: pickupEnabled,
         pickup_hours: pickupHours || undefined,
         store_address: storeAddress || undefined,
         serviceable_pincodes: serviceablePincodes.length > 0 ? serviceablePincodes : undefined,
-        delivery_charge: deliveryCharge ? parseFloat(deliveryCharge) : undefined,
-        free_delivery_above: freeDeliveryAbove ? parseFloat(freeDeliveryAbove) : undefined,
+        delivery_charge: deliveryChargePaise ?? undefined,
+        free_delivery_above: freeDeliveryAbovePaise ?? undefined,
       };
 
       const updateData: Partial<Shop> = {
@@ -140,8 +172,8 @@ export default function SettingsPage() {
       } else {
         setError(response.error?.message || 'Failed to save settings');
       }
-    } catch {
-      setError('Failed to save settings');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save settings');
     } finally {
       setIsSaving(false);
     }
@@ -346,8 +378,9 @@ export default function SettingsPage() {
                     type="number"
                     value={deliveryCharge}
                     onChange={(e) => setDeliveryCharge(e.target.value)}
-                    placeholder="0"
+                    placeholder="0.00"
                     min="0"
+                    step="0.01"
                   />
                   <p className="text-xs text-muted-foreground">
                     Set to 0 for free delivery
@@ -363,6 +396,7 @@ export default function SettingsPage() {
                     onChange={(e) => setFreeDeliveryAbove(e.target.value)}
                     placeholder="Optional"
                     min="0"
+                    step="0.01"
                   />
                   <p className="text-xs text-muted-foreground">
                     Orders above this amount get free delivery
