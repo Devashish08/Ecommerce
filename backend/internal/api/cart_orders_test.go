@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"ecommerce/backend/internal/auth"
 	"ecommerce/backend/internal/config"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -467,6 +468,53 @@ func TestCreateGuestOrderTransaction(t *testing.T) {
 	}
 	if !strings.Contains(res.Body.String(), "guest_access_token") {
 		t.Fatalf("expected guest_access_token in response: %s", res.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
+	}
+}
+
+func TestListMyOrdersIncludesShopLinkData(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	const userID = "00000000-0000-0000-0000-000000000001"
+
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer db.Close()
+
+	mock.ExpectQuery("FROM orders o").
+		WithArgs(userID).
+		WillReturnRows(sqlmock.NewRows([]string{
+			"id", "order_number", "status", "total", "payment_method", "payment_status", "delivery_method", "created_at", "slug", "name",
+		}).AddRow(
+			"40000000-0000-0000-0000-000000000001", "000007", "pending", 2000, "cod", "pending", "pickup", "2026-05-31T00:00:00Z", "main", "Main Shop",
+		))
+
+	router, err := NewRouter(RouterDeps{
+		Config: config.Config{CORSAllowOrigins: []string{"*"}},
+		DB:     db,
+		AuthService: fakeRouterAuthService{result: auth.VerifyTokenResult{
+			User: auth.User{ID: userID, Role: "customer"},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("NewRouter: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/orders", nil)
+	req.Header.Set("Authorization", "Bearer test-token")
+	res := httptest.NewRecorder()
+
+	router.ServeHTTP(res, req)
+
+	if res.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusOK, res.Body.String())
+	}
+	if !strings.Contains(res.Body.String(), `"slug":"main"`) {
+		t.Fatalf("expected shop slug in response: %s", res.Body.String())
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)

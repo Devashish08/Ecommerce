@@ -178,9 +178,9 @@ Acceptance:
 
 Acceptance:
 
-- [ ] Account order detail link does not 404.
+- [x] Account order detail link does not 404.
 - [x] Guest order confirmation/detail works after checkout.
-- [ ] Logged-in order history links work.
+- [x] Logged-in order history links work.
 
 ## Phase 3 - Complete Product/Admin MVP
 
