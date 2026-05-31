@@ -303,7 +303,13 @@ WHERE is_active = TRUE
   AND NULLIF(TRIM(address), '') IS NOT NULL
   AND pincode ~ '^[0-9]{6}$'
   AND NULLIF(TRIM(whatsapp_number), '') IS NOT NULL
+  AND regexp_replace(whatsapp_number, '[^0-9]', '', 'g') ~ '^[0-9]{10,15}$'
   AND COALESCE(jsonb_array_length(settings->'serviceable_pincodes'), 0) > 0
+  AND NOT EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements_text(settings->'serviceable_pincodes') AS serviceable_pincode(value)
+    WHERE TRIM(serviceable_pincode.value) !~ '^[0-9]{6}$'
+  )
   AND NULLIF(TRIM(settings->>'pickup_hours'), '') IS NOT NULL
   AND NULLIF(TRIM(settings->>'store_address'), '') IS NOT NULL
   AND (

@@ -183,7 +183,8 @@ For each active production shop:
   - [ ] Public API returns expected shop name and slug.
   - [ ] Storefront `/<shop-slug>` loads on production domain.
   - [ ] Admin settings match production business details.
-  - [ ] Shop has contact details, address, pickup hours, and delivery pincodes.
+  - [ ] Shop has valid contact number, address, pickup hours, and six-digit
+        delivery pincodes.
 
 ### Product Content
 

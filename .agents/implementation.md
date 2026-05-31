@@ -522,7 +522,9 @@ Minimum recurring verification:
   delivery pincodes.
   - Launch readiness verification now checks each active production shop through
     `/api/shops/:slug`, `/api/shops/:slug/products`, and the deployed
-    `/<shop-slug>` storefront page.
+    `/<shop-slug>` storefront page. It also validates launch shop contact
+    numbers and each configured serviceable pincode directly from production
+    data.
 - [ ] Product images and descriptions are production quality.
   - Prepared `backend/scripts/verify_launch_readiness.sh` to query production
     Postgres for super-admins, assigned shop admins, configured active shops,
