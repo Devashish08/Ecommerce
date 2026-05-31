@@ -192,6 +192,80 @@ func TestRestoreOrderStockTx(t *testing.T) {
 	}
 }
 
+func TestValidateShopFulfillmentRespectsSettings(t *testing.T) {
+	srv := NewServer(RouterDeps{})
+
+	tests := []struct {
+		name            string
+		settings        string
+		deliveryMethod  string
+		shippingAddress map[string]interface{}
+		wantErr         string
+	}{
+		{
+			name:           "delivery disabled",
+			settings:       `{"delivery_enabled":false,"pickup_enabled":true}`,
+			deliveryMethod: "delivery",
+			shippingAddress: map[string]interface{}{
+				"pincode": "560001",
+			},
+			wantErr: "delivery is not enabled for this shop",
+		},
+		{
+			name:           "pickup disabled",
+			settings:       `{"delivery_enabled":true,"pickup_enabled":false}`,
+			deliveryMethod: "pickup",
+			wantErr:        "pickup is not enabled for this shop",
+		},
+		{
+			name:           "unserviceable pincode",
+			settings:       `{"delivery_enabled":true,"serviceable_pincodes":["560001"]}`,
+			deliveryMethod: "delivery",
+			shippingAddress: map[string]interface{}{
+				"pincode": "560002",
+			},
+			wantErr: "pincode not serviceable by this shop",
+		},
+		{
+			name:           "serviceable delivery",
+			settings:       `{"delivery_enabled":true,"serviceable_pincodes":["560001"]}`,
+			deliveryMethod: "delivery",
+			shippingAddress: map[string]interface{}{
+				"pincode": "560001",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := srv.validateShopFulfillment(shopRow{SettingsJSON: []byte(tt.settings)}, tt.deliveryMethod, tt.shippingAddress)
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("validateShopFulfillment: %v", err)
+				}
+				return
+			}
+			if err == nil || err.Error() != tt.wantErr {
+				t.Fatalf("err = %v, want %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestCalculateDeliveryChargeRespectsSettings(t *testing.T) {
+	shop := shopRow{SettingsJSON: []byte(`{"delivery_charge":4000,"free_delivery_above":10000}`)}
+
+	if got := calculateDeliveryCharge(shop, 5000, "delivery"); got != 4000 {
+		t.Fatalf("delivery charge below free threshold = %d, want 4000", got)
+	}
+	if got := calculateDeliveryCharge(shop, 10000, "delivery"); got != 0 {
+		t.Fatalf("delivery charge at free threshold = %d, want 0", got)
+	}
+	if got := calculateDeliveryCharge(shop, 5000, "pickup"); got != 0 {
+		t.Fatalf("pickup delivery charge = %d, want 0", got)
+	}
+}
+
 func TestGuestCartCRUDHandlers(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

@@ -273,7 +273,7 @@ Acceptance:
 
 - [x] Settings save.
 - [ ] Storefront reflects pickup/delivery/contact changes.
-- [ ] Checkout respects changed settings.
+- [x] Checkout respects changed settings.
 
 ### Super Admin
 
