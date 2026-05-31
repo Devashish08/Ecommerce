@@ -468,7 +468,7 @@ Minimum recurring verification:
 
 ### Observability
 
-- [ ] Error tracking for frontend.
+- [x] Error tracking for frontend.
 - [ ] Error tracking or structured alerting for backend.
 - [ ] Uptime monitor for frontend and backend health.
 - [x] Basic dashboard for error rate and order creation failures.

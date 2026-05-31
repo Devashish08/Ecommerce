@@ -228,6 +228,7 @@ export interface OperationalMetrics {
   checkout_validation_errors: number;
   admin_order_update_failures: number;
   upload_failures: number;
+  frontend_error_reports: number;
 }
 
 export interface DashboardStats {

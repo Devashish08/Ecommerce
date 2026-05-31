@@ -39,6 +39,7 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 	orderLimiter := middleware.NewRateLimiter(5, time.Minute)
 	orderReadLimiter := middleware.NewRateLimiter(60, time.Minute)
 	uploadLimiter := middleware.NewRateLimiter(10, time.Minute)
+	telemetryLimiter := middleware.NewRateLimiter(20, time.Minute)
 
 	router.Use(cors.New(cors.Config{
 		AllowOrigins:     deps.Config.CORSAllowOrigins,
@@ -51,6 +52,7 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 	api := router.Group("/api")
 	{
 		api.GET("/health", srv.Health)
+		api.POST("/telemetry/frontend-error", middleware.RateLimit(telemetryLimiter), srv.ReportFrontendError)
 		api.POST("/auth/verify-token", middleware.RateLimit(authLimiter), srv.VerifyToken)
 
 		// Public shopfront APIs

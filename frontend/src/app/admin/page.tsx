@@ -163,7 +163,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Operational Health */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         <StatsCard
           title="API Availability"
           value={`${stats?.operational?.availability_percent ?? 100}%`}
@@ -187,6 +187,12 @@ export default function AdminDashboardPage() {
           value={stats?.operational?.admin_order_update_failures ?? 0}
           icon={AlertTriangle}
           trend={(stats?.operational?.admin_order_update_failures ?? 0) > 0 ? 'down' : 'neutral'}
+        />
+        <StatsCard
+          title="Frontend Errors"
+          value={stats?.operational?.frontend_error_reports ?? 0}
+          icon={ShieldAlert}
+          trend={(stats?.operational?.frontend_error_reports ?? 0) > 0 ? 'down' : 'neutral'}
         />
       </div>
 

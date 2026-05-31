@@ -30,6 +30,7 @@ type OperationalMetrics struct {
 	checkoutValidationErrors int64
 	adminOrderUpdateFailures int64
 	uploadFailures           int64
+	frontendErrorReports     int64
 }
 
 type OperationalMetricsSnapshot struct {
@@ -44,6 +45,7 @@ type OperationalMetricsSnapshot struct {
 	CheckoutValidationErrors int64   `json:"checkout_validation_errors"`
 	AdminOrderUpdateFailures int64   `json:"admin_order_update_failures"`
 	UploadFailures           int64   `json:"upload_failures"`
+	FrontendErrorReports     int64   `json:"frontend_error_reports"`
 }
 
 func NewOperationalMetrics() *OperationalMetrics {
@@ -79,7 +81,17 @@ func (m *OperationalMetrics) Snapshot() OperationalMetricsSnapshot {
 		CheckoutValidationErrors: m.checkoutValidationErrors,
 		AdminOrderUpdateFailures: m.adminOrderUpdateFailures,
 		UploadFailures:           m.uploadFailures,
+		FrontendErrorReports:     m.frontendErrorReports,
 	}
+}
+
+func (m *OperationalMetrics) RecordFrontendError() {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.frontendErrorReports++
 }
 
 func (m *OperationalMetrics) record(fullPath, method string, status int) {
