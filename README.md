@@ -141,6 +141,15 @@ cd frontend && npm run lint
 cd frontend && npm run build
 ```
 
+## Production Runbooks
+
+- `docs/deployment-runbook.md`: backend/frontend deployment, migration,
+  bootstrap, rollback, and launch gates.
+- `docs/production-operations.md`: backups, restore, retention, and customer
+  data handling.
+- `docs/incident-checklist.md`: first-response checklist for production
+  incidents.
+
 ## Generated Local Artifacts
 
 `frontend/node_modules/`, `frontend/.next/`, local `.env` files, logs, and cache

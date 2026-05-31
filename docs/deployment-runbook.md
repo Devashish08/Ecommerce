@@ -1,0 +1,134 @@
+# Deployment Runbook
+
+Last updated: 2026-05-31
+
+This runbook is the production deployment checklist for the MVP architecture.
+Use Railway, Render, Fly.io, or another container-capable service for the Go
+API. Use Vercel or another Next.js-capable service for the frontend.
+
+## Backend API
+
+Build the API container from the repo root:
+
+```bash
+docker build -f backend/Dockerfile -t ecommerce-api:local .
+```
+
+Required production environment:
+
+```text
+ENV=production
+PORT=8080
+DATABASE_URL=<production-postgres-url>
+FIREBASE_PROJECT_ID=<firebase-project-id>
+GOOGLE_APPLICATION_CREDENTIALS=<mounted-service-account-path>
+CORS_ALLOW_ORIGINS=https://<frontend-domain>,https://<admin-domain>
+CLOUDINARY_CLOUD_NAME=<cloud-name>
+CLOUDINARY_API_KEY=<api-key>
+CLOUDINARY_API_SECRET=<api-secret>
+CLOUDINARY_UPLOAD_FOLDER=ecommerce
+LOG_LEVEL=info
+```
+
+Service requirements:
+
+- Health check: `GET /api/health`.
+- Start command: `/ecommerce-api`.
+- Expose the configured `PORT`.
+- Store Firebase and Cloudinary values as provider secrets, not repository
+  files.
+- Mount the Firebase service account JSON as a secret file or use provider
+  workload identity if available.
+- Keep `CORS_ALLOW_ORIGINS` as an explicit comma-separated allow-list in
+  production.
+- Run a single API instance until distributed rate limiting is configured.
+
+## Database
+
+Production PostgreSQL must be created before the API starts.
+
+Pre-deploy migration:
+
+```bash
+DATABASE_URL=<production-postgres-url> ./backend/scripts/migrate_psql.sh
+```
+
+Migration rules:
+
+- Run migrations before deploying a new API image.
+- Never set `MIGRATIONS_BASELINE_EXISTING=1` in production unless the schema was
+  manually audited against every file in `backend/migrations`.
+- If a migration fails, stop the deploy, keep the old API running, and restore
+  from backup only if the failed migration partially changed production data.
+- Do not edit an already-applied migration file. Add a new numbered migration.
+
+Bootstrap:
+
+```bash
+FIREBASE_UID=<owner-firebase-uid> \
+EMAIL=<owner-email> \
+NAME="<owner-name>" \
+./backend/scripts/promote_super_admin.sh
+```
+
+## Frontend
+
+Deploy `frontend/` as the Next.js project root.
+
+Build command:
+
+```bash
+npm run build
+```
+
+Required production environment:
+
+```text
+NEXT_PUBLIC_API_URL=https://<api-domain>/api
+NEXT_PUBLIC_FIREBASE_API_KEY=<firebase-web-api-key>
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=<project>.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=<firebase-project-id>
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=<project>.appspot.com
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=<sender-id>
+NEXT_PUBLIC_FIREBASE_APP_ID=<app-id>
+```
+
+Frontend release checks:
+
+- Preview deployment builds successfully.
+- Preview points to the intended API environment.
+- Firebase web config matches the backend Firebase project.
+- Production domain is added to Firebase authorized domains.
+- Production domain is included in backend `CORS_ALLOW_ORIGINS`.
+
+## Rollback
+
+Rollback order:
+
+1. Stop new deploy if health checks fail.
+2. Repoint traffic to the previous frontend deployment.
+3. Repoint traffic to the previous API image.
+4. If a migration was deployed, decide whether the old API is compatible with
+   the migrated schema before rolling the API back.
+5. If schema rollback is required, restore into a new PostgreSQL instance using
+   `docs/production-operations.md`, then point the API to the restored database.
+6. Verify `/api/health`, seeded shop browse, cart read/write, guest checkout,
+   admin order list, and order status update.
+
+Do not manually mutate production rows as a rollback shortcut unless the exact
+SQL is reviewed and recorded in the incident notes.
+
+## Launch Gate
+
+Before launch:
+
+- Backend health check passes.
+- Migrations have run against production.
+- Super-admin login works.
+- At least one shop admin login works.
+- At least one test order is placed for each live shop.
+- Admin can move orders through the expected pickup and delivery statuses.
+- Policy pages are visible from every storefront footer.
+- Daily PostgreSQL backups and restore drill are confirmed.
+- Uptime monitor is active for frontend and backend health.
+- Error tracking or structured log alerts are active.

@@ -1,0 +1,8 @@
+.git
+.agents
+backend/.env
+frontend/.env.local
+frontend/.next
+frontend/node_modules
+node_modules
+**/*.log

@@ -452,14 +452,14 @@ Minimum recurring verification:
 - [x] Explicit CORS origins configured.
 - [x] Health check enabled.
 - [x] Logs structured and searchable.
-- [ ] Rollback path documented.
+- [x] Rollback path documented.
 
 ### Frontend Deployment
 
 - [ ] Vercel project configured.
 - [ ] `NEXT_PUBLIC_API_URL` points to production backend.
 - [ ] Firebase web config configured.
-- [ ] Build command succeeds.
+- [x] Build command succeeds.
 - [ ] Preview environment works.
 - [ ] Production domain configured.
 
@@ -469,7 +469,7 @@ Minimum recurring verification:
 - [ ] Error tracking or structured alerting for backend.
 - [ ] Uptime monitor for frontend and backend health.
 - [ ] Basic dashboard for error rate and order creation failures.
-- [ ] Manual incident checklist.
+- [x] Manual incident checklist.
 
 ### Launch Checklist
 
@@ -480,7 +480,7 @@ Minimum recurring verification:
 - [ ] Product images and descriptions are production quality.
 - [ ] Test order placed for each shop.
 - [ ] Admin order workflow tested for each shop.
-- [ ] Privacy/terms/refund pages visible.
+- [x] Privacy/terms/refund pages visible.
 - [ ] Backups enabled.
 - [ ] Secrets verified not committed.
 
