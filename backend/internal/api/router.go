@@ -86,6 +86,7 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 			admin.GET("/dashboard", srv.AdminDashboard)
 
 			admin.GET("/products", srv.AdminListProducts)
+			admin.GET("/products/:id", srv.AdminGetProduct)
 			admin.POST("/products", srv.AdminCreateProduct)
 			admin.PUT("/products/:id", srv.AdminUpdateProduct)
 			admin.DELETE("/products/:id", srv.AdminDeleteProduct)

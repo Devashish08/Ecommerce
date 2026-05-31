@@ -211,14 +211,14 @@ Acceptance:
 
 ### Product Management
 
-- [ ] Add admin product detail fetch by ID or make edit page use a reliable
+- [x] Add admin product detail fetch by ID or make edit page use a reliable
   endpoint instead of fetching a list and searching client-side.
-- [ ] Add backend filtering for admin products: search, category, low stock,
+- [x] Add backend filtering for admin products: search, category, low stock,
   active/inactive.
-- [ ] Add pagination for admin product list if needed.
-- [ ] Validate slugs, prices, compare prices, stock, threshold, and category
+- [x] Add pagination for admin product list if needed.
+- [x] Validate slugs, prices, compare prices, stock, threshold, and category
   ownership.
-- [ ] Decide whether deleting product hard-deletes or deactivates when it has
+- [x] Decide whether deleting product hard-deletes or deactivates when it has
   order history.
 - [ ] Add product policy/warranty fields if required for launch.
 

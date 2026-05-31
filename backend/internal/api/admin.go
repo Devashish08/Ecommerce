@@ -87,14 +87,53 @@ type adminProductPayload struct {
 	Attributes         map[string]interface{} `json:"attributes"`
 }
 
-func (s *Server) AdminListProducts(c *gin.Context) {
-	shopID, ok := middleware.ShopID(c)
-	if !ok {
-		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
-		return
+type adminProductResponse struct {
+	ID                 string                 `json:"id"`
+	CategoryID         string                 `json:"category_id,omitempty"`
+	Name               string                 `json:"name"`
+	Slug               string                 `json:"slug"`
+	Description        string                 `json:"description,omitempty"`
+	Price              int                    `json:"price"`
+	ComparePrice       int                    `json:"compare_price,omitempty"`
+	Images             []string               `json:"images"`
+	Stock              int                    `json:"stock"`
+	LowStockThreshold  int                    `json:"low_stock_threshold"`
+	SKU                string                 `json:"sku,omitempty"`
+	IsActive           bool                   `json:"is_active"`
+	HideWhenOutOfStock bool                   `json:"hide_when_out_of_stock"`
+	Attributes         map[string]interface{} `json:"attributes"`
+	CreatedAt          string                 `json:"created_at"`
+	UpdatedAt          string                 `json:"updated_at"`
+}
+
+func scanAdminProduct(scanner interface{ Scan(dest ...any) error }) (adminProductResponse, error) {
+	var p adminProductResponse
+	var imagesText, attributesText string
+	if err := scanner.Scan(
+		&p.ID, &p.CategoryID, &p.Name, &p.Slug, &p.Description,
+		&p.Price, &p.ComparePrice, &imagesText,
+		&p.Stock, &p.LowStockThreshold, &p.SKU,
+		&p.IsActive, &p.HideWhenOutOfStock,
+		&attributesText,
+		&p.CreatedAt, &p.UpdatedAt,
+	); err != nil {
+		return adminProductResponse{}, err
 	}
 
-	rows, err := s.deps.DB.QueryContext(c.Request.Context(), `
+	p.Images = []string{}
+	if imagesText != "" {
+		_ = json.Unmarshal([]byte(imagesText), &p.Images)
+	}
+	p.Attributes = map[string]interface{}{}
+	if attributesText != "" {
+		_ = json.Unmarshal([]byte(attributesText), &p.Attributes)
+	}
+
+	return p, nil
+}
+
+func adminProductSelectSQL() string {
+	return `
 SELECT
   p.id::text, COALESCE(p.category_id::text, ''), p.name, p.slug, COALESCE(p.description, ''),
   p.price, COALESCE(p.compare_price, 0), p.images::text,
@@ -102,61 +141,89 @@ SELECT
   p.is_active, p.hide_when_out_of_stock,
   p.attributes::text,
   p.created_at::text, p.updated_at::text
-FROM products p
-WHERE p.shop_id = $1
+FROM products p`
+}
+
+func (s *Server) AdminListProducts(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	page := clampInt(readIntQuery(c, "page", 1), 1, 10000)
+	limit := clampInt(readIntQuery(c, "limit", 50), 1, 100)
+	offset := (page - 1) * limit
+
+	search := strings.TrimSpace(c.Query("search"))
+	categoryID := strings.TrimSpace(c.Query("category_id"))
+	lowStockOnly := readBoolQuery(c, "low_stock", false)
+	status := strings.ToLower(strings.TrimSpace(c.Query("status")))
+
+	where := []string{"p.shop_id = $1"}
+	args := []interface{}{shopID}
+
+	if search != "" {
+		args = append(args, "%"+search+"%")
+		placeholder := fmt.Sprintf("$%d", len(args))
+		where = append(where, fmt.Sprintf("(p.name ILIKE %s OR p.slug ILIKE %s OR p.sku ILIKE %s OR p.description ILIKE %s)", placeholder, placeholder, placeholder, placeholder))
+	}
+
+	if categoryID != "" {
+		if !isUUID(categoryID) {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid category_id", nil)
+			return
+		}
+		args = append(args, categoryID)
+		where = append(where, fmt.Sprintf("p.category_id = $%d::uuid", len(args)))
+	}
+
+	if lowStockOnly {
+		where = append(where, "p.stock <= p.low_stock_threshold")
+	}
+
+	switch status {
+	case "", "all":
+	case "active":
+		where = append(where, "p.is_active = TRUE")
+	case "inactive", "draft":
+		where = append(where, "p.is_active = FALSE")
+	default:
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid status", nil)
+		return
+	}
+
+	whereSQL := strings.Join(where, " AND ")
+
+	var total int
+	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM products p WHERE %s", whereSQL)
+	if err := s.deps.DB.QueryRowContext(c.Request.Context(), countQuery, args...).Scan(&total); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to count products", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	queryArgs := append(append([]interface{}{}, args...), limit, offset)
+	limitPlaceholder := fmt.Sprintf("$%d", len(queryArgs)-1)
+	offsetPlaceholder := fmt.Sprintf("$%d", len(queryArgs))
+	rows, err := s.deps.DB.QueryContext(c.Request.Context(), fmt.Sprintf(`
+%s
+WHERE %s
 ORDER BY p.created_at DESC
-LIMIT 500
-`, shopID)
+LIMIT %s OFFSET %s
+`, adminProductSelectSQL(), whereSQL, limitPlaceholder, offsetPlaceholder), queryArgs...)
 	if err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list products", map[string]interface{}{"error": err.Error()})
 		return
 	}
 	defer rows.Close()
 
-	type product struct {
-		ID                 string                 `json:"id"`
-		CategoryID         string                 `json:"category_id,omitempty"`
-		Name               string                 `json:"name"`
-		Slug               string                 `json:"slug"`
-		Description        string                 `json:"description,omitempty"`
-		Price              int                    `json:"price"`
-		ComparePrice       int                    `json:"compare_price,omitempty"`
-		Images             []string               `json:"images"`
-		Stock              int                    `json:"stock"`
-		LowStockThreshold  int                    `json:"low_stock_threshold"`
-		SKU                string                 `json:"sku,omitempty"`
-		IsActive           bool                   `json:"is_active"`
-		HideWhenOutOfStock bool                   `json:"hide_when_out_of_stock"`
-		Attributes         map[string]interface{} `json:"attributes"`
-		CreatedAt          string                 `json:"created_at"`
-		UpdatedAt          string                 `json:"updated_at"`
-	}
-
-	out := make([]product, 0)
+	out := make([]adminProductResponse, 0)
 	for rows.Next() {
-		var p product
-		var imagesText, attributesText string
-		if err := rows.Scan(
-			&p.ID, &p.CategoryID, &p.Name, &p.Slug, &p.Description,
-			&p.Price, &p.ComparePrice, &imagesText,
-			&p.Stock, &p.LowStockThreshold, &p.SKU,
-			&p.IsActive, &p.HideWhenOutOfStock,
-			&attributesText,
-			&p.CreatedAt, &p.UpdatedAt,
-		); err != nil {
+		p, err := scanAdminProduct(rows)
+		if err != nil {
 			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan product", map[string]interface{}{"error": err.Error()})
 			return
 		}
-
-		p.Images = []string{}
-		if imagesText != "" {
-			_ = json.Unmarshal([]byte(imagesText), &p.Images)
-		}
-		p.Attributes = map[string]interface{}{}
-		if attributesText != "" {
-			_ = json.Unmarshal([]byte(attributesText), &p.Attributes)
-		}
-
 		out = append(out, p)
 	}
 	if err := rows.Err(); err != nil {
@@ -164,7 +231,51 @@ LIMIT 500
 		return
 	}
 
-	httpapi.OK(c, gin.H{"products": out})
+	totalPages := 0
+	if total > 0 {
+		totalPages = (total + limit - 1) / limit
+	}
+
+	httpapi.OK(c, gin.H{
+		"products": out,
+		"pagination": gin.H{
+			"page":        page,
+			"limit":       limit,
+			"total":       total,
+			"total_pages": totalPages,
+		},
+	})
+}
+
+func (s *Server) AdminGetProduct(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	productID := strings.TrimSpace(c.Param("id"))
+	if productID == "" || !isUUID(productID) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid product id", nil)
+		return
+	}
+
+	row := s.deps.DB.QueryRowContext(c.Request.Context(), fmt.Sprintf(`
+%s
+WHERE p.id = $1 AND p.shop_id = $2
+LIMIT 1
+`, adminProductSelectSQL()), productID, shopID)
+	product, err := scanAdminProduct(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		httpapi.Fail(c, http.StatusNotFound, "PRODUCT_NOT_FOUND", "product not found", nil)
+		return
+	}
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load product", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, product)
 }
 
 func (s *Server) AdminCreateProduct(c *gin.Context) {
@@ -196,8 +307,12 @@ func (s *Server) AdminCreateProduct(c *gin.Context) {
 	if req.Slug == "" {
 		req.Slug = slugify(req.Name)
 	}
-	if req.Slug == "" {
+	if req.Slug == "" || !isValidSlug(req.Slug) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
+		return
+	}
+	if req.ComparePrice != 0 && req.ComparePrice < req.Price {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "compare_price must be greater than or equal to price", nil)
 		return
 	}
 
@@ -272,8 +387,8 @@ func (s *Server) AdminUpdateProduct(c *gin.Context) {
 	}
 
 	productID := strings.TrimSpace(c.Param("id"))
-	if productID == "" {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "product id is required", nil)
+	if productID == "" || !isUUID(productID) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid product id", nil)
 		return
 	}
 
@@ -299,8 +414,12 @@ func (s *Server) AdminUpdateProduct(c *gin.Context) {
 	if req.Slug == "" {
 		req.Slug = slugify(req.Name)
 	}
-	if req.Slug == "" {
+	if req.Slug == "" || !isValidSlug(req.Slug) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
+		return
+	}
+	if req.ComparePrice != 0 && req.ComparePrice < req.Price {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "compare_price must be greater than or equal to price", nil)
 		return
 	}
 
@@ -383,8 +502,8 @@ func (s *Server) AdminDeleteProduct(c *gin.Context) {
 	}
 
 	productID := strings.TrimSpace(c.Param("id"))
-	if productID == "" {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "product id is required", nil)
+	if productID == "" || !isUUID(productID) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid product id", nil)
 		return
 	}
 

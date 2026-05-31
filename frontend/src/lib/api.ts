@@ -546,16 +546,18 @@ interface ImageUploadResponse {
 export const adminApi = {
   getDashboard: () => api.get<DashboardStats>('/admin/dashboard', true),
 
-  // Products - returns { products: [...] } not paginated
-  getProducts: async (params?: URLSearchParams): Promise<ApiResponse<Product[]>> => {
-    const response = await api.get<{ products: Product[] }>(
+  getProducts: async (params?: URLSearchParams): Promise<ApiResponse<PaginatedResponse<Product>>> => {
+    const response = await api.get<ProductListResponse>(
       `/admin/products${params ? `?${params}` : ''}`,
       true
     );
     if (response.success && response.data) {
       return {
         success: true,
-        data: response.data.products,
+        data: {
+          items: response.data.products,
+          pagination: response.data.pagination,
+        },
         error: null,
       };
     }
@@ -566,6 +568,7 @@ export const adminApi = {
     };
   },
 
+  getProduct: (id: string) => api.get<Product>(`/admin/products/${id}`, true),
   createProduct: (data: CreateProductInput) => api.post<Product>('/admin/products', data, true),
   updateProduct: (id: string, data: UpdateProductInput) =>
     api.put<Product>(`/admin/products/${id}`, data, true),

@@ -26,23 +26,10 @@ export default function EditProductPage() {
       setError(null);
 
       try {
-        // We need to fetch the product by ID using the admin API
-        // Since adminApi.getProducts returns paginated results, we'll fetch all and find the one
-        // Or we can add a getProduct method. For now, let's fetch with filter
-        const params = new URLSearchParams();
-        params.set('id', productId);
-
-        // Try to get the product from the paginated list
-        const response = await adminApi.getProducts(params);
+        const response = await adminApi.getProduct(productId);
 
         if (response.success && response.data) {
-          // Find the product in the array
-          const foundProduct = response.data.find((p) => p.id === productId);
-          if (foundProduct) {
-            setProduct(foundProduct);
-          } else {
-            setError('Product not found');
-          }
+          setProduct(response.data);
         } else {
           setError(response.error?.message || 'Failed to fetch product');
         }

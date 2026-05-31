@@ -54,6 +54,8 @@ export default function AdminProductsPage() {
   const [selectedCategory, setSelectedCategory] = useState(
     searchParams.get('category') || ''
   );
+  const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'all');
+  const [stockFilter, setStockFilter] = useState(searchParams.get('stock') || 'all');
   const [currentPage, setCurrentPage] = useState(
     parseInt(searchParams.get('page') || '1', 10)
   );
@@ -87,19 +89,24 @@ export default function AdminProductsPage() {
       if (selectedCategory) {
         params.set('category_id', selectedCategory);
       }
+      if (statusFilter !== 'all') {
+        params.set('status', statusFilter);
+      }
+      if (stockFilter === 'low') {
+        params.set('low_stock', 'true');
+      }
 
       const response = await adminApi.getProducts(params);
       if (response.success && response.data) {
-        // Backend returns Product[] directly, no pagination currently
-        setProducts(response.data);
-        setPagination(null);
+        setProducts(response.data.items);
+        setPagination(response.data.pagination);
       }
     } catch (error) {
       console.error('Failed to fetch products:', error);
     } finally {
       setIsLoading(false);
     }
-  }, [currentPage, searchQuery, selectedCategory]);
+  }, [currentPage, searchQuery, selectedCategory, statusFilter, stockFilter]);
 
   useEffect(() => {
     fetchProducts();
@@ -110,13 +117,15 @@ export default function AdminProductsPage() {
     const params = new URLSearchParams();
     if (searchQuery) params.set('search', searchQuery);
     if (selectedCategory) params.set('category', selectedCategory);
+    if (statusFilter !== 'all') params.set('status', statusFilter);
+    if (stockFilter !== 'all') params.set('stock', stockFilter);
     if (currentPage > 1) params.set('page', currentPage.toString());
 
     const queryString = params.toString();
     router.replace(`/admin/products${queryString ? `?${queryString}` : ''}`, {
       scroll: false,
     });
-  }, [searchQuery, selectedCategory, currentPage, router]);
+  }, [searchQuery, selectedCategory, statusFilter, stockFilter, currentPage, router]);
 
   const handleSearch = useCallback((e: React.FormEvent) => {
     e.preventDefault();
@@ -125,6 +134,16 @@ export default function AdminProductsPage() {
 
   const handleCategoryChange = useCallback((value: string) => {
     setSelectedCategory(value === 'all' ? '' : value);
+    setCurrentPage(1);
+  }, []);
+
+  const handleStatusChange = useCallback((value: string) => {
+    setStatusFilter(value);
+    setCurrentPage(1);
+  }, []);
+
+  const handleStockFilterChange = useCallback((value: string) => {
+    setStockFilter(value);
     setCurrentPage(1);
   }, []);
 
@@ -188,7 +207,7 @@ export default function AdminProductsPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col gap-4 sm:flex-row">
+      <div className="flex flex-col gap-4 lg:flex-row">
         <form onSubmit={handleSearch} className="flex flex-1 gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -215,6 +234,27 @@ export default function AdminProductsPage() {
                 {category.name}
               </SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={statusFilter} onValueChange={handleStatusChange}>
+          <SelectTrigger className="w-full sm:w-[150px]">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="active">Active</SelectItem>
+            <SelectItem value="inactive">Inactive</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select value={stockFilter} onValueChange={handleStockFilterChange}>
+          <SelectTrigger className="w-full sm:w-[150px]">
+            <SelectValue placeholder="Stock" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Stock</SelectItem>
+            <SelectItem value="low">Low Stock</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -383,10 +423,10 @@ export default function AdminProductsPage() {
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Product</DialogTitle>
+            <DialogTitle>Deactivate Product</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete &quot;{productToDelete?.name}&quot;? This
-              action cannot be undone.
+              Are you sure you want to deactivate &quot;{productToDelete?.name}&quot;?
+              Existing orders keep their product history.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -400,7 +440,7 @@ export default function AdminProductsPage() {
               onClick={handleDeleteConfirm}
               disabled={isDeleting}
             >
-              {isDeleting ? 'Deleting...' : 'Delete'}
+              {isDeleting ? 'Deactivating...' : 'Deactivate'}
             </Button>
           </DialogFooter>
         </DialogContent>
