@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { orderApi } from '@/lib/api';
+import { formatPrice } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -72,14 +73,6 @@ export default function OrdersPage() {
       month: 'short',
       day: 'numeric',
     });
-  };
-
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-    }).format(price);
   };
 
   // Loading State

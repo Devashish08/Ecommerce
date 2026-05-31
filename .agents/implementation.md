@@ -130,7 +130,7 @@ Acceptance:
 
 - [x] `/<shop>` shows categories and products from backend.
 - [x] `/<shop>/category/all` shows products.
-- [ ] Search returns visible results.
+- [x] Search returns visible results.
 
 ### Cart Item Identity Bug
 
@@ -152,8 +152,8 @@ Acceptance:
 
 ### Checkout Totals and Delivery Fee
 
-- [ ] Decide money unit convention and document it.
-- [ ] Align frontend `formatPrice`, backend DB, and product/admin forms.
+- [x] Decide money unit convention and document it.
+- [x] Align frontend `formatPrice`, backend DB, and product/admin forms.
 - [x] Backend order creation must calculate delivery charge from shop settings
   if flat delivery/free-above rules are in MVP.
 - [x] Frontend checkout must display backend-consistent totals.

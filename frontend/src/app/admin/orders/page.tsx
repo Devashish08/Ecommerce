@@ -26,6 +26,7 @@ import { OrderStatusSelect } from '@/components/admin/OrderStatusSelect';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { adminApi } from '@/lib/api';
+import { formatPrice } from '@/lib/utils';
 import type { Order, OrderStatus, Pagination } from '@/types';
 import {
   ChevronLeft,
@@ -129,14 +130,6 @@ export default function AdminOrdersPage() {
 
   const getItemCount = (order: Order) => {
     return order.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-    }).format(amount);
   };
 
   if (isLoading && orders.length === 0) {
@@ -255,7 +248,7 @@ export default function AdminOrdersPage() {
                     </TableCell>
                     <TableCell>{getItemCount(order)} items</TableCell>
                     <TableCell className="font-medium">
-                      {formatCurrency(order.total)}
+                      {formatPrice(order.total)}
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <OrderStatusSelect

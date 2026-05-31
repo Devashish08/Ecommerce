@@ -24,6 +24,7 @@ import { OrderStatusBadge } from '@/components/admin/OrderStatusBadge';
 import { OrderStatusSelect } from '@/components/admin/OrderStatusSelect';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { adminApi } from '@/lib/api';
+import { formatPrice } from '@/lib/utils';
 import type { Order, OrderStatus } from '@/types';
 import {
   ArrowLeft,
@@ -102,14 +103,6 @@ export default function AdminOrderDetailPage() {
 
   const handlePrint = () => {
     window.print();
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-    }).format(amount);
   };
 
   if (isLoading) {
@@ -346,11 +339,11 @@ export default function AdminOrderDetailPage() {
                     <p className="font-medium">{item.product_name}</p>
                   </TableCell>
                   <TableCell className="text-right">
-                    {formatCurrency(item.price)}
+                    {formatPrice(item.price)}
                   </TableCell>
                   <TableCell className="text-center">{item.quantity}</TableCell>
                   <TableCell className="text-right font-medium">
-                    {formatCurrency(item.total)}
+                    {formatPrice(item.total)}
                   </TableCell>
                 </TableRow>
               ))}
@@ -368,12 +361,12 @@ export default function AdminOrderDetailPage() {
           <div className="space-y-2">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Subtotal</span>
-              <span>{formatCurrency(order.subtotal)}</span>
+              <span>{formatPrice(order.subtotal)}</span>
             </div>
             {order.discount > 0 && (
               <div className="flex justify-between text-green-600">
                 <span>Discount</span>
-                <span>-{formatCurrency(order.discount)}</span>
+                <span>-{formatPrice(order.discount)}</span>
               </div>
             )}
             <div className="flex justify-between">
@@ -381,13 +374,13 @@ export default function AdminOrderDetailPage() {
               <span>
                 {order.delivery_charge === 0
                   ? 'Free'
-                  : formatCurrency(order.delivery_charge)}
+                  : formatPrice(order.delivery_charge)}
               </span>
             </div>
             <Separator />
             <div className="flex justify-between text-lg font-bold">
               <span>Total</span>
-              <span>{formatCurrency(order.total)}</span>
+              <span>{formatPrice(order.total)}</span>
             </div>
           </div>
         </CardContent>

@@ -5,14 +5,22 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-// Format price in INR
-export function formatPrice(amount: number): string {
+// Monetary values are stored as integer paise in the backend/database.
+export function formatPrice(amountPaise: number): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
+    minimumFractionDigits: amountPaise % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(amountPaise / 100);
+}
+
+export function rupeesToPaise(amountRupees: number): number {
+  return Math.round(amountRupees * 100);
+}
+
+export function paiseToRupees(amountPaise: number): string {
+  return (amountPaise / 100).toFixed(2);
 }
 
 // Format date

@@ -34,6 +34,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { adminApi } from '@/lib/api';
+import { formatPrice } from '@/lib/utils';
 import type { Product, Category, Pagination } from '@/types';
 
 export default function AdminProductsPage() {
@@ -151,13 +152,6 @@ export default function AdminProductsPage() {
       setIsDeleting(false);
     }
   }, [productToDelete]);
-
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-    }).format(price);
-  };
 
   const getCategoryName = (categoryId: string | undefined) => {
     if (!categoryId) return 'Uncategorized';

@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select';
 import { ImageUpload } from './ImageUpload';
 import { adminApi } from '@/lib/api';
+import { paiseToRupees, rupeesToPaise } from '@/lib/utils';
 import type { Product, Category, CreateProductInput, UpdateProductInput } from '@/types';
 import { Loader2 } from 'lucide-react';
 
@@ -72,8 +73,8 @@ export function ProductForm({
     name: initialData?.name || '',
     slug: initialData?.slug || '',
     description: initialData?.description || '',
-    price: initialData?.price?.toString() || '',
-    compare_price: initialData?.compare_price?.toString() || '',
+    price: initialData?.price !== undefined ? paiseToRupees(initialData.price) : '',
+    compare_price: initialData?.compare_price !== undefined ? paiseToRupees(initialData.compare_price) : '',
     stock: initialData?.stock?.toString() || '',
     category_id: initialData?.category_id || '',
     images: initialData?.images || [],
@@ -205,9 +206,9 @@ export function ProductForm({
       name: formData.name.trim(),
       description: formData.description.trim() || undefined,
       category_id: formData.category_id,
-      price: parseFloat(formData.price),
+      price: rupeesToPaise(parseFloat(formData.price)),
       compare_price: formData.compare_price
-        ? parseFloat(formData.compare_price)
+        ? rupeesToPaise(parseFloat(formData.compare_price))
         : undefined,
       images: formData.images,
       stock: parseInt(formData.stock, 10),
@@ -344,6 +345,9 @@ export function ProductForm({
             {errors.price && (
               <p className="text-sm text-destructive">{errors.price}</p>
             )}
+            <p className="text-xs text-muted-foreground">
+              Enter rupees. The backend stores this as paise.
+            </p>
           </div>
 
           <div className="space-y-2">
@@ -360,7 +364,7 @@ export function ProductForm({
               disabled={isLoading}
             />
             <p className="text-xs text-muted-foreground">
-              Original price to show discount
+              Original rupee price to show discount
             </p>
           </div>
         </div>

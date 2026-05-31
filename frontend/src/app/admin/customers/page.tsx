@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { adminApi } from '@/lib/api';
+import { formatPrice } from '@/lib/utils';
 import type { User, Pagination } from '@/types';
 import { Users, Search, ChevronLeft, ChevronRight, Mail, Phone, Calendar, ShoppingBag, IndianRupee } from 'lucide-react';
 
@@ -85,14 +86,6 @@ export default function CustomersPage() {
       month: 'short',
       year: 'numeric',
     });
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-    }).format(amount);
   };
 
   if (isLoading && customers.length === 0) {
@@ -211,7 +204,7 @@ export default function CustomersPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right font-medium">
-                        {formatCurrency(customer.total_spent ?? 0)}
+                        {formatPrice(customer.total_spent ?? 0)}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {formatDate(customer.created_at)}
