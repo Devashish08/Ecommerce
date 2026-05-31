@@ -86,7 +86,8 @@ backend/scripts/verify_launch_readiness.sh
   - [ ] `DATABASE_URL` explicitly uses `sslmode=require`, `sslmode=verify-ca`,
         or `sslmode=verify-full`.
   - [ ] Migrations completed against production.
-  - [ ] Migration version/checksum evidence captured.
+  - [ ] `verify_launch_readiness.sh` matched production migration versions and
+        checksums against `backend/migrations`.
   - [ ] Production row checks passed in `verify_launch_readiness.sh`.
 
 ### Firebase Admin Credentials Configured As Secret

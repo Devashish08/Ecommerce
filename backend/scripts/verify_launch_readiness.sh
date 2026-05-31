@@ -36,12 +36,21 @@ require_real_value() {
   fi
 }
 
-for binary in curl jq psql; do
+for binary in curl jq psql sha256sum; do
   if ! command -v "$binary" >/dev/null 2>&1; then
     echo "${binary} is required" >&2
     exit 1
   fi
 done
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+MIGRATIONS_DIR="${REPO_ROOT}/backend/migrations"
+mapfile -t migration_files < <(find "${MIGRATIONS_DIR}" -maxdepth 1 -type f -name '*.sql' | sort)
+if [[ "${#migration_files[@]}" -eq 0 ]]; then
+  echo "No migration files found in ${MIGRATIONS_DIR}" >&2
+  exit 1
+fi
 
 require_env DATABASE_URL
 require_https_url FRONTEND_BASE_URL
@@ -295,6 +304,53 @@ if [[ "$(jq -r '.data.user.role // empty' <<<"$super_auth_response")" != "super_
   exit 1
 fi
 api_request GET '/super-admin/shops' "$SUPER_ADMIN_ID_TOKEN" >/dev/null
+
+verify_migrations() {
+  local expected_versions_file
+  expected_versions_file="$(mktemp)"
+  for file in "${migration_files[@]}"; do
+    local version
+    local checksum
+    local applied_checksum
+    version="$(basename "$file")"
+    checksum="$(sha256sum "$file" | awk '{print $1}')"
+    printf '%s\n' "$version" >>"$expected_versions_file"
+
+    applied_checksum="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -v version="$version" <<'SQL'
+SELECT checksum FROM schema_migrations WHERE version = :'version';
+SQL
+)"
+    if [[ "$applied_checksum" == "" ]]; then
+      echo "Migration ${version} is missing from production schema_migrations" >&2
+      rm -f "$expected_versions_file"
+      exit 1
+    fi
+    if [[ "$applied_checksum" != "$checksum" ]]; then
+      echo "Migration checksum mismatch for ${version}" >&2
+      echo "Expected: ${checksum}" >&2
+      echo "Applied:  ${applied_checksum}" >&2
+      rm -f "$expected_versions_file"
+      exit 1
+    fi
+  done
+
+  extra_migrations="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At <<SQL
+SELECT version
+FROM schema_migrations
+WHERE version NOT IN ($(awk '{printf "%s'\''%s'\''", sep, $0; sep=", "}' "$expected_versions_file"))
+ORDER BY version;
+SQL
+)"
+  rm -f "$expected_versions_file"
+
+  if [[ "$extra_migrations" != "" ]]; then
+    echo "Production schema_migrations contains versions not present in this repo:" >&2
+    echo "$extra_migrations" >&2
+    exit 1
+  fi
+}
+
+verify_migrations
 
 launch_counts_file="$(mktemp)"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At <<'SQL' >"$launch_counts_file"

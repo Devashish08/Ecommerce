@@ -470,6 +470,8 @@ Minimum recurring verification:
     config also rejects production `DATABASE_URL` values without
     `sslmode=require`, `sslmode=verify-ca`, or `sslmode=verify-full`, and
     production startup exits if the Firebase Admin verifier cannot initialize.
+    Launch readiness also verifies production `schema_migrations` versions and
+    checksums against `backend/migrations`.
     Use `docs/launch-evidence-template.md` to capture final provider evidence
     before checking live deployment items. Added
     `backend/.env.production.example` as the provider-secret checklist.
