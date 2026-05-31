@@ -292,7 +292,7 @@ Acceptance:
 Acceptance:
 
 - [x] A fresh environment can create the first shop and shop admin.
-- [ ] Shop admin can login and manage only assigned shop.
+- [x] Shop admin can login and manage only assigned shop.
 
 ## Phase 4 - Customer MVP Completion
 
