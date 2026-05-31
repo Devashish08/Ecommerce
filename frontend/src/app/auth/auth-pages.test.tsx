@@ -6,12 +6,13 @@ import { useAuthStore } from '@/store/authStore';
 import type { User } from '@/types';
 
 const replace = vi.fn();
+let redirectQuery = 'redirect=/account';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     replace,
   }),
-  useSearchParams: () => new URLSearchParams('redirect=/account'),
+  useSearchParams: () => new URLSearchParams(redirectQuery),
 }));
 
 vi.mock('@/components/auth/PhoneOTPAuth', () => ({
@@ -34,6 +35,7 @@ const customerUser: User = {
 describe('auth pages refresh state', () => {
   afterEach(() => {
     replace.mockClear();
+    redirectQuery = 'redirect=/account';
     useAuthStore.setState({
       user: null,
       firebaseUser: null,
@@ -72,6 +74,22 @@ describe('auth pages refresh state', () => {
     });
   });
 
+  it('falls back when login redirect is unsafe', async () => {
+    redirectQuery = 'redirect=https://example.com/account';
+    useAuthStore.setState({
+      user: customerUser,
+      firebaseUser: { uid: 'firebase-1' } as never,
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    render(<LoginPage />);
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith('/');
+    });
+  });
+
   it('renders register options after unauthenticated refresh state resolves', () => {
     useAuthStore.setState({
       isAuthenticated: false,
@@ -97,6 +115,22 @@ describe('auth pages refresh state', () => {
 
     await waitFor(() => {
       expect(replace).toHaveBeenCalledWith('/account');
+    });
+  });
+
+  it('falls back when register redirect is unsafe', async () => {
+    redirectQuery = 'redirect=//example.com/account';
+    useAuthStore.setState({
+      user: customerUser,
+      firebaseUser: { uid: 'firebase-1' } as never,
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    render(<RegisterPage />);
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith('/');
     });
   });
 });

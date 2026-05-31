@@ -12,6 +12,7 @@ import { PhoneOTPAuth } from '@/components/auth/PhoneOTPAuth';
 import { GoogleAuth } from '@/components/auth/GoogleAuth';
 import { useAuthStore } from '@/store/authStore';
 import { userApi } from '@/lib/api';
+import { safeRedirectPath } from '@/lib/redirect';
 import { UserPlus, Loader2, CheckCircle } from 'lucide-react';
 
 type RegistrationStep = 'auth' | 'details' | 'complete';
@@ -26,7 +27,7 @@ function RegisterContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const redirectUrl = searchParams.get('redirect') || '/';
+  const redirectUrl = safeRedirectPath(searchParams.get('redirect'));
 
   // Check if user is already authenticated on mount
   useEffect(() => {

@@ -8,6 +8,7 @@ import { Separator } from '@/components/ui/separator';
 import { PhoneOTPAuth } from '@/components/auth/PhoneOTPAuth';
 import { GoogleAuth } from '@/components/auth/GoogleAuth';
 import { useAuthStore } from '@/store/authStore';
+import { safeRedirectPath } from '@/lib/redirect';
 import { LogIn } from 'lucide-react';
 
 function LoginContent() {
@@ -15,7 +16,7 @@ function LoginContent() {
   const searchParams = useSearchParams();
   const { isAuthenticated, isLoading, syncUser } = useAuthStore();
 
-  const redirectUrl = searchParams.get('redirect') || '/';
+  const redirectUrl = safeRedirectPath(searchParams.get('redirect'));
 
   // Redirect if already authenticated
   useEffect(() => {
