@@ -401,11 +401,11 @@ Backend tests:
 - [x] Shop-admin middleware.
 - [x] Public shop/category/product handlers.
 - [ ] Cart create/add/update/remove/clear.
-- [ ] Guest cart identity.
+- [x] Guest cart identity.
 - [ ] Order creation transaction.
 - [ ] Stock deduction and restoration.
-- [ ] Guest order token access.
-- [ ] Order cancellation rules.
+- [x] Guest order token access.
+- [x] Order cancellation rules.
 - [ ] Admin status transitions.
 - [x] Admin CRUD shop isolation.
 - [x] Super-admin role checks.

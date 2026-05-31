@@ -935,23 +935,12 @@ WHERE id = $2 AND user_id IS NULL
 		}
 	}
 
-	if status != "cancelled" && paymentStatus == "paid" {
-		httpapi.Fail(c, http.StatusBadRequest, "CANCEL_NOT_ALLOWED", "paid orders cannot be cancelled", map[string]interface{}{
-			"payment_status": paymentStatus,
-		})
+	if ok, message, details := canCancelOrder(status, paymentStatus); !ok {
+		httpapi.Fail(c, http.StatusBadRequest, "CANCEL_NOT_ALLOWED", message, details)
 		return
 	}
-
-	switch status {
-	case "pending", "confirmed", "processing":
-		// ok
-	case "cancelled":
+	if status == "cancelled" {
 		httpapi.OK(c, gin.H{"id": orderID, "status": "cancelled"})
-		return
-	default:
-		httpapi.Fail(c, http.StatusBadRequest, "CANCEL_NOT_ALLOWED", "order cannot be cancelled at this stage", map[string]interface{}{
-			"status": status,
-		})
 		return
 	}
 
@@ -1076,6 +1065,23 @@ func phoneMatches(a, b string) bool {
 		return false
 	}
 	return da == db
+}
+
+func canCancelOrder(status, paymentStatus string) (bool, string, map[string]interface{}) {
+	if status != "cancelled" && paymentStatus == "paid" {
+		return false, "paid orders cannot be cancelled", map[string]interface{}{
+			"payment_status": paymentStatus,
+		}
+	}
+
+	switch status {
+	case "pending", "confirmed", "processing", "cancelled":
+		return true, "", nil
+	default:
+		return false, "order cannot be cancelled at this stage", map[string]interface{}{
+			"status": status,
+		}
+	}
 }
 
 func (s *Server) findCartID(ctx context.Context, shopID string, ident cartIdentity) (string, bool, error) {
