@@ -1,10 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { formatPrice, cn } from '@/lib/utils';
 import type { LocalCartItem } from '@/store/cartStore';
 
@@ -21,17 +18,7 @@ export function OrderSummary({
   deliveryCharge = 0,
   className,
 }: OrderSummaryProps) {
-  const [promoCode, setPromoCode] = useState('');
-  const [promoApplied, setPromoApplied] = useState(false);
-
   const orderTotal = subtotal + deliveryCharge;
-
-  const handleApplyPromo = () => {
-    // Future: Implement promo code validation
-    if (promoCode.trim()) {
-      setPromoApplied(true);
-    }
-  };
 
   return (
     <Card className={cn('', className)}>
@@ -94,36 +81,6 @@ export function OrderSummary({
         <div className="flex justify-between font-semibold">
           <span>Order Total</span>
           <span className="text-lg">{formatPrice(orderTotal)}</span>
-        </div>
-
-        <Separator />
-
-        {/* Promo Code Input (Disabled for future use) */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium">Promo Code</p>
-          <div className="flex gap-2">
-            <Input
-              type="text"
-              placeholder="Enter promo code"
-              value={promoCode}
-              onChange={(e) => setPromoCode(e.target.value)}
-              disabled
-              className="flex-1"
-            />
-            <Button
-              variant="outline"
-              onClick={handleApplyPromo}
-              disabled
-            >
-              Apply
-            </Button>
-          </div>
-          {promoApplied && (
-            <p className="text-xs text-green-600">Promo code applied!</p>
-          )}
-          <p className="text-xs text-muted-foreground">
-            Promo codes coming soon
-          </p>
         </div>
       </CardContent>
     </Card>

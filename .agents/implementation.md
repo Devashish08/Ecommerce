@@ -538,6 +538,8 @@ launch gate is satisfied:
 - Deferred: Paytm payment gateway.
 - Deferred: UPI QR/manual UPI confirmation.
 - Deferred: Coupons/promotions.
+  - Removed disabled promo-code UI from cart summary so customers do not see a
+    non-MVP feature during launch.
 - Deferred: Product variants.
 - Deferred: CSV product import/export.
 - Deferred: Reviews/ratings.
