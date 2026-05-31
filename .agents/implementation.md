@@ -362,9 +362,9 @@ Acceptance:
 - [ ] Add stricter rate limits for auth, checkout, inquiry, and upload.
 - [ ] Consider persistent/distributed rate limiting before multi-instance
   production.
-- [ ] Add audit logs for admin product/category/order/settings changes.
-- [ ] Add audit logs for super-admin shop/user assignment changes.
-- [ ] Avoid logging PII and tokens.
+- [x] Add audit logs for admin product/category/order/settings changes.
+- [x] Add audit logs for super-admin shop/user assignment changes.
+- [x] Avoid logging PII and tokens.
 
 ### Frontend Security
 
@@ -388,7 +388,7 @@ Acceptance:
 - [ ] Unauthorized requests fail.
 - [ ] Shop admin cannot access another shop by changing IDs.
 - [x] Production config fails closed on missing critical secrets.
-- [ ] Audit logs exist for important admin mutations.
+- [x] Audit logs exist for important admin mutations.
 
 ## Phase 6 - Tests
 

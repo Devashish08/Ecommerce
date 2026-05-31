@@ -375,6 +375,14 @@ RETURNING id::text
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create product", map[string]interface{}{"error": err.Error()})
 		return
 	}
+	if err := s.audit(c, shopID, "admin.product.create", "product", id, map[string]interface{}{
+		"category_id": req.CategoryID,
+		"slug":        req.Slug,
+		"is_active":   isActive,
+	}); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		return
+	}
 
 	httpapi.OK(c, gin.H{"id": id})
 }
@@ -490,6 +498,14 @@ WHERE id = $14 AND shop_id = $15
 		httpapi.Fail(c, http.StatusNotFound, "PRODUCT_NOT_FOUND", "product not found", nil)
 		return
 	}
+	if err := s.audit(c, shopID, "admin.product.update", "product", productID, map[string]interface{}{
+		"category_id": req.CategoryID,
+		"slug":        req.Slug,
+		"is_active":   isActive,
+	}); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		return
+	}
 
 	httpapi.OK(c, gin.H{"id": productID})
 }
@@ -519,6 +535,10 @@ WHERE id = $1 AND shop_id = $2
 	affected, _ := res.RowsAffected()
 	if affected == 0 {
 		httpapi.Fail(c, http.StatusNotFound, "PRODUCT_NOT_FOUND", "product not found", nil)
+		return
+	}
+	if err := s.audit(c, shopID, "admin.product.deactivate", "product", productID, nil); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
 		return
 	}
 
@@ -703,6 +723,14 @@ RETURNING id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_ur
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create category", map[string]interface{}{"error": err.Error()})
 		return
 	}
+	if err := s.audit(c, shopID, "admin.category.create", "category", category.ID, map[string]interface{}{
+		"slug":      category.Slug,
+		"parent_id": category.ParentID,
+		"is_active": category.IsActive,
+	}); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		return
+	}
 
 	httpapi.OK(c, category)
 }
@@ -804,6 +832,14 @@ RETURNING id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_ur
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update category", map[string]interface{}{"error": err.Error()})
 		return
 	}
+	if err := s.audit(c, shopID, "admin.category.update", "category", categoryID, map[string]interface{}{
+		"slug":      category.Slug,
+		"parent_id": category.ParentID,
+		"is_active": category.IsActive,
+	}); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		return
+	}
 
 	httpapi.OK(c, category)
 }
@@ -835,6 +871,10 @@ RETURNING id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_ur
 	}
 	if err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to delete category", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	if err := s.audit(c, shopID, "admin.category.deactivate", "category", categoryID, nil); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
 		return
 	}
 
@@ -1115,6 +1155,14 @@ FOR UPDATE
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to commit", map[string]interface{}{"error": err.Error()})
 		return
 	}
+	if err := s.audit(c, shopID, "admin.order.status_update", "order", orderID, map[string]interface{}{
+		"from":            current,
+		"to":              req.Status,
+		"delivery_method": deliveryMethod,
+	}); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		return
+	}
 
 	httpapi.OK(c, gin.H{"id": orderID, "status": req.Status})
 }
@@ -1166,6 +1214,13 @@ LIMIT 1
 	affected, _ := res.RowsAffected()
 	if affected == 0 {
 		httpapi.Fail(c, http.StatusNotFound, "ORDER_NOT_FOUND", "order not found", nil)
+		return
+	}
+	if err := s.audit(c, shopID, "admin.order.mark_paid", "order", orderID, map[string]interface{}{
+		"from": "pending",
+		"to":   "paid",
+	}); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
 		return
 	}
 
@@ -1376,6 +1431,16 @@ WHERE id = $7
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load updated settings", map[string]interface{}{"error": err.Error()})
 		return
 	}
+	changed := []string{"whatsapp_number", "city", "address", "pincode", "settings"}
+	if req.IsActive != nil {
+		changed = append(changed, "is_active")
+	}
+	if err := s.audit(c, shopID, "admin.settings.update", "shop", shopID, map[string]interface{}{
+		"changed_fields": changed,
+	}); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		return
+	}
 
 	httpapi.OK(c, settings)
 }
@@ -1495,6 +1560,13 @@ RETURNING id::text
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create shop", map[string]interface{}{"error": err.Error()})
 		return
 	}
+	if err := s.audit(c, "", "super.shop.create", "shop", id, map[string]interface{}{
+		"slug":      req.Slug,
+		"is_active": isActive,
+	}); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		return
+	}
 
 	httpapi.OK(c, gin.H{"id": id})
 }
@@ -1563,6 +1635,12 @@ WHERE id = $9
 	affected, _ := res.RowsAffected()
 	if affected == 0 {
 		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		return
+	}
+	if err := s.audit(c, shopID, "super.shop.update", "shop", shopID, map[string]interface{}{
+		"slug": req.Slug,
+	}); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
 		return
 	}
 
@@ -1686,6 +1764,14 @@ WHERE id = $1 AND role = 'shop_admin'
 
 	if err := tx.Commit(); err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to commit", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	if err := s.audit(c, req.ShopID, "super.shop_user."+req.Action, "shop_user", req.ShopID+":"+req.UserID, map[string]interface{}{
+		"shop_id": req.ShopID,
+		"user_id": req.UserID,
+		"action":  req.Action,
+	}); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
 		return
 	}
 
