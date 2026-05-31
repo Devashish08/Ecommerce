@@ -334,11 +334,11 @@ Acceptance:
 
 ### Policies and Support
 
-- [ ] Add Terms page.
-- [ ] Add Privacy page.
-- [ ] Add Refund/Return page.
-- [ ] Add Contact/Support page or shop-specific support section.
-- [ ] Ensure policy pages are linked from storefront footer.
+- [x] Add Terms page.
+- [x] Add Privacy page.
+- [x] Add Refund/Return page.
+- [x] Add Contact/Support page or shop-specific support section.
+- [x] Ensure policy pages are linked from storefront footer.
 
 Acceptance:
 
