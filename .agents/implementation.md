@@ -528,8 +528,8 @@ Minimum recurring verification:
 - [ ] Product images and descriptions are production quality.
   - Prepared `backend/scripts/verify_launch_readiness.sh` to query production
     Postgres for super-admins, assigned shop admins, configured active shops,
-    non-placeholder active products, and reachable HTTPS image URLs for every
-    image attached to each active product.
+    validly priced non-placeholder active products, and reachable HTTPS image
+    URLs for every image attached to each active product.
 - [x] Test order placed for each shop.
 - [x] Admin order workflow tested for each shop.
   - Verified for seeded `green-grocery` and `paper-trail` shops with

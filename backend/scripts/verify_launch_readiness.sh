@@ -325,6 +325,7 @@ WHERE is_active = TRUE
   AND NULLIF(TRIM(name), '') IS NOT NULL
   AND LENGTH(TRIM(COALESCE(description, ''))) >= 12
   AND price > 0
+  AND (compare_price IS NULL OR compare_price >= price)
   AND stock >= 0
   AND jsonb_array_length(images) > 0
   AND images::text NOT ILIKE '%placehold.co%'

@@ -194,6 +194,7 @@ For each active production shop:
 - Sample product slugs/SKUs:
 - Evidence:
   - [ ] Active products have production descriptions.
+  - [ ] Active products have valid pricing and compare-price values.
   - [ ] Active products have non-placeholder HTTPS image URLs.
   - [ ] Every active product image URL is reachable.
   - [ ] Storefront product cards render product images.
