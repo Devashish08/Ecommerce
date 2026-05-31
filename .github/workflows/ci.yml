@@ -61,6 +61,9 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: Test hosted frontend env guard
+        run: bash scripts/test_frontend_hosted_env_guard.sh
+
       - name: Lint frontend
         working-directory: frontend
         run: npm run lint
