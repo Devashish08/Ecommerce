@@ -221,10 +221,11 @@ func (s *Server) AdminGetCustomerOrders(c *gin.Context) {
 	var rows *sql.Rows
 	var err error
 
-	if strings.HasPrefix(customerID, "guest:") || !isUUID(customerID) {
+	if strings.HasPrefix(customerID, "guest:") {
 		phone := strings.TrimSpace(strings.TrimPrefix(customerID, "guest:"))
-		if phone == "" {
-			httpapi.OK(c, gin.H{"orders": []order{}})
+		phone10, ok := normalizeIndianMobile10(phone)
+		if !ok {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "guest customer id must include a valid phone", nil)
 			return
 		}
 		rows, err = s.deps.DB.QueryContext(ctx, `
@@ -235,8 +236,12 @@ WHERE shop_id = $1
   AND guest_phone = $2
 ORDER BY created_at DESC
 LIMIT 200
-`, shopID, phone)
+`, shopID, phone10)
 	} else {
+		if !isUUID(customerID) {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "customer id must be a UUID or guest:<phone>", nil)
+			return
+		}
 		rows, err = s.deps.DB.QueryContext(ctx, `
 SELECT id::text, order_number, status, total, created_at::text
 FROM orders

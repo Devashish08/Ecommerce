@@ -99,6 +99,53 @@ func TestCreateInquiryNormalizesPhoneAndCreatesInquiry(t *testing.T) {
 	}
 }
 
+func TestAdminGetCustomerOrdersRejectsInvalidCustomerID(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []string{
+		"not-a-customer",
+		"guest:not-a-phone",
+		"guest:",
+	}
+
+	for _, customerID := range tests {
+		t.Run(customerID, func(t *testing.T) {
+			router, mock, closeDB := newAdminCRUDRouter(t)
+			defer closeDB()
+
+			expectAdminShopResolution(mock)
+
+			res := performAdminJSONRequest(router, http.MethodGet, "/api/admin/customers/"+customerID+"/orders", nil)
+			if res.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusBadRequest, res.Body.String())
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet expectations: %v", err)
+			}
+		})
+	}
+}
+
+func TestAdminGetCustomerOrdersNormalizesGuestCustomerID(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	router, mock, closeDB := newAdminCRUDRouter(t)
+	defer closeDB()
+
+	expectAdminShopResolution(mock)
+	mock.ExpectQuery("FROM orders").
+		WithArgs(adminCRUDShopID, "9876543210").
+		WillReturnRows(sqlmock.NewRows([]string{"id", "order_number", "status", "total", "created_at"}))
+
+	res := performAdminJSONRequest(router, http.MethodGet, "/api/admin/customers/guest:09876543210/orders", nil)
+	if res.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusOK, res.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
+	}
+}
+
 func TestAdminUpdateInquiryStatusWritesAuditLog(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
