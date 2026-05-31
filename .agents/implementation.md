@@ -381,6 +381,9 @@ Acceptance:
   production.
 - [x] Add audit logs for admin product/category/order/settings changes.
 - [x] Add audit logs for super-admin shop/user assignment changes.
+  - Audit log records now include actor role and request ID as required by the
+    production architecture, in addition to actor user, shop, action, resource,
+    metadata, and timestamp.
 - [x] Avoid logging PII and tokens.
 - [x] Add dependency vulnerability checks.
   - Added `scripts/check_dependency_vulnerabilities.sh` to run backend

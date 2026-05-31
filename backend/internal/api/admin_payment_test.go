@@ -39,10 +39,21 @@ func TestAdminMarkOrderPaidRecordsPaymentCollection(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(adminPaymentID))
 	mock.ExpectCommit()
 	mock.ExpectExec("INSERT INTO audit_logs").
+		WithArgs(
+			adminPaymentUserID,
+			adminPaymentShopID,
+			"shop_admin",
+			"test-request-id",
+			"admin.order.mark_paid",
+			"order",
+			adminPaymentOrderID,
+			sqlmock.AnyArg(),
+		).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	req := httptest.NewRequest(http.MethodPut, "/api/admin/orders/"+adminPaymentOrderID+"/payment", nil)
 	req.Header.Set("Authorization", "Bearer test-token")
+	req.Header.Set("X-Request-Id", "test-request-id")
 	res := httptest.NewRecorder()
 
 	router.ServeHTTP(res, req)
