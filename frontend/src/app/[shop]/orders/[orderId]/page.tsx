@@ -90,9 +90,10 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
     try {
       const response = await orderApi.cancelOrder(order.id);
       if (response.success && response.data) {
+        const updatedOrder = response.data;
         setOrder((currentOrder) => currentOrder
-          ? { ...currentOrder, ...response.data, status: response.data.status }
-          : response.data
+          ? { ...currentOrder, ...updatedOrder, status: updatedOrder.status }
+          : updatedOrder
         );
         toast.success('Order cancelled successfully');
       } else {
