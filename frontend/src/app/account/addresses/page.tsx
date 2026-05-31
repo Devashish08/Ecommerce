@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { userApi } from '@/lib/api';
 import { useAuthStore } from '@/store';
@@ -36,7 +36,10 @@ export default function AddressesPage() {
   const [deleteConfirmAddress, setDeleteConfirmAddress] = useState<Address | null>(null);
 
   // Fetch addresses
-  const fetchAddresses = async () => {
+  const fetchAddresses = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+
     try {
       const response = await userApi.getAddresses();
       if (response.success && response.data) {
@@ -50,7 +53,7 @@ export default function AddressesPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (!authLoading && isAuthenticated) {
@@ -58,7 +61,7 @@ export default function AddressesPage() {
     } else if (!authLoading && !isAuthenticated) {
       setIsLoading(false);
     }
-  }, [isAuthenticated, authLoading]);
+  }, [isAuthenticated, authLoading, fetchAddresses]);
 
   // Handle add new address
   const handleAddNew = () => {
@@ -199,7 +202,7 @@ export default function AddressesPage() {
           description={error}
           action={{
             label: 'Try Again',
-            onClick: () => window.location.reload(),
+            onClick: fetchAddresses,
           }}
         />
       </div>
