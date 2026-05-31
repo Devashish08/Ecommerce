@@ -64,7 +64,7 @@ URLs unless `sslmode` is `require`, `verify-ca`, or `verify-full`.
 Pre-deploy migration:
 
 ```bash
-DATABASE_URL=<production-postgres-url> ./backend/scripts/migrate_psql.sh
+DATABASE_URL=<production-postgres-url-with-sslmode-require-or-verify-full> ./backend/scripts/migrate_psql.sh
 ```
 
 Migration rules:
@@ -163,7 +163,7 @@ Run the fail-closed launch readiness verifier after production and preview are
 configured:
 
 ```bash
-DATABASE_URL=<production-postgres-url> \
+DATABASE_URL=<production-postgres-url-with-sslmode-require-or-verify-full> \
 FRONTEND_BASE_URL=https://<frontend-domain> \
 BACKEND_BASE_URL=https://<api-domain> \
 PREVIEW_BASE_URL=https://<preview-domain> \
