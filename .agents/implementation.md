@@ -492,16 +492,18 @@ Minimum recurring verification:
 
 ## Phase 8 - Post-MVP Enhancements
 
-Only start after MVP launch criteria pass:
+Deferred outside the MVP unless the user explicitly changes scope. These are
+tracked here so they are not accidentally built before the production MVP
+launch gate is satisfied:
 
-- [ ] Paytm payment gateway.
-- [ ] UPI QR/manual UPI confirmation.
-- [ ] Coupons/promotions.
-- [ ] Product variants.
-- [ ] CSV product import/export.
-- [ ] Reviews/ratings.
-- [ ] Automated WhatsApp/SMS/email notifications.
-- [ ] Analytics and trend summaries.
-- [ ] Pan-India delivery integration.
-- [ ] Custom domains.
-- [ ] Hindi/Kannada i18n.
+- Deferred: Paytm payment gateway.
+- Deferred: UPI QR/manual UPI confirmation.
+- Deferred: Coupons/promotions.
+- Deferred: Product variants.
+- Deferred: CSV product import/export.
+- Deferred: Reviews/ratings.
+- Deferred: Automated WhatsApp/SMS/email notifications.
+- Deferred: Analytics and trend summaries.
+- Deferred: Pan-India delivery integration.
+- Deferred: Custom domains.
+- Deferred: Hindi/Kannada i18n.
