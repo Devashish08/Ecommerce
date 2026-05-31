@@ -638,34 +638,18 @@ RETURNING id::text
 		}
 	}
 
-	stockItems := make([]orderCartItem, len(items))
-	copy(stockItems, items)
-	sort.Slice(stockItems, func(i, j int) bool {
-		return stockItems[i].ProductID < stockItems[j].ProductID
-	})
-
-	for _, it := range stockItems {
-		// Deduct stock
-		res := tx.QueryRowContext(ctx, `
-	UPDATE products
-	SET stock = stock - $1, updated_at = NOW()
-	WHERE id = $2 AND shop_id = $3 AND stock >= $1
-	RETURNING stock
-	`, it.Quantity, it.ProductID, shop.ID)
-		var newStock int
-		if err := res.Scan(&newStock); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				httpapi.Fail(c, http.StatusBadRequest, "INSUFFICIENT_STOCK", "insufficient stock while placing order", map[string]interface{}{
-					"product_id": it.ProductID,
-				})
-			} else {
-				httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update stock", map[string]interface{}{
-					"error":      err.Error(),
-					"product_id": it.ProductID,
-				})
-			}
-			return
+	if productID, err := deductOrderStockTx(ctx, tx, items, shop.ID); err != nil {
+		if errors.Is(err, errInsufficientStock) {
+			httpapi.Fail(c, http.StatusBadRequest, "INSUFFICIENT_STOCK", "insufficient stock while placing order", map[string]interface{}{
+				"product_id": productID,
+			})
+		} else {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update stock", map[string]interface{}{
+				"error":      err.Error(),
+				"product_id": productID,
+			})
 		}
+		return
 	}
 
 	// Clear cart
@@ -1255,6 +1239,34 @@ type cartInvalidItemsError struct {
 
 func (e cartInvalidItemsError) Error() string {
 	return "cart contains invalid items"
+}
+
+var errInsufficientStock = errors.New("insufficient stock")
+
+func deductOrderStockTx(ctx context.Context, tx *sql.Tx, items []orderCartItem, shopID string) (string, error) {
+	stockItems := make([]orderCartItem, len(items))
+	copy(stockItems, items)
+	sort.Slice(stockItems, func(i, j int) bool {
+		return stockItems[i].ProductID < stockItems[j].ProductID
+	})
+
+	for _, it := range stockItems {
+		res := tx.QueryRowContext(ctx, `
+	UPDATE products
+	SET stock = stock - $1, updated_at = NOW()
+	WHERE id = $2 AND shop_id = $3 AND stock >= $1
+	RETURNING stock
+	`, it.Quantity, it.ProductID, shopID)
+		var newStock int
+		if err := res.Scan(&newStock); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return it.ProductID, errInsufficientStock
+			}
+			return it.ProductID, err
+		}
+	}
+
+	return "", nil
 }
 
 func (s *Server) loadCartItemsForOrderTx(ctx context.Context, tx *sql.Tx, cartID string, shopID string) ([]orderCartItem, int, error) {

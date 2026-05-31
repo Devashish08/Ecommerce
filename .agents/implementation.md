@@ -403,10 +403,10 @@ Backend tests:
 - [ ] Cart create/add/update/remove/clear.
 - [x] Guest cart identity.
 - [ ] Order creation transaction.
-- [ ] Stock deduction and restoration.
+- [x] Stock deduction and restoration.
 - [x] Guest order token access.
 - [x] Order cancellation rules.
-- [ ] Admin status transitions.
+- [x] Admin status transitions.
 - [x] Admin CRUD shop isolation.
 - [x] Super-admin role checks.
 

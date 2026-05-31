@@ -1,10 +1,14 @@
 package api
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/gin-gonic/gin"
 )
 
@@ -81,5 +85,106 @@ func TestCanCancelOrder(t *testing.T) {
 				t.Fatalf("canCancelOrder(%q, %q) = %v, want %v", tt.status, tt.paymentStatus, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestDeductOrderStockTx(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer db.Close()
+
+	mock.ExpectBegin()
+	mock.ExpectQuery("UPDATE products").
+		WithArgs(1, "10000000-0000-0000-0000-000000000001", "shop-1").
+		WillReturnRows(sqlmock.NewRows([]string{"stock"}).AddRow(4))
+	mock.ExpectQuery("UPDATE products").
+		WithArgs(2, "20000000-0000-0000-0000-000000000001", "shop-1").
+		WillReturnRows(sqlmock.NewRows([]string{"stock"}).AddRow(3))
+
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatalf("Begin: %v", err)
+	}
+
+	productID, err := deductOrderStockTx(context.Background(), tx, []orderCartItem{
+		{ProductID: "20000000-0000-0000-0000-000000000001", Quantity: 2},
+		{ProductID: "10000000-0000-0000-0000-000000000001", Quantity: 1},
+	}, "shop-1")
+	if err != nil {
+		t.Fatalf("deductOrderStockTx: %v", err)
+	}
+	if productID != "" {
+		t.Fatalf("productID = %q, want empty", productID)
+	}
+	mock.ExpectRollback()
+	_ = tx.Rollback()
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
+	}
+}
+
+func TestDeductOrderStockTxInsufficientStock(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer db.Close()
+
+	mock.ExpectBegin()
+	mock.ExpectQuery("UPDATE products").
+		WithArgs(2, "10000000-0000-0000-0000-000000000001", "shop-1").
+		WillReturnError(sql.ErrNoRows)
+
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatalf("Begin: %v", err)
+	}
+
+	productID, err := deductOrderStockTx(context.Background(), tx, []orderCartItem{
+		{ProductID: "10000000-0000-0000-0000-000000000001", Quantity: 2},
+	}, "shop-1")
+	if !errors.Is(err, errInsufficientStock) {
+		t.Fatalf("err = %v, want errInsufficientStock", err)
+	}
+	if productID != "10000000-0000-0000-0000-000000000001" {
+		t.Fatalf("productID = %q", productID)
+	}
+	mock.ExpectRollback()
+	_ = tx.Rollback()
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
+	}
+}
+
+func TestRestoreOrderStockTx(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer db.Close()
+
+	mock.ExpectBegin()
+	mock.ExpectQuery("FROM order_items").
+		WithArgs("order-1").
+		WillReturnRows(sqlmock.NewRows([]string{"product_id", "quantity"}).
+			AddRow("10000000-0000-0000-0000-000000000001", 2))
+	mock.ExpectExec("UPDATE products").
+		WithArgs(2, "10000000-0000-0000-0000-000000000001", "shop-1").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatalf("Begin: %v", err)
+	}
+
+	if err := restoreOrderStockTx(context.Background(), tx, "order-1", "shop-1"); err != nil {
+		t.Fatalf("restoreOrderStockTx: %v", err)
+	}
+	mock.ExpectRollback()
+	_ = tx.Rollback()
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
 	}
 }
