@@ -106,7 +106,7 @@ export default function ProductPage({ params }: ProductPageProps) {
       }
     } else {
       toast.error('Login required to use wishlist');
-      router.push('/auth/login');
+      router.push(`/auth/login?redirect=${encodeURIComponent(`/${shopSlug}/product/${productSlug}`)}`);
     }
   };
 
