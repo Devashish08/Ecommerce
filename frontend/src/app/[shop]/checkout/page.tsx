@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useCartItems, useCartSubtotal, useCartStore, useAuthStore, useShopStore } from '@/store';
 import { orderApi } from '@/lib/api';
-import { formatPrice, isValidIndianPhone, isValidPincode, safeImageUrl } from '@/lib/utils';
+import { validateCheckoutForm, type CheckoutFormErrors, type CheckoutShippingAddress } from '@/lib/checkoutValidation';
+import { formatPrice, safeImageUrl } from '@/lib/utils';
 import { Card, CardHeader, CardContent, CardFooter, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,28 +37,7 @@ interface CheckoutPageProps {
   params: Promise<{ shop: string }>;
 }
 
-interface ShippingAddress {
-  name: string;
-  phone: string;
-  address_line1: string;
-  address_line2: string;
-  city: string;
-  state: string;
-  pincode: string;
-}
-
-interface FormErrors {
-  name?: string;
-  phone?: string;
-  address_line1?: string;
-  city?: string;
-  state?: string;
-  pincode?: string;
-  guestName?: string;
-  guestPhone?: string;
-}
-
-const initialShippingAddress: ShippingAddress = {
+const initialShippingAddress: CheckoutShippingAddress = {
   name: '',
   phone: '',
   address_line1: '',
@@ -81,7 +61,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   // Form state
   const [orderType, setOrderType] = useState<DeliveryMethod>('delivery');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
-  const [shippingAddress, setShippingAddress] = useState<ShippingAddress>(initialShippingAddress);
+  const [shippingAddress, setShippingAddress] = useState<CheckoutShippingAddress>(initialShippingAddress);
   const [orderNotes, setOrderNotes] = useState('');
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
@@ -89,7 +69,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
 
   // UI state
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formErrors, setFormErrors] = useState<FormErrors>({});
+  const [formErrors, setFormErrors] = useState<CheckoutFormErrors>({});
 
   // Shop settings
   const pickupEnabled = currentShop?.settings?.pickup_enabled ?? true;
@@ -137,68 +117,31 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const orderTotal = cartSubtotal + deliveryFee;
 
   // Update shipping address field
-  const updateAddress = (field: keyof ShippingAddress, value: string) => {
+  const updateAddress = (field: keyof CheckoutShippingAddress, value: string) => {
     setShippingAddress(prev => ({ ...prev, [field]: value }));
     // Clear error when user types
-    if (formErrors[field as keyof FormErrors]) {
+    if (formErrors[field as keyof CheckoutFormErrors]) {
       setFormErrors(prev => ({ ...prev, [field]: undefined }));
     }
   };
 
   // Validate form
   const validateForm = (): boolean => {
-    const errors: FormErrors = {};
-
     if (checkoutUnavailable) {
-      setFormErrors(errors);
+      setFormErrors({});
       toast.error('Checkout is currently unavailable for this shop');
       return false;
     }
 
-    // Validate guest info if not authenticated and continuing as guest
-    if (!isAuthenticated && continueAsGuest) {
-      if (!guestName.trim()) {
-        errors.guestName = 'Name is required';
-      }
-      if (!guestPhone.trim()) {
-        errors.guestPhone = 'Phone number is required';
-      } else if (!isValidIndianPhone(guestPhone)) {
-        errors.guestPhone = 'Enter a valid 10-digit phone number';
-      }
-    }
-
-    // Validate shipping address for delivery orders
-    if (orderType === 'delivery') {
-      if (!shippingAddress.name.trim()) {
-        errors.name = 'Full name is required';
-      }
-      if (!shippingAddress.phone.trim()) {
-        errors.phone = 'Phone number is required';
-      } else if (!isValidIndianPhone(shippingAddress.phone)) {
-        errors.phone = 'Enter a valid 10-digit phone number';
-      }
-      if (!shippingAddress.address_line1.trim()) {
-        errors.address_line1 = 'Address is required';
-      }
-      if (!shippingAddress.city.trim()) {
-        errors.city = 'City is required';
-      }
-      if (!shippingAddress.state.trim()) {
-        errors.state = 'State is required';
-      }
-      if (!shippingAddress.pincode.trim()) {
-        errors.pincode = 'Pincode is required';
-      } else if (!isValidPincode(shippingAddress.pincode)) {
-        errors.pincode = 'Enter a valid 6-digit pincode';
-      }
-
-      // Check serviceable pincodes
-      const serviceablePincodes = currentShop?.settings?.serviceable_pincodes || [];
-      if (serviceablePincodes.length > 0 && !serviceablePincodes.includes(shippingAddress.pincode)) {
-        errors.pincode = 'Delivery not available in this area';
-      }
-    }
-
+    const errors = validateCheckoutForm({
+      isAuthenticated,
+      continueAsGuest,
+      orderType,
+      guestName,
+      guestPhone,
+      shippingAddress,
+      serviceablePincodes: currentShop?.settings?.serviceable_pincodes || [],
+    });
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };

@@ -412,12 +412,12 @@ Backend tests:
 
 Frontend tests:
 
-- [ ] API client normalization tests.
-- [ ] Auth provider/store behavior.
-- [ ] Cart store behavior.
-- [ ] Checkout validation.
-- [ ] Admin forms validation.
-- [ ] Basic route smoke tests.
+- [x] API client normalization tests.
+- [x] Auth provider/store behavior.
+- [x] Cart store behavior.
+- [x] Checkout validation.
+- [x] Admin forms validation.
+- [x] Basic route smoke tests.
 
 End-to-end tests:
 

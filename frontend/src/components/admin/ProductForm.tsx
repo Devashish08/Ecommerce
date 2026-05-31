@@ -25,7 +25,7 @@ interface ProductFormProps {
   isLoading?: boolean;
 }
 
-interface FormData {
+export interface ProductFormData {
   name: string;
   slug: string;
   description: string;
@@ -40,13 +40,43 @@ interface FormData {
   hide_when_out_of_stock: boolean;
 }
 
-interface FormErrors {
+export interface ProductFormErrors {
   name?: string;
   slug?: string;
   price?: string;
   stock?: string;
   category_id?: string;
   images?: string;
+}
+
+export function validateProductFormData(formData: ProductFormData): ProductFormErrors {
+  const errors: ProductFormErrors = {};
+
+  if (!formData.name.trim()) {
+    errors.name = 'Name is required';
+  }
+
+  if (!formData.slug.trim()) {
+    errors.slug = 'Slug is required';
+  } else if (!/^[a-z0-9-]+$/.test(formData.slug)) {
+    errors.slug = 'Slug can only contain lowercase letters, numbers, and hyphens';
+  }
+
+  const price = parseFloat(formData.price);
+  if (!formData.price || isNaN(price) || price < 0) {
+    errors.price = 'Valid price is required';
+  }
+
+  const stock = parseInt(formData.stock, 10);
+  if (formData.stock === '' || isNaN(stock) || stock < 0) {
+    errors.stock = 'Valid stock quantity is required';
+  }
+
+  if (!formData.category_id) {
+    errors.category_id = 'Category is required';
+  }
+
+  return errors;
 }
 
 function generateSlug(name: string): string {
@@ -66,10 +96,10 @@ export function ProductForm({
   const router = useRouter();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [errors, setErrors] = useState<ProductFormErrors>({});
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
 
-  const [formData, setFormData] = useState<FormData>({
+  const [formData, setFormData] = useState<ProductFormData>({
     name: initialData?.name || '',
     slug: initialData?.slug || '',
     description: initialData?.description || '',
@@ -122,7 +152,7 @@ export function ProductForm({
       }));
 
       // Clear error when field is modified
-      if (errors[name as keyof FormErrors]) {
+      if (errors[name as keyof ProductFormErrors]) {
         setErrors((prev) => ({ ...prev, [name]: undefined }));
       }
     },
@@ -149,7 +179,7 @@ export function ProductForm({
         ...prev,
         [name]: value,
       }));
-      if (errors[name as keyof FormErrors]) {
+      if (errors[name as keyof ProductFormErrors]) {
         setErrors((prev) => ({ ...prev, [name]: undefined }));
       }
     },
@@ -165,32 +195,7 @@ export function ProductForm({
   }, []);
 
   const validateForm = useCallback((): boolean => {
-    const newErrors: FormErrors = {};
-
-    if (!formData.name.trim()) {
-      newErrors.name = 'Name is required';
-    }
-
-    if (!formData.slug.trim()) {
-      newErrors.slug = 'Slug is required';
-    } else if (!/^[a-z0-9-]+$/.test(formData.slug)) {
-      newErrors.slug = 'Slug can only contain lowercase letters, numbers, and hyphens';
-    }
-
-    const price = parseFloat(formData.price);
-    if (!formData.price || isNaN(price) || price < 0) {
-      newErrors.price = 'Valid price is required';
-    }
-
-    const stock = parseInt(formData.stock, 10);
-    if (formData.stock === '' || isNaN(stock) || stock < 0) {
-      newErrors.stock = 'Valid stock quantity is required';
-    }
-
-    if (!formData.category_id) {
-      newErrors.category_id = 'Category is required';
-    }
-
+    const newErrors = validateProductFormData(formData);
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   }, [formData]);
