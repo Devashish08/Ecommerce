@@ -45,6 +45,8 @@ require_env NEXT_PUBLIC_FIREBASE_PROJECT_ID
 require_env NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
 require_env NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
 require_env NEXT_PUBLIC_FIREBASE_APP_ID
+require_env SUPER_ADMIN_ID_TOKEN
+require_env SHOP_ADMIN_ID_TOKEN
 
 require_true RAILWAY_SERVICE_CONFIGURED
 require_true PRODUCTION_POSTGRES_CONFIGURED
@@ -97,6 +99,65 @@ check_json_success() {
 check_json_success "frontend" "$frontend_health_url"
 check_json_success "backend" "$backend_health_url"
 check_json_success "preview" "$preview_health_url"
+
+api_request() {
+  local method="$1"
+  local path="$2"
+  local token="$3"
+  local body="${4:-}"
+  local response_file
+  response_file="$(mktemp)"
+  local status
+
+  if [[ "$body" == "" ]]; then
+    status="$(curl -sS -o "$response_file" -w '%{http_code}' --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" \
+      -X "$method" \
+      -H "Authorization: Bearer ${token}" \
+      "${BACKEND_BASE_URL%/}/api${path}")"
+  else
+    status="$(curl -sS -o "$response_file" -w '%{http_code}' --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" \
+      -X "$method" \
+      -H "Authorization: Bearer ${token}" \
+      -H 'Content-Type: application/json' \
+      --data "$body" \
+      "${BACKEND_BASE_URL%/}/api${path}")"
+  fi
+
+  if [[ "$status" != "200" ]]; then
+    echo "Authenticated API check failed: ${method} ${path} -> HTTP ${status}" >&2
+    cat "$response_file" >&2
+    rm -f "$response_file"
+    exit 1
+  fi
+
+  if ! jq -e '.success == true' "$response_file" >/dev/null; then
+    echo "Authenticated API check returned unsuccessful response: ${method} ${path}" >&2
+    cat "$response_file" >&2
+    rm -f "$response_file"
+    exit 1
+  fi
+
+  cat "$response_file"
+  rm -f "$response_file"
+}
+
+super_auth_response="$(api_request POST '/auth/verify-token' "$SUPER_ADMIN_ID_TOKEN" '{}')"
+if [[ "$(jq -r '.data.user.role // empty' <<<"$super_auth_response")" != "super_admin" ]]; then
+  echo "SUPER_ADMIN_ID_TOKEN did not verify as a super_admin user" >&2
+  exit 1
+fi
+api_request GET '/super-admin/shops' "$SUPER_ADMIN_ID_TOKEN" >/dev/null
+
+shop_admin_auth_response="$(api_request POST '/auth/verify-token' "$SHOP_ADMIN_ID_TOKEN" '{}')"
+if [[ "$(jq -r '.data.user.role // empty' <<<"$shop_admin_auth_response")" != "shop_admin" ]]; then
+  echo "SHOP_ADMIN_ID_TOKEN did not verify as a shop_admin user" >&2
+  exit 1
+fi
+if ! jq -e '(.data.admin_shops // []) | length > 0' <<<"$shop_admin_auth_response" >/dev/null; then
+  echo "SHOP_ADMIN_ID_TOKEN has no assigned admin shops" >&2
+  exit 1
+fi
+api_request GET '/admin/settings' "$SHOP_ADMIN_ID_TOKEN" >/dev/null
 
 launch_counts_file="$(mktemp)"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At <<'SQL' >"$launch_counts_file"
