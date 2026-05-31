@@ -468,8 +468,9 @@ Minimum recurring verification:
     production provider confirmations, production database checks, secure
     PostgreSQL `sslmode`, and live health checks are supplied. Backend runtime
     config also rejects production `DATABASE_URL` values without
-    `sslmode=require`, `sslmode=verify-ca`, or `sslmode=verify-full`. Use
-    `docs/launch-evidence-template.md` to capture final provider evidence
+    `sslmode=require`, `sslmode=verify-ca`, or `sslmode=verify-full`, and
+    production startup exits if the Firebase Admin verifier cannot initialize.
+    Use `docs/launch-evidence-template.md` to capture final provider evidence
     before checking live deployment items. Added
     `backend/.env.production.example` as the provider-secret checklist.
 - [x] Explicit CORS origins configured.

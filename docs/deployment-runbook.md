@@ -51,6 +51,7 @@ Service requirements:
   files.
 - Mount the Firebase service account JSON as a secret file or use provider
   workload identity if available.
+- Production API startup fails if the Firebase Admin verifier cannot initialize.
 - Keep `CORS_ALLOW_ORIGINS` as an explicit comma-separated allow-list in
   production.
 - Run a single API instance until distributed rate limiting is configured.

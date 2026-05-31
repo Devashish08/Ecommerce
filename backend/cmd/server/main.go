@@ -57,6 +57,10 @@ func main() {
 	} else if cfg.FirebaseProjectID != "" {
 		v, err := auth.NewFirebaseVerifier(context.Background(), cfg.FirebaseProjectID)
 		if err != nil {
+			if cfg.Env == "production" {
+				slog.Error("firebase verifier is required in production", "error", err)
+				os.Exit(1)
+			}
 			slog.Warn("firebase verifier not configured; auth endpoints will fail until fixed", "error", err)
 		} else {
 			verifier = v
