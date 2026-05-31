@@ -59,6 +59,26 @@ Backup health checks:
 - Record restore-drill date, backup timestamp, restore target, operator, and
   verification result.
 
+Manual backup command for local drills or provider-initiated backup exports:
+
+```bash
+DATABASE_URL=<source-postgres-url> \
+BACKUP_DIR=./backups \
+./backend/scripts/backup_postgres.sh
+```
+
+Restore drill command. Use only a disposable or newly restored target database:
+
+```bash
+BACKUP_FILE=./backups/ecommerce-<timestamp>.dump \
+RESTORE_DATABASE_URL=<disposable-restore-postgres-url> \
+ALLOW_RESTORE_OVERWRITE=1 \
+./backend/scripts/verify_restore.sh
+```
+
+The restore script refuses to run unless `ALLOW_RESTORE_OVERWRITE=1` is set and
+also refuses when `RESTORE_DATABASE_URL` equals `DATABASE_URL`.
+
 ## PostgreSQL Connection Pool
 
 The API reads database pool limits from environment variables:

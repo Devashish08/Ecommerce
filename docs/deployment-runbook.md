@@ -144,6 +144,8 @@ Before launch:
 - Admin can move orders through the expected pickup and delivery statuses.
 - Policy pages are visible from every storefront footer.
 - Daily PostgreSQL backups and restore drill are confirmed.
+- Backup and restore drill commands are documented in
+  `docs/production-operations.md`.
 - Uptime monitor is active for frontend and backend health.
 - Error tracking or structured log alerts are active.
 

@@ -489,6 +489,9 @@ Minimum recurring verification:
 - [ ] Admin order workflow tested for each shop.
 - [x] Privacy/terms/refund pages visible.
 - [ ] Backups enabled.
+  - Prepared `backend/scripts/backup_postgres.sh` and
+    `backend/scripts/verify_restore.sh`; production managed backups remain
+    unchecked until enabled and restore-drilled against production infrastructure.
 - [x] Secrets verified not committed.
 
 ## Phase 8 - Post-MVP Enhancements

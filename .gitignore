@@ -13,6 +13,11 @@ backend/.cache/
 .claude/
 .playwright-mcp/
 
+# Local database backups
+backups/
+*.dump
+*.dump.json
+
 # Go build artifacts
 backend/bin/
 
