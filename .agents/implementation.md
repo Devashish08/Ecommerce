@@ -316,8 +316,8 @@ Acceptance:
 
 ### Checkout
 
-- [ ] For logged-in users, optionally load saved addresses.
-- [ ] Allow selecting saved address.
+- [x] For logged-in users, optionally load saved addresses.
+- [x] Allow selecting saved address.
 - [ ] Keep guest checkout path fast.
 - [ ] Confirm order notes are saved.
 - [x] Confirm product-level special instructions are either persisted or removed
