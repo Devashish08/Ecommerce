@@ -224,10 +224,10 @@ Acceptance:
 
 Acceptance:
 
-- [ ] Create product.
-- [ ] Edit product.
-- [ ] Deactivate/delete product safely.
-- [ ] Product appears in correct shop only.
+- [x] Create product.
+- [x] Edit product.
+- [x] Deactivate/delete product safely.
+- [x] Product appears in correct shop only.
 - [x] Product with no stock behaves as configured.
 
 ### Category Management
@@ -240,7 +240,7 @@ Acceptance:
 
 Acceptance:
 
-- [ ] Create/edit/delete category.
+- [x] Create/edit/delete category.
 - [ ] Storefront category pages reflect changes.
 
 ### Order Management
@@ -271,7 +271,7 @@ Acceptance:
 
 Acceptance:
 
-- [ ] Settings save.
+- [x] Settings save.
 - [ ] Storefront reflects pickup/delivery/contact changes.
 - [ ] Checkout respects changed settings.
 
