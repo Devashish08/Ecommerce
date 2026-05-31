@@ -324,6 +324,81 @@ func TestGuestCartCRUDHandlers(t *testing.T) {
 	}
 }
 
+func TestCreateGuestOrderTransaction(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	const (
+		sessionID = "00000000-0000-0000-0000-000000000001"
+		cartID    = "10000000-0000-0000-0000-000000000001"
+		shopID    = "10000000-0000-0000-0000-000000000001"
+		productID = "20000000-0000-0000-0000-000000000001"
+		itemID    = "30000000-0000-0000-0000-000000000001"
+		orderID   = "40000000-0000-0000-0000-000000000001"
+	)
+
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer db.Close()
+
+	expectActiveShop(mock)
+	mock.ExpectBegin()
+	expectFindCartBySession(mock, shopID, sessionID, cartID)
+	expectLockCart(mock, cartID, shopID)
+	mock.ExpectQuery("LEFT JOIN products p").
+		WithArgs(cartID).
+		WillReturnRows(sqlmock.NewRows([]string{
+			"cart_item_id", "product_id", "quantity", "name", "price", "stock", "is_active", "product_shop_id",
+		}).AddRow(itemID, productID, 2, "Widget", 1000, 10, true, shopID))
+	mock.ExpectExec("INSERT INTO order_counters").
+		WithArgs(shopID).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery("UPDATE order_counters").
+		WithArgs(shopID).
+		WillReturnRows(sqlmock.NewRows([]string{"next_number"}).AddRow(7))
+	mock.ExpectQuery("INSERT INTO orders").
+		WithArgs(shopID, nil, "000007", 2000, 0, 0, 2000, "cod", "pickup", "null", "", "Guest User", "9876543210", sqlmock.AnyArg()).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(orderID))
+	mock.ExpectExec("INSERT INTO order_items").
+		WithArgs(orderID, productID, "Widget", 2, 1000, 2000).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery("UPDATE products").
+		WithArgs(2, productID, shopID).
+		WillReturnRows(sqlmock.NewRows([]string{"stock"}).AddRow(8))
+	mock.ExpectExec("DELETE FROM cart_items").
+		WithArgs(cartID).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+
+	router, err := NewRouter(RouterDeps{
+		Config:      config.Config{CORSAllowOrigins: []string{"*"}},
+		DB:          db,
+		AuthService: fakeRouterAuthService{},
+	})
+	if err != nil {
+		t.Fatalf("NewRouter: %v", err)
+	}
+
+	body := `{"delivery_method":"pickup","payment_method":"cod","guest_name":"Guest User","guest_phone":"+91 98765 43210"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/shops/main/orders", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Session-Id", sessionID)
+	res := httptest.NewRecorder()
+
+	router.ServeHTTP(res, req)
+
+	if res.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusOK, res.Body.String())
+	}
+	if !strings.Contains(res.Body.String(), "guest_access_token") {
+		t.Fatalf("expected guest_access_token in response: %s", res.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
+	}
+}
+
 func expectFindCartBySession(mock sqlmock.Sqlmock, shopID, sessionID, cartID string) {
 	exp := mock.ExpectQuery("SELECT id::text FROM carts WHERE shop_id = \\$1 AND session_id = \\$2").
 		WithArgs(shopID, sessionID)

@@ -402,7 +402,7 @@ Backend tests:
 - [x] Public shop/category/product handlers.
 - [x] Cart create/add/update/remove/clear.
 - [x] Guest cart identity.
-- [ ] Order creation transaction.
+- [x] Order creation transaction.
 - [x] Stock deduction and restoration.
 - [x] Guest order token access.
 - [x] Order cancellation rules.
