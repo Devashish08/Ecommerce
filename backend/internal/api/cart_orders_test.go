@@ -572,6 +572,60 @@ func TestCreateGuestOrderTransaction(t *testing.T) {
 	}
 }
 
+func TestCreateOrderRejectsOverlongTextFields(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "notes too long",
+			body: `{"delivery_method":"pickup","payment_method":"cod","guest_name":"Guest User","guest_phone":"9876543210","notes":"` + strings.Repeat("x", maxOrderNotesChars+1) + `"}`,
+		},
+		{
+			name: "guest name too long",
+			body: `{"delivery_method":"pickup","payment_method":"cod","guest_name":"` + strings.Repeat("x", maxOrderNameChars+1) + `","guest_phone":"9876543210"}`,
+		},
+	}
+
+	const sessionID = "00000000-0000-0000-0000-000000000001"
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			if err != nil {
+				t.Fatalf("sqlmock.New: %v", err)
+			}
+			defer db.Close()
+			expectActiveShop(mock)
+
+			router, err := NewRouter(RouterDeps{
+				Config:      config.Config{CORSAllowOrigins: []string{"*"}},
+				DB:          db,
+				AuthService: fakeRouterAuthService{},
+			})
+			if err != nil {
+				t.Fatalf("NewRouter: %v", err)
+			}
+
+			req := httptest.NewRequest(http.MethodPost, "/api/shops/main/orders", strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-Session-Id", sessionID)
+			res := httptest.NewRecorder()
+
+			router.ServeHTTP(res, req)
+
+			if res.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusBadRequest, res.Body.String())
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet expectations: %v", err)
+			}
+		})
+	}
+}
+
 func TestCreateLoggedInOrderTransaction(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

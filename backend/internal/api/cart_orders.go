@@ -49,6 +49,7 @@ type cartResponse struct {
 const (
 	maxOrderNameChars    = 120
 	maxOrderAddressChars = 240
+	maxOrderNotesChars   = 500
 )
 
 func (s *Server) GetCart(c *gin.Context) {
@@ -462,6 +463,11 @@ func (s *Server) CreateOrder(c *gin.Context) {
 	req.GuestName = strings.TrimSpace(req.GuestName)
 	req.GuestPhone = strings.TrimSpace(req.GuestPhone)
 
+	if len([]rune(req.Notes)) > maxOrderNotesChars {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "notes is too long", nil)
+		return
+	}
+
 	if req.DeliveryMethod == "" {
 		req.DeliveryMethod = "pickup"
 	}
@@ -498,6 +504,10 @@ func (s *Server) CreateOrder(c *gin.Context) {
 		// Guest checkout requires contact details
 		if req.GuestName == "" || req.GuestPhone == "" {
 			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "guest_name and guest_phone are required for guest checkout", nil)
+			return
+		}
+		if len([]rune(req.GuestName)) > maxOrderNameChars {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "guest_name is too long", nil)
 			return
 		}
 
