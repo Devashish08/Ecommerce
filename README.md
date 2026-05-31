@@ -12,7 +12,7 @@ This repo contains a production-oriented multi-shop ecommerce MVP:
 
 - Docker and Docker Compose for PostgreSQL.
 - `psql` on the host for migrations and seed scripts.
-- Go 1.25 or a Docker Go image for backend commands.
+- Go 1.25.10 or a patched Docker Go image for backend commands.
 - Node.js compatible with Next.js 16 and npm for the frontend.
 - Firebase project config for frontend auth.
 - Firebase Admin credentials for protected backend routes.
@@ -120,7 +120,7 @@ DEV_AUTH_ENABLED=true go run ./cmd/server
 If local Go is unavailable, use Docker from the repo root:
 
 ```bash
-docker run --rm -v "$PWD":/app -w /app/backend golang:1.25 go test ./...
+docker run --rm -v "$PWD":/app -w /app/backend golang:1.25.10 go test ./...
 ```
 
 Run frontend:
@@ -151,6 +151,7 @@ docker compose up -d
 cd backend && go test ./...
 cd frontend && npm run lint
 cd frontend && npm run build
+./scripts/check_dependency_vulnerabilities.sh
 ```
 
 Authenticated local MVP API smoke, with the backend already running in

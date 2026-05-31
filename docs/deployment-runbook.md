@@ -12,6 +12,8 @@ Repo deployment manifest:
 
 - `railway.json` builds `backend/Dockerfile`, starts `/ecommerce-api`, and uses
   `/api/health` as the Railway health check.
+- The backend Dockerfile uses a patched Go 1.25.10 builder. Do not downgrade the
+  builder image without rerunning `./scripts/check_dependency_vulnerabilities.sh`.
 
 Build the API container from the repo root:
 
@@ -168,6 +170,8 @@ Before launch:
   `docs/production-operations.md`.
 - Uptime monitor is active for frontend and backend health.
 - Error tracking or structured log alerts are active.
+- Dependency vulnerability checks pass:
+  `./scripts/check_dependency_vulnerabilities.sh`.
 
 Run the fail-closed launch readiness verifier after production and preview are
 configured:

@@ -377,6 +377,12 @@ Acceptance:
 - [x] Add audit logs for admin product/category/order/settings changes.
 - [x] Add audit logs for super-admin shop/user assignment changes.
 - [x] Avoid logging PII and tokens.
+- [x] Add dependency vulnerability checks.
+  - Added `scripts/check_dependency_vulnerabilities.sh` to run backend
+    `govulncheck` and frontend production `npm audit` at high/critical
+    severity from the lockfile. Frontend dependencies were updated to clear
+    high/critical production advisories; a moderate Next/PostCSS advisory
+    remains visible through lower-threshold audit runs.
 
 ### Frontend Security
 
