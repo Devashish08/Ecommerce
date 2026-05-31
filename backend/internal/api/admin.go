@@ -65,6 +65,7 @@ WHERE shop_id = $1
 		"pending_orders":   pending,
 		"low_stock_count":  lowStock,
 		"shop_id":          shopID,
+		"operational":      s.deps.Metrics.Snapshot(),
 		"generated_at_utc": time.Now().UTC().Format(time.RFC3339),
 	})
 }

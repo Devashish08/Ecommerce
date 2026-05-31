@@ -471,7 +471,7 @@ Minimum recurring verification:
 - [ ] Error tracking for frontend.
 - [ ] Error tracking or structured alerting for backend.
 - [ ] Uptime monitor for frontend and backend health.
-- [ ] Basic dashboard for error rate and order creation failures.
+- [x] Basic dashboard for error rate and order creation failures.
 - [x] Manual incident checklist.
 
 ### Launch Checklist

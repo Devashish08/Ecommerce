@@ -16,12 +16,19 @@ type RouterDeps struct {
 	Config      config.Config
 	DB          *sql.DB
 	AuthService middleware.AuthService
+	Metrics     *middleware.OperationalMetrics
 }
 
 func NewRouter(deps RouterDeps) (*gin.Engine, error) {
+	if deps.Metrics == nil {
+		deps.Metrics = middleware.NewOperationalMetrics()
+	}
+
 	router := gin.New()
 	router.Use(gin.Recovery())
+	router.Use(middleware.RequestID())
 	router.Use(middleware.StructuredRequestLogger())
+	router.Use(middleware.RecordOperationalMetrics(deps.Metrics))
 	router.Use(middleware.LimitJSONBody(middleware.DefaultMaxJSONBodyBytes))
 
 	srv := NewServer(deps)
@@ -37,7 +44,7 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 		AllowOrigins:     deps.Config.CORSAllowOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Authorization", "Content-Type", "X-Session-Id", "X-Guest-Order-Token"},
-		ExposeHeaders:    []string{"Content-Length"},
+		ExposeHeaders:    []string{"Content-Length", "X-Request-Id"},
 		AllowCredentials: false,
 	}))
 

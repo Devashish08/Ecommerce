@@ -11,6 +11,8 @@ import {
   AlertTriangle,
   ArrowRight,
   TrendingUp,
+  Activity,
+  ShieldAlert,
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
 import { StatsCard } from '@/components/admin/StatsCard';
@@ -157,6 +159,34 @@ export default function AdminDashboardPage() {
           value={stats?.total_customers ?? '-'}
           icon={Users}
           trend="neutral"
+        />
+      </div>
+
+      {/* Operational Health */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <StatsCard
+          title="API Availability"
+          value={`${stats?.operational?.availability_percent ?? 100}%`}
+          icon={Activity}
+          trend={(stats?.operational?.server_error_requests ?? 0) > 0 ? 'down' : 'neutral'}
+        />
+        <StatsCard
+          title="Error Rate"
+          value={`${stats?.operational?.error_rate_percent ?? 0}%`}
+          icon={ShieldAlert}
+          trend={(stats?.operational?.error_requests ?? 0) > 0 ? 'down' : 'neutral'}
+        />
+        <StatsCard
+          title="Order Failures"
+          value={stats?.operational?.order_creation_failures ?? 0}
+          icon={AlertTriangle}
+          trend={(stats?.operational?.order_creation_failures ?? 0) > 0 ? 'down' : 'neutral'}
+        />
+        <StatsCard
+          title="Admin Update Failures"
+          value={stats?.operational?.admin_order_update_failures ?? 0}
+          icon={AlertTriangle}
+          trend={(stats?.operational?.admin_order_update_failures ?? 0) > 0 ? 'down' : 'neutral'}
         />
       </div>
 

@@ -216,12 +216,27 @@ export interface Inquiry {
 }
 
 // Dashboard types (Admin)
+export interface OperationalMetrics {
+  started_at_utc: string;
+  total_requests: number;
+  error_requests: number;
+  server_error_requests: number;
+  error_rate_percent: number;
+  availability_percent: number;
+  order_creation_successes: number;
+  order_creation_failures: number;
+  checkout_validation_errors: number;
+  admin_order_update_failures: number;
+  upload_failures: number;
+}
+
 export interface DashboardStats {
   orders_today: number;
   pending_orders: number;
   low_stock_count: number;
   shop_id: string;
   generated_at_utc: string;
+  operational?: OperationalMetrics;
 }
 
 // API Response types
