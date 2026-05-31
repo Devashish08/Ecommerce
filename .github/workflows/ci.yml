@@ -40,6 +40,9 @@ jobs:
       - name: Test restore helper
         run: bash backend/scripts/test_verify_restore.sh
 
+      - name: Test launch readiness guards
+        run: bash backend/scripts/test_verify_launch_readiness_guards.sh
+
       - name: Build backend container
         run: docker build -f backend/Dockerfile -t ecommerce-api:ci .
 
