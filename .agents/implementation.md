@@ -383,6 +383,11 @@ Acceptance:
     severity from the lockfile. Frontend dependencies were updated to clear
     high/critical production advisories; a moderate Next/PostCSS advisory
     remains visible through lower-threshold audit runs.
+- [x] Keep Docker build contexts free of local secrets and generated artifacts.
+  - `.dockerignore` now excludes local env files, backup dumps, secret keys,
+    browser automation artifacts, caches, generated frontend output, and local
+    build output from the backend image context while keeping env examples
+    available as templates.
 
 ### Frontend Security
 

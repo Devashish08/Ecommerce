@@ -21,6 +21,10 @@ Build the API container from the repo root:
 docker build -f backend/Dockerfile -t ecommerce-api:local .
 ```
 
+The Docker build context is intentionally constrained by `.dockerignore`.
+Keep local env files, backup dumps, secret keys, browser automation artifacts,
+caches, and generated frontend output out of the API image context.
+
 Required production environment:
 
 ```text
