@@ -141,20 +141,57 @@ check_json_success() {
 
 check_json_success "backend" "$backend_health_url"
 
+require_response_header() {
+  local headers_file="$1"
+  local label="$2"
+  local header_name="$3"
+  local expected_value="$4"
+
+  if ! awk -v header_name="$header_name" -v expected_value="$expected_value" '
+    BEGIN { found = 0 }
+    tolower($0) ~ "^" tolower(header_name) ":" {
+      value = $0
+      sub(/^[^:]+:[[:space:]]*/, "", value)
+      sub(/\r$/, "", value)
+      if (tolower(value) == tolower(expected_value)) found = 1
+    }
+    END { exit found ? 0 : 1 }
+  ' "$headers_file"; then
+    echo "${label} did not return required ${header_name}: ${expected_value}" >&2
+    cat "$headers_file" >&2
+    return 1
+  fi
+}
+
 check_frontend_health_config() {
   local label="$1"
   local url="$2"
   local response_file
   response_file="$(mktemp)"
+  local headers_file
+  headers_file="$(mktemp)"
   local status
 
-  status="$(curl -sS -o "$response_file" -w '%{http_code}' --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" "$url")"
+  status="$(curl -sS -D "$headers_file" -o "$response_file" -w '%{http_code}' --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" "$url")"
   if [[ "$status" != "200" ]]; then
     echo "${label} health failed: ${url} -> HTTP ${status}" >&2
     cat "$response_file" >&2
-    rm -f "$response_file"
+    rm -f "$response_file" "$headers_file"
     exit 1
   fi
+
+  require_response_header "$headers_file" "$label" "Strict-Transport-Security" "max-age=31536000; includeSubDomains" || {
+    rm -f "$response_file" "$headers_file"
+    exit 1
+  }
+  require_response_header "$headers_file" "$label" "X-Content-Type-Options" "nosniff" || {
+    rm -f "$response_file" "$headers_file"
+    exit 1
+  }
+  require_response_header "$headers_file" "$label" "X-Frame-Options" "DENY" || {
+    rm -f "$response_file" "$headers_file"
+    exit 1
+  }
 
   if ! jq -e \
     --arg api_url "${NEXT_PUBLIC_API_URL%/}" \
@@ -168,11 +205,11 @@ check_frontend_health_config() {
     "$response_file" >/dev/null; then
     echo "${label} health public config does not match expected API/Firebase settings: ${url}" >&2
     cat "$response_file" >&2
-    rm -f "$response_file"
+    rm -f "$response_file" "$headers_file"
     exit 1
   fi
 
-  rm -f "$response_file"
+  rm -f "$response_file" "$headers_file"
 }
 
 check_frontend_health_config "frontend" "$frontend_health_url"
