@@ -3,6 +3,7 @@
 import { use } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ShoppingCart, Trash2, ArrowLeft, ShoppingBag, AlertTriangle } from 'lucide-react';
 import {
   useCartStore,
@@ -25,6 +26,7 @@ interface CartPageProps {
 
 export default function CartPage({ params }: CartPageProps) {
   const { shop } = use(params);
+  const router = useRouter();
 
   const cartItems = useCartItems();
   const subtotal = useCartSubtotal();
@@ -84,7 +86,7 @@ export default function CartPage({ params }: CartPageProps) {
           description="Looks like you haven't added any items to your cart yet. Start shopping to fill it up!"
           action={{
             label: 'Continue Shopping',
-            onClick: () => window.location.href = `/${shop}`,
+            onClick: () => router.push(`/${shop}`),
           }}
           className="min-h-[60vh]"
         />
