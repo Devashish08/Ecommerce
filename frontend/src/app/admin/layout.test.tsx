@@ -56,6 +56,26 @@ describe('admin layout auth gate', () => {
     expect(screen.getByText('Admin dashboard content')).toBeTruthy();
   });
 
+  it('shows the login gate for unauthenticated admin refresh state', () => {
+    useAuthStore.setState({
+      user: null,
+      firebaseUser: null,
+      adminShops: [],
+      isAuthenticated: false,
+      isLoading: false,
+      error: null,
+    });
+
+    render(
+      <AdminLayout>
+        <div>Admin dashboard content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getByText('Please log in to access the admin panel.')).toBeTruthy();
+    expect(screen.queryByText('Admin dashboard content')).toBeNull();
+  });
+
   it('blocks authenticated non-admin users', () => {
     useAuthStore.setState({
       user: customerUser,

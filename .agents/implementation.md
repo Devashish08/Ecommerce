@@ -103,7 +103,7 @@ Verification:
 - [x] Call `useAuthStore().initAuth()` once for the whole app.
 - [x] Ensure auth loading becomes false for unauthenticated customers.
 - [x] Prevent duplicate Firebase listeners.
-- [ ] Verify login, register, account, checkout, and admin auth states after
+- [x] Verify login, register, account, checkout, and admin auth states after
   full page refresh.
 
 Acceptance:
