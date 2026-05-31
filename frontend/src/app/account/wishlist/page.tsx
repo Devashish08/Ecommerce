@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { wishlistApi } from '@/lib/api';
@@ -40,32 +40,35 @@ export default function WishlistPage() {
   const [removingItems, setRemovingItems] = useState<Set<string>>(new Set());
   const [addingToCart, setAddingToCart] = useState<Set<string>>(new Set());
 
+  const fetchWishlist = useCallback(async () => {
+    if (!isAuthenticated) {
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await wishlistApi.getWishlist();
+      if (response.success && response.data) {
+        setWishlistItems(response.data);
+      } else {
+        setError(response.error?.message || 'Failed to load wishlist');
+      }
+    } catch (err) {
+      console.error('Error fetching wishlist:', err);
+      setError('Failed to load wishlist');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isAuthenticated]);
+
   useEffect(() => {
-    const fetchWishlist = async () => {
-      if (!isAuthenticated) {
-        setIsLoading(false);
-        return;
-      }
-
-      try {
-        const response = await wishlistApi.getWishlist();
-        if (response.success && response.data) {
-          setWishlistItems(response.data);
-        } else {
-          setError(response.error?.message || 'Failed to load wishlist');
-        }
-      } catch (err) {
-        console.error('Error fetching wishlist:', err);
-        setError('Failed to load wishlist');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     if (!authLoading) {
       fetchWishlist();
     }
-  }, [isAuthenticated, authLoading]);
+  }, [authLoading, fetchWishlist]);
 
   const handleRemoveFromWishlist = async (productId: string) => {
     setRemovingItems((prev) => new Set(prev).add(productId));
@@ -173,7 +176,7 @@ export default function WishlistPage() {
           description={error}
           action={{
             label: 'Try Again',
-            onClick: () => window.location.reload(),
+            onClick: fetchWishlist,
           }}
         />
       </div>
