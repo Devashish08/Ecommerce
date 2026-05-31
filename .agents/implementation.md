@@ -471,6 +471,9 @@ Minimum recurring verification:
 - [x] Error tracking for frontend.
 - [x] Error tracking or structured alerting for backend.
 - [ ] Uptime monitor for frontend and backend health.
+  - Prepared repo-side frontend `/health` route and
+    `backend/scripts/check_uptime.sh`; production monitor remains unchecked
+    until configured against live frontend/backend URLs.
 - [x] Basic dashboard for error rate and order creation failures.
 - [x] Manual incident checklist.
 

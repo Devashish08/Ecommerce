@@ -96,6 +96,7 @@ NEXT_PUBLIC_FIREBASE_APP_ID=<app-id>
 Frontend release checks:
 
 - Preview deployment builds successfully.
+- Frontend health check `GET /health` returns success.
 - Preview points to the intended API environment.
 - Firebase web config matches the backend Firebase project.
 - Production domain is added to Firebase authorized domains.
@@ -132,3 +133,18 @@ Before launch:
 - Daily PostgreSQL backups and restore drill are confirmed.
 - Uptime monitor is active for frontend and backend health.
 - Error tracking or structured log alerts are active.
+
+## Uptime Monitor Setup
+
+Configure an external uptime monitor, hosting-provider monitor, or cron runner
+to check both health endpoints every minute:
+
+```bash
+FRONTEND_HEALTH_URL=https://<frontend-domain>/health \
+BACKEND_HEALTH_URL=https://<api-domain>/api/health \
+./backend/scripts/check_uptime.sh
+```
+
+Alert on any non-200 response, timeout, or missing check result for more than
+three minutes. The script emits structured JSON lines for successful checks and
+`backend_alert` JSON lines with `alert_kind=uptime_failure` for failed checks.
