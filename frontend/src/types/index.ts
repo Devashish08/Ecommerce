@@ -67,6 +67,7 @@ export interface Category {
 export interface Product {
   id: string;
   category_id?: string;
+  category?: Pick<Category, 'id' | 'name' | 'slug'>;
   name: string;
   slug: string;
   description?: string;

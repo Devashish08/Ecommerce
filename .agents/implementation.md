@@ -228,7 +228,7 @@ Acceptance:
 - [ ] Edit product.
 - [ ] Deactivate/delete product safely.
 - [ ] Product appears in correct shop only.
-- [ ] Product with no stock behaves as configured.
+- [x] Product with no stock behaves as configured.
 
 ### Category Management
 
@@ -308,11 +308,11 @@ Acceptance:
 
 ### Product Detail
 
-- [ ] Display category, SKU, stock, policy/warranty text, and attributes.
-- [ ] Avoid using `window.location` directly during render.
-- [ ] Add share/copy success feedback.
-- [ ] Add wishlist state feedback.
-- [ ] Make WhatsApp inquiry link safe when shop number is absent.
+- [x] Display category, SKU, stock, policy/warranty text, and attributes.
+- [x] Avoid using `window.location` directly during render.
+- [x] Add share/copy success feedback.
+- [x] Add wishlist state feedback.
+- [x] Make WhatsApp inquiry link safe when shop number is absent.
 
 ### Checkout
 
@@ -320,7 +320,7 @@ Acceptance:
 - [ ] Allow selecting saved address.
 - [ ] Keep guest checkout path fast.
 - [ ] Confirm order notes are saved.
-- [ ] Confirm product-level special instructions are either persisted or removed
+- [x] Confirm product-level special instructions are either persisted or removed
   from UI if unsupported.
 - [ ] Add final confirmation/terms acknowledgement if required.
 

@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { useShopStore, useCartStore, useAuthStore } from '@/store';
 import { shopApi, wishlistApi } from '@/lib/api';
 import { Breadcrumb } from '@/components/common/Breadcrumb';
@@ -16,12 +15,11 @@ import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import { ProductGrid } from '@/components/shop/ProductGrid';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Label } from '@/components/ui/label';
 import { Heart, ShoppingCart, Share2, ChevronLeft, ChevronRight } from 'lucide-react';
-import { cn, getWhatsAppLink } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import type { Product } from '@/types';
 
 interface ProductPageProps {
@@ -44,7 +42,6 @@ export default function ProductPage({ params }: ProductPageProps) {
   // UI State
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [orderNotes, setOrderNotes] = useState('');
   const [isAddingToCart, setIsAddingToCart] = useState(false);
 
   // Load product
@@ -91,18 +88,22 @@ export default function ProductPage({ params }: ProductPageProps) {
     if (!product || product.stock <= 0) return;
 
     setIsAddingToCart(true);
-    addItem(product, shopSlug, quantity, orderNotes ? { notes: orderNotes } : {});
+    addItem(product, shopSlug, quantity);
     setIsAddingToCart(false);
-
-    // Optionally show toast notification
+    toast.success('Added to cart');
   };
 
   const handleAddToWishlist = async () => {
     if (!product) return;
     if (isAuthenticated) {
-      await wishlistApi.addToWishlist(product.id);
-      // Show toast
+      const response = await wishlistApi.addToWishlist(product.id);
+      if (response.success) {
+        toast.success('Added to wishlist');
+      } else {
+        toast.error(response.error?.message || 'Failed to add to wishlist');
+      }
     } else {
+      toast.error('Login required to use wishlist');
       router.push('/auth/login');
     }
   };
@@ -111,15 +112,21 @@ export default function ProductPage({ params }: ProductPageProps) {
     if (!product) return;
 
     const url = window.location.href;
-    if (navigator.share) {
-      await navigator.share({
-        title: product.name,
-        text: product.description || '',
-        url,
-      });
-    } else {
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: product.name,
+          text: product.description || '',
+          url,
+        });
+        return;
+      }
+
       await navigator.clipboard.writeText(url);
-      // Show toast: Link copied
+      toast.success('Product link copied');
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      toast.error('Unable to share product');
     }
   };
 
@@ -225,6 +232,14 @@ export default function ProductPage({ params }: ProductPageProps) {
           {/* Title */}
           <div>
             <h1 className="text-2xl md:text-3xl font-bold">{product.name}</h1>
+            <div className="mt-3 flex flex-wrap gap-2 text-sm text-muted-foreground">
+              {product.category && (
+                <span>Category: {product.category.name}</span>
+              )}
+              {product.sku && (
+                <span>SKU: {product.sku}</span>
+              )}
+            </div>
           </div>
 
           {/* Price & Stock */}
@@ -248,17 +263,6 @@ export default function ProductPage({ params }: ProductPageProps) {
                 onChange={setQuantity}
                 max={Math.min(product.stock, 10)}
                 disabled={product.stock <= 0}
-              />
-            </div>
-
-            {/* Order Notes for customization */}
-            <div>
-              <Label className="text-sm font-medium mb-2 block">Special Instructions (Optional)</Label>
-              <Textarea
-                placeholder="Add any customization requests or special instructions..."
-                value={orderNotes}
-                onChange={(e) => setOrderNotes(e.target.value)}
-                rows={2}
               />
             </div>
 
@@ -286,7 +290,7 @@ export default function ProductPage({ params }: ProductPageProps) {
             {currentShop.whatsapp_number && (
               <WhatsAppButton
                 phone={currentShop.whatsapp_number}
-                message={`Hi, I'm interested in: ${product.name} (${window.location.href})`}
+                message={`Hi, I'm interested in: ${product.name}`}
                 variant="outline"
                 className="w-full bg-transparent hover:bg-green-50 text-green-600 border-green-600"
               >
@@ -312,8 +316,24 @@ export default function ProductPage({ params }: ProductPageProps) {
             </TabsContent>
 
             <TabsContent value="details" className="mt-4">
-              {product.attributes && Object.keys(product.attributes).length > 0 ? (
-                <dl className="grid grid-cols-2 gap-2">
+              <div className="space-y-4">
+                <dl className="grid grid-cols-2 gap-3">
+                  {product.category && (
+                    <div>
+                      <dt className="text-sm text-muted-foreground">Category</dt>
+                      <dd className="font-medium">{product.category.name}</dd>
+                    </div>
+                  )}
+                  {product.sku && (
+                    <div>
+                      <dt className="text-sm text-muted-foreground">SKU</dt>
+                      <dd className="font-medium">{product.sku}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt className="text-sm text-muted-foreground">Stock</dt>
+                    <dd className="font-medium">{product.stock} available</dd>
+                  </div>
                   {Object.entries(product.attributes).map(([key, value]) => (
                     <div key={key}>
                       <dt className="text-sm text-muted-foreground capitalize">{key.replace(/_/g, ' ')}</dt>
@@ -321,12 +341,7 @@ export default function ProductPage({ params }: ProductPageProps) {
                     </div>
                   ))}
                 </dl>
-              ) : (
-                <p className="text-muted-foreground">No additional details available.</p>
-              )}
-              {product.sku && (
-                <p className="text-sm text-muted-foreground mt-4">SKU: {product.sku}</p>
-              )}
+              </div>
             </TabsContent>
 
             <TabsContent value="policy" className="mt-4">
