@@ -368,11 +368,11 @@ Acceptance:
 
 ### Frontend Security
 
-- [ ] Keep Firebase config public-only; no service account in frontend.
+- [x] Keep Firebase config public-only; no service account in frontend.
 - [ ] Add safe handling for user-provided image URLs.
-- [ ] Add security headers through Next/Vercel config.
-- [ ] Avoid injecting HTML from product descriptions unless sanitized.
-- [ ] Confirm no secrets are committed.
+- [x] Add security headers through Next/Vercel config.
+- [x] Avoid injecting HTML from product descriptions unless sanitized.
+- [x] Confirm no secrets are committed.
 - [ ] Confirm localStorage guest tokens are only used for intended order access.
 
 ### Data and Compliance
