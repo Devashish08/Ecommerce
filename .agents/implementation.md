@@ -277,9 +277,9 @@ Acceptance:
 
 ### Super Admin
 
-- [ ] Add a bootstrap script or documented command to promote the first
+- [x] Add a bootstrap script or documented command to promote the first
   super-admin by Firebase UID/email/phone.
-- [ ] Build super-admin UI, or explicitly document that v1 uses DB/script for
+- [x] Build super-admin UI, or explicitly document that v1 uses DB/script for
   shop setup.
 - [ ] If UI is built:
   - [ ] shop list,

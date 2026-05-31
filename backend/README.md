@@ -26,7 +26,15 @@
   sample shop data only. Protected admin access requires the seeded Firebase UID
   to match the Firebase token UID.
 
-5) Run server:
+5) Promote the first production super admin:
+- After the Firebase user exists, run:
+  - `FIREBASE_UID=<firebase-uid> EMAIL=<email> PHONE=<phone> NAME="Admin Name" ./backend/scripts/promote_super_admin.sh`
+- This command is idempotent and promotes the matching Firebase UID to
+  `super_admin` without demoting any existing super admin.
+- V1 shop setup is API/script-driven: use the `/api/super-admin/*` endpoints
+  with a super-admin token to create shops and assign shop admins.
+
+6) Run server:
 - `go run ./cmd/server`
 
 ## API base
