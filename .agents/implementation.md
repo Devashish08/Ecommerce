@@ -381,7 +381,7 @@ Acceptance:
 - [x] Add stricter rate limits for auth, checkout, inquiry, and upload.
 - [x] Consider persistent/distributed rate limiting before multi-instance
   production.
-- [x] Add audit logs for admin product/category/order/settings changes.
+- [x] Add audit logs for admin product/category/order/settings/inquiry changes.
 - [x] Add audit logs for super-admin shop/user assignment changes.
   - Audit log records now include actor role and request ID as required by the
     production architecture, in addition to actor user, shop, action, resource,
@@ -445,6 +445,7 @@ Backend tests:
 - [x] Admin status transitions.
 - [x] Admin CRUD shop isolation.
 - [x] Admin manual payment collection ledger.
+- [x] Admin inquiry status audit logging.
 - [x] Super-admin role checks.
 - [x] Uptime helper success and structured failure paths.
 
