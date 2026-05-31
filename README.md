@@ -160,9 +160,10 @@ development mode with `DEV_AUTH_ENABLED=true`:
 ./backend/scripts/smoke_mvp_api.sh
 ```
 
-This smoke verifies dev customer login, logged-in checkout, admin status update,
-customer order status visibility, admin product CRUD, and checkout totals from
-admin shop settings.
+This smoke verifies dev customer login, logged-in checkout, per-shop admin
+login for both seeded shops, full delivery order status workflow through
+`delivered`, customer order status visibility, admin product CRUD, and checkout
+totals from admin shop settings.
 
 ## Production Runbooks
 

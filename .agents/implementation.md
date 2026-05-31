@@ -489,7 +489,12 @@ Minimum recurring verification:
   delivery pincodes.
 - [ ] Product images and descriptions are production quality.
 - [x] Test order placed for each shop.
-- [ ] Admin order workflow tested for each shop.
+- [x] Admin order workflow tested for each shop.
+  - Verified for seeded `green-grocery` and `paper-trail` shops with
+    `backend/scripts/smoke_mvp_api.sh`; each shop's own admin token moved a
+    logged-in delivery order through `confirmed`, `processing`, `shipped`,
+    `out_for_delivery`, and `delivered`, and the customer order detail reflected
+    each status.
 - [x] Privacy/terms/refund pages visible.
 - [ ] Backups enabled.
   - Prepared `backend/scripts/backup_postgres.sh` and
