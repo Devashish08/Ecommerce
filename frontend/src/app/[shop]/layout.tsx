@@ -1,9 +1,7 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { shopApi } from '@/lib/api';
 import { ShopHeader } from '@/components/shop/ShopHeader';
 import { ShopFooter } from '@/components/shop/ShopFooter';
-import { FloatingWhatsAppButton } from '@/components/common/WhatsAppButton';
 import { ShopProvider } from '@/components/shop/ShopProvider';
 
 interface ShopLayoutProps {
@@ -13,10 +11,25 @@ interface ShopLayoutProps {
 
 export async function generateMetadata({ params }: ShopLayoutProps): Promise<Metadata> {
   const { shop } = await params;
-  // In production, fetch shop data here
+  const shopData = await fetchShopForMetadata(shop);
+  if (!shopData) {
+    return {
+      title: 'Shop Not Found',
+    };
+  }
+
+  const location = [shopData.address, shopData.city, shopData.pincode].filter(Boolean).join(', ');
+
   return {
-    title: `${shop} | Shop`,
-    description: `Welcome to ${shop}`,
+    title: `${shopData.name} | Local Shop`,
+    description: location
+      ? `Shop ${shopData.name} online. Pickup and local delivery from ${location}.`
+      : `Shop ${shopData.name} online for pickup and local delivery.`,
+    openGraph: {
+      title: shopData.name,
+      description: location || `Shop ${shopData.name} online.`,
+      type: 'website',
+    },
   };
 }
 
@@ -40,4 +53,27 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
       </div>
     </ShopProvider>
   );
+}
+
+interface MetadataShop {
+  name: string;
+  city?: string;
+  address?: string;
+  pincode?: string;
+}
+
+async function fetchShopForMetadata(shopSlug: string): Promise<MetadataShop | null> {
+  try {
+    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+    const response = await fetch(`${apiBaseUrl}/shops/${shopSlug}`, {
+      next: { revalidate: 300 },
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const body = await response.json();
+    return body?.data ?? null;
+  } catch {
+    return null;
+  }
 }

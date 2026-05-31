@@ -298,11 +298,11 @@ Acceptance:
 
 ### Storefront
 
-- [ ] Replace generic landing copy with product-accurate copy or keep `/` as a
+- [x] Replace generic landing copy with product-accurate copy or keep `/` as a
   simple hidden/directory page.
-- [ ] Ensure `/<shop>` is the primary customer entry point.
-- [ ] Add actual shop identity: name, contact, address, logo/banner if available.
-- [ ] Add SEO metadata for shop and product pages.
+- [x] Ensure `/<shop>` is the primary customer entry point.
+- [x] Add actual shop identity: name, contact, address, logo/banner if available.
+- [x] Add SEO metadata for shop and product pages.
 - [ ] Add robust empty/error/loading states.
 - [ ] Verify responsive layout on common mobile widths.
 
