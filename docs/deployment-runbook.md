@@ -192,6 +192,10 @@ Use fresh Firebase ID tokens for `SUPER_ADMIN_ID_TOKEN` and
 every active production shop. Do not paste these tokens into shell history,
 tickets, logs, or committed files.
 
+Record the final launch review using `docs/launch-evidence-template.md`. Keep
+the filled copy outside the repository if it contains provider details, private
+URLs, tokens, screenshots with account data, or other sensitive information.
+
 ## Uptime Monitor Setup
 
 Configure an external uptime monitor, hosting-provider monitor, or cron runner
