@@ -400,7 +400,7 @@ Backend tests:
 - [x] Auth middleware.
 - [x] Shop-admin middleware.
 - [x] Public shop/category/product handlers.
-- [ ] Cart create/add/update/remove/clear.
+- [x] Cart create/add/update/remove/clear.
 - [x] Guest cart identity.
 - [ ] Order creation transaction.
 - [x] Stock deduction and restoration.

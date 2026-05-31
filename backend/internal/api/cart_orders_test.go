@@ -6,7 +6,10 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"ecommerce/backend/internal/config"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/gin-gonic/gin"
@@ -187,4 +190,159 @@ func TestRestoreOrderStockTx(t *testing.T) {
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
 	}
+}
+
+func TestGuestCartCRUDHandlers(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	const (
+		sessionID = "00000000-0000-0000-0000-000000000001"
+		cartID    = "10000000-0000-0000-0000-000000000001"
+		productID = "20000000-0000-0000-0000-000000000001"
+		itemID    = "30000000-0000-0000-0000-000000000001"
+		shopID    = "10000000-0000-0000-0000-000000000001"
+	)
+
+	tests := []struct {
+		name      string
+		method    string
+		path      string
+		body      string
+		setupMock func(sqlmock.Sqlmock)
+	}{
+		{
+			name:   "add creates cart and item",
+			method: http.MethodPost,
+			path:   "/api/shops/main/cart",
+			body:   `{"product_id":"` + productID + `","quantity":2}`,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				expectActiveShop(mock)
+				mock.ExpectBegin()
+				expectFindCartBySession(mock, shopID, sessionID, "")
+				mock.ExpectQuery("INSERT INTO carts").
+					WithArgs(shopID, sessionID).
+					WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(cartID))
+				expectLockCart(mock, cartID, shopID)
+				mock.ExpectQuery("SELECT stock").
+					WithArgs(productID, shopID).
+					WillReturnRows(sqlmock.NewRows([]string{"stock"}).AddRow(10))
+				mock.ExpectQuery("SELECT quantity").
+					WithArgs(cartID, productID).
+					WillReturnError(sql.ErrNoRows)
+				mock.ExpectExec("INSERT INTO cart_items").
+					WithArgs(cartID, productID, 2).
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectCommit()
+				expectLoadCart(mock, cartID, itemID, productID)
+			},
+		},
+		{
+			name:   "update item",
+			method: http.MethodPut,
+			path:   "/api/shops/main/cart/" + itemID,
+			body:   `{"quantity":3}`,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				expectActiveShop(mock)
+				mock.ExpectBegin()
+				expectFindCartBySession(mock, shopID, sessionID, cartID)
+				expectLockCart(mock, cartID, shopID)
+				mock.ExpectQuery("FROM cart_items ci").
+					WithArgs(itemID, cartID, shopID).
+					WillReturnRows(sqlmock.NewRows([]string{"product_id", "stock", "is_active"}).AddRow(productID, 10, true))
+				mock.ExpectExec("UPDATE cart_items").
+					WithArgs(3, itemID, cartID).
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectCommit()
+				expectLoadCart(mock, cartID, itemID, productID)
+			},
+		},
+		{
+			name:   "remove item",
+			method: http.MethodDelete,
+			path:   "/api/shops/main/cart/" + itemID,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				expectActiveShop(mock)
+				mock.ExpectBegin()
+				expectFindCartBySession(mock, shopID, sessionID, cartID)
+				expectLockCart(mock, cartID, shopID)
+				mock.ExpectExec("DELETE FROM cart_items").
+					WithArgs(itemID, cartID).
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectCommit()
+				expectLoadCart(mock, cartID, itemID, productID)
+			},
+		},
+		{
+			name:   "clear cart",
+			method: http.MethodDelete,
+			path:   "/api/shops/main/cart",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				expectActiveShop(mock)
+				mock.ExpectBegin()
+				expectFindCartBySession(mock, shopID, sessionID, cartID)
+				expectLockCart(mock, cartID, shopID)
+				mock.ExpectExec("DELETE FROM cart_items").
+					WithArgs(cartID).
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectCommit()
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			if err != nil {
+				t.Fatalf("sqlmock.New: %v", err)
+			}
+			defer db.Close()
+			tt.setupMock(mock)
+
+			router, err := NewRouter(RouterDeps{
+				Config:      config.Config{CORSAllowOrigins: []string{"*"}},
+				DB:          db,
+				AuthService: fakeRouterAuthService{},
+			})
+			if err != nil {
+				t.Fatalf("NewRouter: %v", err)
+			}
+
+			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-Session-Id", sessionID)
+			res := httptest.NewRecorder()
+
+			router.ServeHTTP(res, req)
+
+			if res.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusOK, res.Body.String())
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet expectations: %v", err)
+			}
+		})
+	}
+}
+
+func expectFindCartBySession(mock sqlmock.Sqlmock, shopID, sessionID, cartID string) {
+	exp := mock.ExpectQuery("SELECT id::text FROM carts WHERE shop_id = \\$1 AND session_id = \\$2").
+		WithArgs(shopID, sessionID)
+	if cartID == "" {
+		exp.WillReturnError(sql.ErrNoRows)
+		return
+	}
+	exp.WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(cartID))
+}
+
+func expectLockCart(mock sqlmock.Sqlmock, cartID, shopID string) {
+	mock.ExpectQuery("FROM carts").
+		WithArgs(cartID, shopID).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(cartID))
+}
+
+func expectLoadCart(mock sqlmock.Sqlmock, cartID, itemID, productID string) {
+	mock.ExpectQuery("FROM cart_items ci").
+		WithArgs(cartID).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "quantity", "product_id", "name", "slug", "price", "compare_price", "images", "stock"}).
+			AddRow(itemID, 2, productID, "Widget", "widget", 1000, 0, `[]`, 10))
 }
