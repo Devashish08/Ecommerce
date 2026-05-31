@@ -90,8 +90,7 @@ func (s *Server) AddToCart(c *gin.Context) {
 	}
 
 	var req addToCartRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.ProductID = strings.TrimSpace(req.ProductID)
@@ -217,8 +216,7 @@ func (s *Server) UpdateCartItem(c *gin.Context) {
 	}
 
 	var req updateCartItemRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	if req.Quantity <= 0 {
@@ -449,8 +447,7 @@ func (s *Server) CreateOrder(c *gin.Context) {
 	}
 
 	var req orderCreateRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 

@@ -38,8 +38,7 @@ func (s *Server) UpdateMe(c *gin.Context) {
 	}
 
 	var req updateMeRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 
@@ -196,8 +195,7 @@ func (s *Server) CreateMyAddress(c *gin.Context) {
 	}
 
 	var req upsertAddressRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 
@@ -299,8 +297,7 @@ func (s *Server) UpdateMyAddress(c *gin.Context) {
 	}
 
 	var req upsertAddressRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 
@@ -611,8 +608,7 @@ func (s *Server) AddToWishlist(c *gin.Context) {
 	}
 
 	var req wishlistAddRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.ProductID = strings.TrimSpace(req.ProductID)

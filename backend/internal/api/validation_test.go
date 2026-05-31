@@ -1,8 +1,10 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -25,6 +27,43 @@ func TestNormalizeIndianMobile10(t *testing.T) {
 		if ok != tt.ok || got != tt.want {
 			t.Fatalf("normalizeIndianMobile10(%q) = %q, %v; want %q, %v", tt.input, got, ok, tt.want, tt.ok)
 		}
+	}
+}
+
+func TestBindJSONInvalidJSON(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	router := gin.New()
+	router.POST("/json", func(c *gin.Context) {
+		var req struct {
+			Name string `json:"name"`
+		}
+		if !bindJSON(c, &req) {
+			return
+		}
+		c.Status(http.StatusNoContent)
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/json", strings.NewReader(`{"name"`))
+	req.Header.Set("Content-Type", "application/json")
+	res := httptest.NewRecorder()
+
+	router.ServeHTTP(res, req)
+
+	if res.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", res.Code, http.StatusBadRequest)
+	}
+	var body struct {
+		Success bool `json:"success"`
+		Error   struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
+		t.Fatalf("json.Unmarshal: %v", err)
+	}
+	if body.Success || body.Error.Code != "VALIDATION_ERROR" {
+		t.Fatalf("body = %+v", body)
 	}
 }
 

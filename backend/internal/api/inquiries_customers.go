@@ -30,8 +30,7 @@ func (s *Server) CreateInquiry(c *gin.Context) {
 	}
 
 	var req createInquiryRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 
@@ -315,8 +314,7 @@ func (s *Server) AdminUpdateInquiryStatus(c *gin.Context) {
 	}
 
 	var req inquiryStatusPayload
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.Status = strings.ToLower(strings.TrimSpace(req.Status))

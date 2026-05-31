@@ -289,8 +289,7 @@ func (s *Server) AdminCreateProduct(c *gin.Context) {
 	}
 
 	var req adminProductPayload
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -407,8 +406,7 @@ func (s *Server) AdminUpdateProduct(c *gin.Context) {
 	}
 
 	var req adminProductPayload
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -665,8 +663,7 @@ func (s *Server) AdminCreateCategory(c *gin.Context) {
 	}
 
 	var req adminCategoryPayload
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -761,8 +758,7 @@ func (s *Server) AdminUpdateCategory(c *gin.Context) {
 	}
 
 	var req adminCategoryPayload
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -1109,8 +1105,7 @@ func (s *Server) AdminUpdateOrderStatus(c *gin.Context) {
 	}
 
 	var req adminOrderStatusPayload
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.Status = strings.ToLower(strings.TrimSpace(req.Status))
@@ -1390,8 +1385,7 @@ func (s *Server) AdminUpdateSettings(c *gin.Context) {
 	}
 
 	var req adminSettingsPayload
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.WhatsappNumber = strings.TrimSpace(req.WhatsappNumber)
@@ -1540,8 +1534,7 @@ ORDER BY created_at DESC
 
 func (s *Server) SuperCreateShop(c *gin.Context) {
 	var req superShopPayload
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -1606,8 +1599,7 @@ func (s *Server) SuperUpdateShop(c *gin.Context) {
 	}
 
 	var req superShopPayload
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -1725,8 +1717,7 @@ type superShopUserPayload struct {
 
 func (s *Server) SuperUpsertShopUser(c *gin.Context) {
 	var req superShopUserPayload
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.ShopID = strings.TrimSpace(req.ShopID)

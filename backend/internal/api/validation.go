@@ -49,3 +49,11 @@ func requireUUIDParam(c *gin.Context, name string) (string, bool) {
 	}
 	return id, true
 }
+
+func bindJSON(c *gin.Context, dst interface{}) bool {
+	if err := c.ShouldBindJSON(dst); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+		return false
+	}
+	return true
+}

@@ -357,7 +357,7 @@ Acceptance:
 - [x] Ensure no endpoint trusts client-supplied `shop_id`.
 - [x] Ensure production mode hides DB/internal error details.
 - [x] Ensure all ID params are validated as UUIDs where applicable.
-- [ ] Validate all request bodies using shared helpers.
+- [x] Validate all request bodies using shared helpers.
 - [x] Add request size limits.
 - [x] Add stricter rate limits for auth, checkout, inquiry, and upload.
 - [ ] Consider persistent/distributed rate limiting before multi-instance
