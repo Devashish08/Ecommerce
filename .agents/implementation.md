@@ -319,7 +319,7 @@ Acceptance:
 - [x] For logged-in users, optionally load saved addresses.
 - [x] Allow selecting saved address.
 - [ ] Keep guest checkout path fast.
-- [ ] Confirm order notes are saved.
+- [x] Confirm order notes are saved.
 - [x] Confirm product-level special instructions are either persisted or removed
   from UI if unsupported.
 - [x] Add final confirmation/terms acknowledgement if required.
@@ -342,10 +342,10 @@ Acceptance:
 
 Acceptance:
 
-- [ ] Guest customer can place and view an order.
+- [x] Guest customer can place and view an order.
 - [ ] Logged-in customer can place and view order history.
-- [ ] Customer can cancel eligible order.
-- [ ] Customer cannot cancel ineligible order.
+- [x] Customer can cancel eligible order.
+- [x] Customer cannot cancel ineligible order.
 
 ## Phase 5 - Security and Production Hardening
 
