@@ -314,6 +314,49 @@ if (( production_quality_products != active_products )); then
   exit 1
 fi
 
+product_images_file="$(mktemp)"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At <<SQL >"$product_images_file"
+SELECT product_slug || E'\t' || image_url
+FROM (
+  SELECT p.slug AS product_slug, img.image_url
+  FROM products p
+  CROSS JOIN LATERAL (
+    SELECT image_url
+    FROM jsonb_array_elements_text(p.images) WITH ORDINALITY AS image_values(image_url, sort_order)
+    ORDER BY sort_order
+    LIMIT 1
+  ) img
+  WHERE p.is_active = TRUE
+  ORDER BY p.slug, img.image_url
+) checked_images;
+SQL
+
+checked_images=0
+while IFS=$'\t' read -r product_slug image_url; do
+  if [[ "$product_slug" == "" || "$image_url" == "" ]]; then
+    continue
+  fi
+  if [[ ! "$image_url" =~ ^https:// ]]; then
+    echo "Product ${product_slug} has non-HTTPS image URL: ${image_url}" >&2
+    rm -f "$product_images_file"
+    exit 1
+  fi
+
+  status="$(curl -L -sS -o /dev/null -w '%{http_code}' --max-time "${LAUNCH_CHECK_TIMEOUT_SECONDS:-15}" --range 0-0 "$image_url")"
+  if [[ ! "$status" =~ ^(2|3)[0-9][0-9]$ ]]; then
+    echo "Product ${product_slug} image URL is not reachable: ${image_url} -> HTTP ${status}" >&2
+    rm -f "$product_images_file"
+    exit 1
+  fi
+  checked_images=$((checked_images + 1))
+done <"$product_images_file"
+rm -f "$product_images_file"
+
+if (( checked_images < active_products )); then
+  echo "Checked ${checked_images} product image URLs for ${active_products} active products; each active product must have a reachable image" >&2
+  exit 1
+fi
+
 printf '{"event":"launch_readiness_verified","frontend":"%s","backend":"%s","preview":"%s","active_shops":%s,"active_products":%s}\n' \
   "$FRONTEND_BASE_URL" \
   "$BACKEND_BASE_URL" \
