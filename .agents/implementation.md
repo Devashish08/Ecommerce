@@ -421,11 +421,11 @@ Frontend tests:
 
 End-to-end tests:
 
-- [ ] Seed local database.
-- [ ] Visit shop homepage.
-- [ ] Add product to cart.
-- [ ] Checkout as guest.
-- [ ] View guest order detail.
+- [x] Seed local database.
+- [x] Visit shop homepage.
+- [x] Add product to cart.
+- [x] Checkout as guest.
+- [x] View guest order detail.
 - [ ] Login customer.
 - [ ] Checkout as logged-in customer.
 - [ ] Admin updates order status.
@@ -439,7 +439,7 @@ Minimum recurring verification:
 - [x] backend `go test ./...`
 - [x] frontend `npm run lint`
 - [x] frontend `npm run build`
-- [ ] browser smoke test for core flows
+- [x] browser smoke test for core flows
 
 ## Phase 7 - Deployment Readiness
 
