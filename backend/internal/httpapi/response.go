@@ -6,6 +6,8 @@ import "github.com/gin-gonic/gin"
 // Set this at startup (recommended: true in development, false in production).
 var ExposeErrorDetails = true
 
+const contextErrorCodeKey = "httpapi.error_code"
+
 type ErrorResponse struct {
 	Code    string                 `json:"code"`
 	Message string                 `json:"message"`
@@ -31,6 +33,7 @@ func Fail(c *gin.Context, status int, code, message string, details map[string]i
 		details = nil
 	}
 
+	c.Set(contextErrorCodeKey, code)
 	c.JSON(status, Response{
 		Success: false,
 		Data:    nil,
@@ -40,4 +43,13 @@ func Fail(c *gin.Context, status int, code, message string, details map[string]i
 			Details: details,
 		},
 	})
+}
+
+func ErrorCode(c *gin.Context) string {
+	v, ok := c.Get(contextErrorCodeKey)
+	if !ok {
+		return ""
+	}
+	s, _ := v.(string)
+	return s
 }

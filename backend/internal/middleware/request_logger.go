@@ -4,6 +4,8 @@ import (
 	"log/slog"
 	"time"
 
+	"ecommerce/backend/internal/httpapi"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -17,6 +19,7 @@ func StructuredRequestLogger() gin.HandlerFunc {
 			"method", c.Request.Method,
 			"path", c.FullPath(),
 			"status", c.Writer.Status(),
+			"error_code", httpapi.ErrorCode(c),
 			"latency_ms", time.Since(start).Milliseconds(),
 			"client_ip", c.ClientIP(),
 		}
@@ -32,6 +35,10 @@ func StructuredRequestLogger() gin.HandlerFunc {
 			attrs = append(attrs, "errors", c.Errors.String())
 		}
 
+		if alertKind := backendAlertKind(c.FullPath(), c.Request.Method, c.Writer.Status(), httpapi.ErrorCode(c)); alertKind != "" {
+			slog.Error("backend_alert", append(attrs, "alert_kind", alertKind, "severity", "page")...)
+		}
+
 		status := c.Writer.Status()
 		switch {
 		case status >= 500:
@@ -41,5 +48,29 @@ func StructuredRequestLogger() gin.HandlerFunc {
 		default:
 			slog.Info("http_request", attrs...)
 		}
+	}
+}
+
+func backendAlertKind(path, method string, status int, errorCode string) string {
+	if status < 500 && status != 429 {
+		if method == "POST" && path == "/api/shops/:slug/orders" && status >= 400 {
+			return "order_creation_failure"
+		}
+		return ""
+	}
+
+	switch {
+	case path == "/api/health":
+		return "backend_health_failure"
+	case errorCode == "DB_ERROR" || errorCode == "DB_UNAVAILABLE":
+		return "database_error"
+	case method == "POST" && path == "/api/shops/:slug/orders":
+		return "order_creation_failure"
+	case method == "POST" && path == "/api/admin/upload-image":
+		return "upload_failure"
+	case method == "PUT" && (path == "/api/admin/orders/:id/status" || path == "/api/admin/orders/:id/payment"):
+		return "admin_order_update_failure"
+	default:
+		return "backend_server_error"
 	}
 }

@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+alert_migration_failure() {
+  local exit_code="$?"
+  printf '{"event":"backend_alert","alert_kind":"migration_failure","severity":"page","script":"migrate_psql.sh","exit_code":%s}\n' "${exit_code}" >&2
+}
+
+trap alert_migration_failure ERR
+
 if [[ -z "${DATABASE_URL:-}" ]]; then
   echo "DATABASE_URL is required" >&2
   exit 1
