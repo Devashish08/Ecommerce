@@ -59,7 +59,8 @@ Service requirements:
 
 Production PostgreSQL must be created before the API starts.
 Use an explicit TLS mode in `DATABASE_URL`; launch readiness refuses database
-URLs unless `sslmode` is `require`, `verify-ca`, or `verify-full`.
+URLs unless `sslmode` is `require`, `verify-ca`, or `verify-full`. The backend
+also refuses to boot in `ENV=production` without one of those TLS modes.
 
 Pre-deploy migration:
 

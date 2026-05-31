@@ -1,6 +1,11 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+const productionDatabaseURL = "postgres://appuser:secret@db.prod.internal:5432/ecommerce?sslmode=require"
 
 func TestLoadRequiresDatabaseURL(t *testing.T) {
 	t.Setenv("DATABASE_URL", "")
@@ -11,7 +16,7 @@ func TestLoadRequiresDatabaseURL(t *testing.T) {
 }
 
 func TestLoadRejectsWildcardCORSInProduction(t *testing.T) {
-	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("DATABASE_URL", productionDatabaseURL)
 	t.Setenv("ENV", "production")
 	t.Setenv("CORS_ALLOW_ORIGINS", "*")
 	t.Setenv("FIREBASE_PROJECT_ID", "project")
@@ -24,8 +29,26 @@ func TestLoadRejectsWildcardCORSInProduction(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsProductionDatabaseURLWithoutSecureSSLMode(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://appuser:secret@db.prod.internal:5432/ecommerce?sslmode=disable")
+	t.Setenv("ENV", "production")
+	t.Setenv("CORS_ALLOW_ORIGINS", "https://shop.example")
+	t.Setenv("FIREBASE_PROJECT_ID", "project")
+	t.Setenv("CLOUDINARY_CLOUD_NAME", "cloud")
+	t.Setenv("CLOUDINARY_API_KEY", "key")
+	t.Setenv("CLOUDINARY_API_SECRET", "secret")
+
+	_, err := Load()
+	if err == nil {
+		t.Fatal("expected production DATABASE_URL sslmode error")
+	}
+	if !strings.Contains(err.Error(), "sslmode=require") {
+		t.Fatalf("expected sslmode error, got %v", err)
+	}
+}
+
 func TestLoadRequiresProductionFirebaseProject(t *testing.T) {
-	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("DATABASE_URL", productionDatabaseURL)
 	t.Setenv("ENV", "production")
 	t.Setenv("CORS_ALLOW_ORIGINS", "https://shop.example")
 	t.Setenv("FIREBASE_PROJECT_ID", "")
@@ -39,7 +62,7 @@ func TestLoadRequiresProductionFirebaseProject(t *testing.T) {
 }
 
 func TestLoadRejectsProductionDevAuth(t *testing.T) {
-	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("DATABASE_URL", productionDatabaseURL)
 	t.Setenv("ENV", "production")
 	t.Setenv("CORS_ALLOW_ORIGINS", "https://shop.example")
 	t.Setenv("FIREBASE_PROJECT_ID", "project")
@@ -54,7 +77,7 @@ func TestLoadRejectsProductionDevAuth(t *testing.T) {
 }
 
 func TestLoadRequiresProductionCloudinaryCredentials(t *testing.T) {
-	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("DATABASE_URL", productionDatabaseURL)
 	t.Setenv("ENV", "production")
 	t.Setenv("CORS_ALLOW_ORIGINS", "https://shop.example")
 	t.Setenv("FIREBASE_PROJECT_ID", "project")
@@ -82,7 +105,7 @@ func TestLoadDevelopmentDevAuth(t *testing.T) {
 }
 
 func TestLoadProductionConfig(t *testing.T) {
-	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("DATABASE_URL", productionDatabaseURL)
 	t.Setenv("DATABASE_MAX_OPEN_CONNS", "12")
 	t.Setenv("DATABASE_MAX_IDLE_CONNS", "6")
 	t.Setenv("DATABASE_CONN_MAX_LIFETIME_MINUTES", "15")

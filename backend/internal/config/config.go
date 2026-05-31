@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -83,6 +84,9 @@ func Load() (Config, error) {
 
 	cfg.CORSAllowOrigins = parseCSVEnv("CORS_ALLOW_ORIGINS", []string{"*"})
 	if cfg.Env == "production" {
+		if !hasSecureDatabaseSSLMode(cfg.DatabaseURL) {
+			return Config{}, errors.New("DATABASE_URL must use sslmode=require, verify-ca, or verify-full in production")
+		}
 		for _, origin := range cfg.CORSAllowOrigins {
 			if strings.TrimSpace(origin) == "*" {
 				return Config{}, errors.New("CORS_ALLOW_ORIGINS must be an explicit allowlist in production")
@@ -165,4 +169,17 @@ func parseCSVEnv(key string, fallback []string) []string {
 		return fallback
 	}
 	return out
+}
+
+func hasSecureDatabaseSSLMode(databaseURL string) bool {
+	parsed, err := url.Parse(databaseURL)
+	if err != nil {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(parsed.Query().Get("sslmode"))) {
+	case "require", "verify-ca", "verify-full":
+		return true
+	default:
+		return false
+	}
 }
