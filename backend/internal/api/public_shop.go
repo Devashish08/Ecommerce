@@ -61,6 +61,9 @@ var publicShopSettingsAllowlist = map[string]struct{}{
 	"pickup_hours":         {},
 	"store_address":        {},
 	"serviceable_pincodes": {},
+	"logo_url":             {},
+	"banner_url":           {},
+	"short_description":    {},
 }
 
 func filterPublicShopSettings(settings map[string]interface{}) map[string]interface{} {

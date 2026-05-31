@@ -47,6 +47,9 @@ export interface ShopSettings {
   free_delivery_above?: number;
   store_address?: string;
   pickup_hours?: string;
+  logo_url?: string;
+  banner_url?: string;
+  short_description?: string;
   [key: string]: unknown; // Allow additional settings
 }
 

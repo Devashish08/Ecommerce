@@ -266,7 +266,7 @@ Acceptance:
 - [x] Validate pincode list.
 - [x] Validate delivery charge/free-delivery numeric inputs.
 - [x] Ensure disabled delivery/pickup options are not selectable in checkout.
-- [ ] Add shop public branding fields if needed: logo, banner, short
+- [x] Add shop public branding fields if needed: logo, banner, short
   description.
 
 Acceptance:

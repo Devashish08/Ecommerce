@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -82,6 +83,9 @@ func TestPublicShopHandlers(t *testing.T) {
 			if res.Code != http.StatusOK {
 				t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusOK, res.Body.String())
 			}
+			if tt.name == "get shop" {
+				assertPublicShopBrandingSettings(t, res.Body.Bytes())
+			}
 			if err := mock.ExpectationsWereMet(); err != nil {
 				t.Fatalf("unmet expectations: %v", err)
 			}
@@ -89,9 +93,35 @@ func TestPublicShopHandlers(t *testing.T) {
 	}
 }
 
+func assertPublicShopBrandingSettings(t *testing.T, body []byte) {
+	t.Helper()
+
+	var out struct {
+		Data struct {
+			Settings map[string]interface{} `json:"settings"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		t.Fatalf("json.Unmarshal: %v", err)
+	}
+
+	if out.Data.Settings["logo_url"] != "https://res.cloudinary.com/demo/logo.png" {
+		t.Fatalf("logo_url = %v", out.Data.Settings["logo_url"])
+	}
+	if out.Data.Settings["banner_url"] != "https://res.cloudinary.com/demo/banner.png" {
+		t.Fatalf("banner_url = %v", out.Data.Settings["banner_url"])
+	}
+	if out.Data.Settings["short_description"] != "Fresh daily essentials" {
+		t.Fatalf("short_description = %v", out.Data.Settings["short_description"])
+	}
+	if _, ok := out.Data.Settings["internal"]; ok {
+		t.Fatal("internal setting leaked in public shop response")
+	}
+}
+
 func expectActiveShop(mock sqlmock.Sqlmock) {
 	mock.ExpectQuery("FROM shops").
 		WithArgs("main").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "name", "slug", "city", "address", "pincode", "whatsapp_number", "settings"}).
-			AddRow("10000000-0000-0000-0000-000000000001", "Main Shop", "main", "Bengaluru", "Address", "560001", "9876543210", `{"pickup_enabled":true,"internal":"hidden"}`))
+			AddRow("10000000-0000-0000-0000-000000000001", "Main Shop", "main", "Bengaluru", "Address", "560001", "9876543210", `{"pickup_enabled":true,"logo_url":"https://res.cloudinary.com/demo/logo.png","banner_url":"https://res.cloudinary.com/demo/banner.png","short_description":"Fresh daily essentials","internal":"hidden"}`))
 }

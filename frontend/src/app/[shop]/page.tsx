@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import { useShopStore } from '@/store';
 import { shopApi } from '@/lib/api';
 import { ProductGrid } from '@/components/shop/ProductGrid';
@@ -8,6 +9,7 @@ import { CategoryCard } from '@/components/shop/CategoryCard';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { safeImageUrl } from '@/lib/utils';
 import type { Product } from '@/types';
 
 export default function ShopHomePage() {
@@ -38,23 +40,51 @@ export default function ShopHomePage() {
     return <PageLoader />;
   }
 
+  const bannerUrl = currentShop.settings?.banner_url ? safeImageUrl(currentShop.settings.banner_url, '') : '';
+  const logoUrl = currentShop.settings?.logo_url ? safeImageUrl(currentShop.settings.logo_url, '') : '';
+  const shortDescription = currentShop.settings?.short_description || 'Browse products available for pickup and local delivery.';
+
   return (
     <div className="container mx-auto px-4 py-8">
       {/* Hero Section */}
       <section className="mb-12">
-        <div className="relative rounded-xl overflow-hidden bg-gradient-to-r from-primary/10 via-primary/5 to-background p-8 md:p-12">
-          <div className="max-w-2xl">
+        <div className="relative overflow-hidden rounded-lg bg-muted p-8 md:p-12">
+          {bannerUrl && (
+            <Image
+              src={bannerUrl}
+              alt=""
+              fill
+              priority
+              className="object-cover"
+              sizes="100vw"
+            />
+          )}
+          <div className="absolute inset-0 bg-background/85" />
+          <div className="relative max-w-2xl">
+            {logoUrl && (
+              <div className="relative mb-4 h-16 w-16 overflow-hidden rounded-md bg-background ring-1 ring-border">
+                <Image
+                  src={logoUrl}
+                  alt={`${currentShop.name} logo`}
+                  fill
+                  className="object-cover"
+                  sizes="64px"
+                />
+              </div>
+            )}
             <h1 className="text-3xl md:text-4xl font-bold mb-4">
-              Welcome to {currentShop.name}
+              {currentShop.name}
             </h1>
             <p className="text-lg text-muted-foreground mb-6">
-              Discover our amazing products at great prices
+              {shortDescription}
             </p>
-            {currentShop.settings?.delivery_enabled && (
-              <div className="flex items-center gap-2 text-sm">
-                <span className="bg-green-100 text-green-800 px-2 py-1 rounded">
-                  Delivery Available
-                </span>
+            {(currentShop.settings?.delivery_enabled || currentShop.settings?.pickup_enabled) && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                {currentShop.settings?.delivery_enabled && (
+                  <span className="bg-green-100 text-green-800 px-2 py-1 rounded">
+                    Delivery Available
+                  </span>
+                )}
                 {currentShop.settings?.pickup_enabled && (
                   <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded">
                     Store Pickup

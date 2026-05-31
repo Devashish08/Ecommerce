@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { PageLoader, LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { ImageUpload } from '@/components/admin/ImageUpload';
 import { adminApi } from '@/lib/api';
 import { isValidPincode, paiseToRupees, rupeesToPaise } from '@/lib/utils';
 import type { Shop, ShopSettings } from '@/types';
@@ -24,6 +25,7 @@ import {
   X,
   Plus,
   MessageCircle,
+  ImageIcon,
 } from 'lucide-react';
 
 function isValidIndianWhatsAppNumber(value: string): boolean {
@@ -53,6 +55,9 @@ export default function SettingsPage() {
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
   const [pincode, setPincode] = useState('');
+  const [shortDescription, setShortDescription] = useState('');
+  const [logoUrl, setLogoUrl] = useState('');
+  const [bannerUrl, setBannerUrl] = useState('');
 
   // Delivery settings
   const [deliveryEnabled, setDeliveryEnabled] = useState(false);
@@ -89,6 +94,9 @@ export default function SettingsPage() {
           setPickupEnabled(settings.pickup_enabled ?? false);
           setPickupHours(settings.pickup_hours || '');
           setStoreAddress(settings.store_address || '');
+          setShortDescription(settings.short_description || '');
+          setLogoUrl(settings.logo_url || '');
+          setBannerUrl(settings.banner_url || '');
           setServiceablePincodes(settings.serviceable_pincodes || []);
           setDeliveryCharge(
             settings.delivery_charge != null ? paiseToRupees(settings.delivery_charge) : ''
@@ -154,6 +162,9 @@ export default function SettingsPage() {
         serviceable_pincodes: serviceablePincodes.length > 0 ? serviceablePincodes : undefined,
         delivery_charge: deliveryChargePaise ?? undefined,
         free_delivery_above: freeDeliveryAbovePaise ?? undefined,
+        short_description: shortDescription || undefined,
+        logo_url: logoUrl || undefined,
+        banner_url: bannerUrl || undefined,
       };
 
       const updateData: Partial<Shop> = {
@@ -333,6 +344,51 @@ export default function SettingsPage() {
                   value={pincode}
                   onChange={(e) => setPincode(e.target.value)}
                   placeholder="Pincode"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Public Branding */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ImageIcon className="h-5 w-5" />
+              Public Branding
+            </CardTitle>
+            <CardDescription>
+              Storefront text and images shown to customers
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="shortDescription">Short Description</Label>
+              <Textarea
+                id="shortDescription"
+                value={shortDescription}
+                onChange={(e) => setShortDescription(e.target.value)}
+                placeholder="Short customer-facing description for the shop homepage"
+                rows={2}
+              />
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Logo</Label>
+                <ImageUpload
+                  value={logoUrl ? [logoUrl] : []}
+                  onChange={(urls) => setLogoUrl(urls[0] || '')}
+                  max={1}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Banner Image</Label>
+                <ImageUpload
+                  value={bannerUrl ? [bannerUrl] : []}
+                  onChange={(urls) => setBannerUrl(urls[0] || '')}
+                  max={1}
                 />
               </div>
             </div>
