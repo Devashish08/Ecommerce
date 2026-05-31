@@ -204,6 +204,7 @@ check_cors_origin() {
 }
 
 check_cors_origin "${FRONTEND_BASE_URL%/}"
+check_cors_origin "${PREVIEW_BASE_URL%/}"
 
 check_html_success() {
   local label="$1"
