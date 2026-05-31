@@ -304,7 +304,7 @@ Acceptance:
 - [x] Add actual shop identity: name, contact, address, logo/banner if available.
 - [x] Add SEO metadata for shop and product pages.
 - [x] Add robust empty/error/loading states.
-- [ ] Verify responsive layout on common mobile widths.
+- [x] Verify responsive layout on common mobile widths.
 
 ### Product Detail
 

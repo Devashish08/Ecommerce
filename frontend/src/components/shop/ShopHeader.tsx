@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Search, ShoppingCart, Menu, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useShopStore, useCartItemCount, useAuthStore } from '@/store';
 
 export function ShopHeader() {
@@ -87,6 +87,10 @@ export function ShopHeader() {
                 </Button>
               </SheetTrigger>
               <SheetContent side="right" className="w-[300px] sm:w-[400px]">
+                <SheetTitle className="sr-only">Shop menu</SheetTitle>
+                <SheetDescription className="sr-only">
+                  Search products, browse categories, and open account links.
+                </SheetDescription>
                 <nav className="flex flex-col gap-4 mt-8">
                   {/* Mobile Search */}
                   <form onSubmit={handleSearch}>
