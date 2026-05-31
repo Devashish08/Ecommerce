@@ -15,6 +15,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check deployment manifests
+        run: bash scripts/check_deployment_manifests.sh
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:

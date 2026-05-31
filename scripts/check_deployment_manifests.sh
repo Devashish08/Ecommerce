@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+for binary in jq grep; do
+  if ! command -v "$binary" >/dev/null 2>&1; then
+    echo "${binary} is required" >&2
+    exit 1
+  fi
+done
+
+railway_file="${ROOT_DIR}/railway.json"
+vercel_file="${ROOT_DIR}/frontend/vercel.json"
+dockerfile="${ROOT_DIR}/backend/Dockerfile"
+dockerignore="${ROOT_DIR}/.dockerignore"
+
+for file in "$railway_file" "$vercel_file" "$dockerfile" "$dockerignore"; do
+  if [[ ! -f "$file" ]]; then
+    echo "required deployment file is missing: ${file}" >&2
+    exit 1
+  fi
+done
+
+jq -e '
+  .build.builder == "DOCKERFILE"
+  and .build.dockerfilePath == "backend/Dockerfile"
+  and .deploy.startCommand == "/ecommerce-api"
+  and .deploy.healthcheckPath == "/api/health"
+  and (.deploy.healthcheckTimeout | tonumber) >= 60
+  and .deploy.restartPolicyType == "ON_FAILURE"
+' "$railway_file" >/dev/null
+
+jq -e '
+  .framework == "nextjs"
+  and .installCommand == "npm ci"
+  and .buildCommand == "npm run build"
+  and .devCommand == "npm run dev"
+' "$vercel_file" >/dev/null
+
+grep -Eq '^FROM golang:1\.25\.10-bookworm AS build$' "$dockerfile"
+grep -Fxq 'RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/ecommerce-api ./cmd/server' "$dockerfile"
+grep -Fxq 'FROM gcr.io/distroless/static-debian12:nonroot' "$dockerfile"
+grep -Fxq 'USER nonroot:nonroot' "$dockerfile"
+grep -Fxq 'ENTRYPOINT ["/ecommerce-api"]' "$dockerfile"
+
+required_dockerignore_entries=(
+  '.git'
+  '.agents'
+  '.cache'
+  '.claude'
+  '.playwright-mcp'
+  '.env'
+  '.env.*'
+  'backend/.env'
+  'backend/.env.*'
+  'frontend/.env*'
+  'backups'
+  '*.dump'
+  '*.dump.json'
+  '*.pem'
+  'frontend/.next'
+  'frontend/node_modules'
+  'node_modules'
+  '**/*.log'
+)
+
+for entry in "${required_dockerignore_entries[@]}"; do
+  if ! grep -Fxq "$entry" "$dockerignore"; then
+    echo ".dockerignore is missing required deployment exclusion: ${entry}" >&2
+    exit 1
+  fi
+done
+
+printf '{"event":"deployment_manifests_verified"}\n'
