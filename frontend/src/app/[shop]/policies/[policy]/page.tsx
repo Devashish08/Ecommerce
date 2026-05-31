@@ -29,15 +29,19 @@ const policyContent = {
     sections: [
       {
         heading: 'Data We Collect',
-        body: 'We collect account, contact, address, cart, order, and support information needed to operate the shop and fulfill customer orders.',
+        body: 'We collect account profile details, Firebase authentication identifiers, phone or email contact details, delivery addresses, cart contents, order details, payment method choice, support inquiries, and uploaded product image references where needed to operate the shop.',
       },
       {
         heading: 'How Data Is Used',
-        body: 'Customer data is used for authentication, checkout, order fulfillment, customer support, fraud prevention, and required operational records.',
+        body: 'Customer data is used for authentication, checkout, order fulfillment, customer support, fraud prevention, stock and payment reconciliation, and required operational records. Guest order access tokens are stored in the browser only for viewing or cancelling the matching guest order.',
       },
       {
         heading: 'Data Sharing',
-        body: 'Customer data is scoped to the shop handling the order and is not sold. Service providers may process data only where required for hosting, authentication, communication, or fulfillment.',
+        body: 'Customer data is scoped to the shop handling the order and is not sold. Service providers may process data only where required for hosting, PostgreSQL storage, Firebase authentication, image hosting, communication, or fulfillment.',
+      },
+      {
+        heading: 'Retention and Deletion',
+        body: 'Order records are retained for operational, accounting, and legal needs. Guest order access token hashes, abandoned carts, closed inquiries, and audit logs are retained according to the production retention policy. Customers may contact the shop to request correction, deactivation, or deletion where legally permitted.',
       },
     ],
   },

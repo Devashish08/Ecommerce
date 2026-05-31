@@ -360,7 +360,7 @@ Acceptance:
 - [x] Validate all request bodies using shared helpers.
 - [x] Add request size limits.
 - [x] Add stricter rate limits for auth, checkout, inquiry, and upload.
-- [ ] Consider persistent/distributed rate limiting before multi-instance
+- [x] Consider persistent/distributed rate limiting before multi-instance
   production.
 - [x] Add audit logs for admin product/category/order/settings changes.
 - [x] Add audit logs for super-admin shop/user assignment changes.
@@ -377,11 +377,11 @@ Acceptance:
 
 ### Data and Compliance
 
-- [ ] Decide data retention for guest order tokens and PII.
-- [ ] Add backup policy for PostgreSQL.
-- [ ] Add restore procedure.
-- [ ] Add admin process for deleting/deactivating customer data if required.
-- [ ] Add privacy policy text that matches actual data collection.
+- [x] Decide data retention for guest order tokens and PII.
+- [x] Add backup policy for PostgreSQL.
+- [x] Add restore procedure.
+- [x] Add admin process for deleting/deactivating customer data if required.
+- [x] Add privacy policy text that matches actual data collection.
 
 Acceptance:
 

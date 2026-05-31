@@ -1,0 +1,102 @@
+# Production Operations Runbook
+
+Last updated: 2026-05-31
+
+This runbook records MVP production policies that are not enforced fully by code
+yet but must be followed before and during launch.
+
+## Rate Limiting
+
+Current backend rate limiting is in-memory per API process. This is acceptable
+for local development, preview deployments, and a single production API
+instance.
+
+Before running more than one API instance, replace or front this with a
+distributed limiter:
+
+- Preferred: managed edge or API gateway rate limiting in front of the Go API.
+- Acceptable: Redis-backed limiter such as Upstash Redis or managed Redis.
+- Required keys: client IP, route group, and where authenticated, user ID.
+- Required route groups: auth, checkout/order creation, inquiry creation, image
+  upload, and high-volume cart writes.
+- Required behavior: return HTTP 429 with `Retry-After`.
+
+Do not scale API replicas horizontally until distributed rate limiting is
+configured and smoke-tested.
+
+## Data Retention
+
+Guest cart session IDs are browser-local identifiers only. They can be cleared
+by the customer or by browser storage cleanup.
+
+Guest order access tokens are stored client-side in `localStorage` by order ID
+and sent only to guest order detail and guest cancellation endpoints. The
+backend stores only token hashes. Retention policy:
+
+- Remove guest order access token hashes 90 days after an order reaches
+  `delivered` or `cancelled`.
+- Remove abandoned guest carts and cart items after 30 days of inactivity.
+- Keep order records for 7 years unless local law or accounting requirements
+  require a longer period.
+- Keep closed inquiries for 180 days unless they are attached to an unresolved
+  dispute or support case.
+- Keep audit logs for at least 1 year.
+
+## PostgreSQL Backups
+
+Minimum production backup policy:
+
+- Enable automated daily PostgreSQL backups.
+- Retain daily backups for at least 14 days.
+- Enable point-in-time recovery when the hosting provider supports it.
+- Store backup credentials separately from application runtime credentials.
+- Run a restore drill before launch and then once per quarter.
+
+Backup health checks:
+
+- Confirm the most recent backup completed successfully every day.
+- Alert if no successful backup exists for the previous 24 hours.
+- Record restore-drill date, backup timestamp, restore target, operator, and
+  verification result.
+
+## Restore Procedure
+
+1. Pause writes by putting the API in maintenance mode or stopping the API.
+2. Choose the newest known-good backup or point-in-time target.
+3. Restore into a new PostgreSQL instance, not over the existing production
+   database.
+4. Run migrations against the restored instance.
+5. Verify row counts for shops, users, products, orders, order items, carts, and
+   audit logs.
+6. Run backend smoke checks against the restored database.
+7. Update the API `DATABASE_URL` only after verification passes.
+8. Restart the API and verify health, storefront browse, cart read, and admin
+   order list.
+9. Keep the old database read-only until the incident is closed.
+
+## Customer Data Deletion or Deactivation
+
+Customer data requests are handled manually for MVP.
+
+Process:
+
+1. Verify the requester controls the account phone/email or can provide matching
+   order details for guest records.
+2. Check for open orders, active disputes, refunds, or legal/accounting holds.
+3. If an open order exists, defer deletion until fulfillment/support is closed.
+4. For authenticated users with no hold, anonymize profile fields that are not
+   required for retained order records.
+5. For guest records with no hold, anonymize contact fields on inquiries and
+   purge guest token hashes after the retention window.
+6. Preserve order totals, item names, item prices, tax/accounting-relevant
+   records, and audit logs where legally required.
+7. Record the request, operator, action taken, and timestamp outside the
+   application database.
+
+Recommended future implementation:
+
+- Add a super-admin customer data workflow.
+- Add a scheduled retention job for stale carts, guest token hashes, closed
+  inquiries, and old audit logs.
+- Add export support before deletion/anonymization.
+
