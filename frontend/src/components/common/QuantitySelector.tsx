@@ -1,0 +1,69 @@
+import { Minus, Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
+
+interface QuantitySelectorProps {
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  disabled?: boolean;
+  className?: string;
+}
+
+export function QuantitySelector({
+  value,
+  onChange,
+  min = 1,
+  max = 99,
+  disabled = false,
+  className,
+}: QuantitySelectorProps) {
+  const decrease = () => {
+    if (value > min) onChange(value - 1);
+  };
+
+  const increase = () => {
+    if (value < max) onChange(value + 1);
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newValue = parseInt(e.target.value, 10);
+    if (!isNaN(newValue)) {
+      onChange(Math.min(Math.max(newValue, min), max));
+    }
+  };
+
+  return (
+    <div className={cn('flex items-center gap-1', className)}>
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={decrease}
+        disabled={disabled || value <= min}
+        className="h-8 w-8"
+      >
+        <Minus className="h-3 w-3" />
+      </Button>
+      <Input
+        type="number"
+        value={value}
+        onChange={handleInputChange}
+        min={min}
+        max={max}
+        disabled={disabled}
+        className="h-8 w-14 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+      />
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={increase}
+        disabled={disabled || value >= max}
+        className="h-8 w-8"
+      >
+        <Plus className="h-3 w-3" />
+      </Button>
+    </div>
+  );
+}

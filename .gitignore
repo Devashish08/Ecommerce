@@ -1,0 +1,19 @@
+# Local env
+.env
+backend/.env
+frontend/.env*
+
+# Caches
+.cache/
+backend/.cache/
+.claude/
+
+# Go build artifacts
+backend/bin/
+
+# Node/Next.js
+frontend/node_modules/
+frontend/.next/
+
+# Logs
+*.log

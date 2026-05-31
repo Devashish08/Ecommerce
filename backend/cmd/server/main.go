@@ -1,0 +1,98 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"ecommerce/backend/internal/api"
+	"ecommerce/backend/internal/auth"
+	"ecommerce/backend/internal/config"
+	"ecommerce/backend/internal/database"
+	"ecommerce/backend/internal/httpapi"
+
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("failed to load config", "error", err)
+		os.Exit(1)
+	}
+
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level: cfg.LogLevel,
+	}))
+	slog.SetDefault(logger)
+
+	httpapi.ExposeErrorDetails = cfg.Env != "production"
+
+	if cfg.Env == "production" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	db, err := database.Open(cfg.DatabaseURL)
+	if err != nil {
+		slog.Error("failed to connect to database", "error", err)
+		os.Exit(1)
+	}
+	defer func() {
+		_ = db.Close()
+	}()
+
+	var firebaseVerifier *auth.FirebaseVerifier
+	if cfg.FirebaseProjectID != "" {
+		v, err := auth.NewFirebaseVerifier(context.Background(), cfg.FirebaseProjectID)
+		if err != nil {
+			slog.Warn("firebase verifier not configured; auth endpoints will fail until fixed", "error", err)
+		} else {
+			firebaseVerifier = v
+		}
+	} else {
+		slog.Warn("FIREBASE_PROJECT_ID not set; auth endpoints will fail until fixed")
+	}
+	authService := auth.NewService(db, firebaseVerifier)
+
+	router, err := api.NewRouter(api.RouterDeps{
+		Config:      cfg,
+		DB:          db,
+		AuthService: authService,
+	})
+	if err != nil {
+		slog.Error("failed to initialize router", "error", err)
+		os.Exit(1)
+	}
+
+	server := &http.Server{
+		Addr:              cfg.Addr(),
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	go func() {
+		slog.Info("server started", "addr", server.Addr)
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("server failed", "error", err)
+			os.Exit(1)
+		}
+	}()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	<-ctx.Done()
+	stop()
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	slog.Info("shutting down server")
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		slog.Error("server shutdown failed", "error", err)
+		os.Exit(1)
+	}
+}

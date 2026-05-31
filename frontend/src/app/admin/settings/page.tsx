@@ -1,0 +1,483 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
+import { PageLoader, LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { adminApi } from '@/lib/api';
+import type { Shop, ShopSettings } from '@/types';
+import {
+  Store,
+  Phone,
+  MapPin,
+  Truck,
+  Clock,
+  IndianRupee,
+  Save,
+  X,
+  Plus,
+  MessageCircle,
+} from 'lucide-react';
+
+export default function SettingsPage() {
+  const [shop, setShop] = useState<Shop | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  // Form state - basic info
+  const [name, setName] = useState('');
+  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [pincode, setPincode] = useState('');
+
+  // Delivery settings
+  const [deliveryEnabled, setDeliveryEnabled] = useState(false);
+  const [deliveryCharge, setDeliveryCharge] = useState('');
+  const [freeDeliveryAbove, setFreeDeliveryAbove] = useState('');
+  const [serviceablePincodes, setServiceablePincodes] = useState<string[]>([]);
+  const [newPincode, setNewPincode] = useState('');
+
+  // Pickup settings
+  const [pickupEnabled, setPickupEnabled] = useState(false);
+  const [storeAddress, setStoreAddress] = useState('');
+  const [pickupHours, setPickupHours] = useState('');
+
+  const fetchSettings = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await adminApi.getSettings();
+      if (response.success && response.data) {
+        const shopData = response.data;
+        setShop(shopData);
+
+        // Basic info
+        setName(shopData.name || '');
+        setWhatsappNumber(shopData.whatsapp_number || '');
+        setAddress(shopData.address || '');
+        setCity(shopData.city || '');
+        setPincode(shopData.pincode || '');
+
+        // Settings
+        const settings = shopData.settings;
+        if (settings) {
+          setDeliveryEnabled(settings.delivery_enabled ?? false);
+          setPickupEnabled(settings.pickup_enabled ?? false);
+          setPickupHours(settings.pickup_hours || '');
+          setStoreAddress(settings.store_address || '');
+          setServiceablePincodes(settings.serviceable_pincodes || []);
+          setDeliveryCharge(settings.delivery_charge?.toString() || '');
+          setFreeDeliveryAbove(settings.free_delivery_above?.toString() || '');
+        }
+      } else {
+        setError(response.error?.message || 'Failed to fetch settings');
+      }
+    } catch {
+      setError('Failed to fetch settings');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchSettings();
+  }, []);
+
+  const handleAddPincode = () => {
+    const trimmedPincode = newPincode.trim();
+    if (trimmedPincode && !serviceablePincodes.includes(trimmedPincode)) {
+      if (/^\d{6}$/.test(trimmedPincode)) {
+        setServiceablePincodes([...serviceablePincodes, trimmedPincode]);
+        setNewPincode('');
+      } else {
+        setError('Please enter a valid 6-digit pincode');
+      }
+    }
+  };
+
+  const handleRemovePincode = (pincodeToRemove: string) => {
+    setServiceablePincodes(serviceablePincodes.filter(p => p !== pincodeToRemove));
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const settings: ShopSettings = {
+        delivery_enabled: deliveryEnabled,
+        pickup_enabled: pickupEnabled,
+        pickup_hours: pickupHours || undefined,
+        store_address: storeAddress || undefined,
+        serviceable_pincodes: serviceablePincodes.length > 0 ? serviceablePincodes : undefined,
+        delivery_charge: deliveryCharge ? parseFloat(deliveryCharge) : undefined,
+        free_delivery_above: freeDeliveryAbove ? parseFloat(freeDeliveryAbove) : undefined,
+      };
+
+      const updateData: Partial<Shop> = {
+        whatsapp_number: whatsappNumber || undefined,
+        address: address || undefined,
+        city: city || undefined,
+        pincode: pincode || undefined,
+        settings,
+      };
+
+      const response = await adminApi.updateSettings(updateData);
+      if (response.success) {
+        setSuccess('Settings saved successfully');
+        // Refresh data
+        fetchSettings();
+      } else {
+        setError(response.error?.message || 'Failed to save settings');
+      }
+    } catch {
+      setError('Failed to save settings');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (isLoading) {
+    return <PageLoader />;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Shop Settings</h1>
+          <p className="text-muted-foreground">
+            Manage your shop configuration and preferences
+          </p>
+        </div>
+        <Button onClick={handleSave} disabled={isSaving}>
+          {isSaving ? (
+            <>
+              <LoadingSpinner size="sm" className="mr-2" />
+              Saving...
+            </>
+          ) : (
+            <>
+              <Save className="mr-2 h-4 w-4" />
+              Save Changes
+            </>
+          )}
+        </Button>
+      </div>
+
+      {/* Error/Success Messages */}
+      {error && (
+        <div className="bg-destructive/10 text-destructive px-4 py-3 rounded-lg flex items-center justify-between">
+          <span>{error}</span>
+          <Button variant="ghost" size="icon" onClick={() => setError(null)}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+
+      {success && (
+        <div className="bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400 px-4 py-3 rounded-lg flex items-center justify-between">
+          <span>{success}</span>
+          <Button variant="ghost" size="icon" onClick={() => setSuccess(null)}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Basic Information */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Store className="h-5 w-5" />
+              Basic Information
+            </CardTitle>
+            <CardDescription>
+              Your shop&apos;s basic details
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Shop Name</Label>
+              <Input
+                id="name"
+                value={name}
+                disabled
+                placeholder="Shop name"
+              />
+              <p className="text-xs text-muted-foreground">
+                Shop name cannot be changed. Contact support if needed.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="slug">Shop URL</Label>
+              <Input
+                id="slug"
+                value={shop?.slug || ''}
+                disabled
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Contact Information */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Phone className="h-5 w-5" />
+              Contact Information
+            </CardTitle>
+            <CardDescription>
+              How customers can reach you
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="whatsapp" className="flex items-center gap-2">
+                <MessageCircle className="h-4 w-4" />
+                WhatsApp Number
+              </Label>
+              <Input
+                id="whatsapp"
+                value={whatsappNumber}
+                onChange={(e) => setWhatsappNumber(e.target.value)}
+                placeholder="+91 98765 43210"
+              />
+              <p className="text-xs text-muted-foreground">
+                Include country code (e.g., +91 for India)
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Store Location */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MapPin className="h-5 w-5" />
+              Store Location
+            </CardTitle>
+            <CardDescription>
+              Your physical store address
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="address">Address</Label>
+              <Textarea
+                id="address"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Street address"
+                rows={2}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="city">City</Label>
+                <Input
+                  id="city"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="City"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="pincode">Pincode</Label>
+                <Input
+                  id="pincode"
+                  value={pincode}
+                  onChange={(e) => setPincode(e.target.value)}
+                  placeholder="Pincode"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Delivery Settings */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Truck className="h-5 w-5" />
+              Delivery Settings
+            </CardTitle>
+            <CardDescription>
+              Configure delivery options and charges
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label>Enable Delivery</Label>
+                <p className="text-xs text-muted-foreground">
+                  Allow customers to order for delivery
+                </p>
+              </div>
+              <Switch
+                checked={deliveryEnabled}
+                onCheckedChange={setDeliveryEnabled}
+              />
+            </div>
+
+            {deliveryEnabled && (
+              <>
+                <Separator />
+
+                <div className="space-y-2">
+                  <Label htmlFor="deliveryCharge" className="flex items-center gap-2">
+                    <IndianRupee className="h-4 w-4" />
+                    Delivery Charge
+                  </Label>
+                  <Input
+                    id="deliveryCharge"
+                    type="number"
+                    value={deliveryCharge}
+                    onChange={(e) => setDeliveryCharge(e.target.value)}
+                    placeholder="0"
+                    min="0"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Set to 0 for free delivery
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="freeDeliveryAbove">Free Delivery Above</Label>
+                  <Input
+                    id="freeDeliveryAbove"
+                    type="number"
+                    value={freeDeliveryAbove}
+                    onChange={(e) => setFreeDeliveryAbove(e.target.value)}
+                    placeholder="Optional"
+                    min="0"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Orders above this amount get free delivery
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Serviceable Pincodes</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      value={newPincode}
+                      onChange={(e) => setNewPincode(e.target.value)}
+                      placeholder="Enter 6-digit pincode"
+                      maxLength={6}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddPincode();
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleAddPincode}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Leave empty to deliver everywhere
+                  </p>
+
+                  {serviceablePincodes.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {serviceablePincodes.map((pc) => (
+                        <Badge key={pc} variant="secondary" className="gap-1">
+                          {pc}
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePincode(pc)}
+                            className="ml-1 hover:text-destructive"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Pickup Settings */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Clock className="h-5 w-5" />
+              Store Pickup
+            </CardTitle>
+            <CardDescription>
+              Allow customers to pick up orders from your store
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label>Enable Pickup</Label>
+                <p className="text-xs text-muted-foreground">
+                  Allow customers to pick up from store
+                </p>
+              </div>
+              <Switch
+                checked={pickupEnabled}
+                onCheckedChange={setPickupEnabled}
+              />
+            </div>
+
+            {pickupEnabled && (
+              <>
+                <Separator />
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="storeAddress">Pickup Address</Label>
+                    <Textarea
+                      id="storeAddress"
+                      value={storeAddress}
+                      onChange={(e) => setStoreAddress(e.target.value)}
+                      placeholder="Address shown to customers for pickup"
+                      rows={2}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Leave empty to use store location above
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="pickupHours">Pickup Hours</Label>
+                    <Textarea
+                      id="pickupHours"
+                      value={pickupHours}
+                      onChange={(e) => setPickupHours(e.target.value)}
+                      placeholder="e.g., Mon-Sat: 10 AM - 8 PM"
+                      rows={2}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

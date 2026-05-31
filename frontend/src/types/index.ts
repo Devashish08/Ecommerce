@@ -1,0 +1,283 @@
+// User & Auth types
+export interface User {
+  id: string;
+  firebase_uid: string;
+  phone?: string;
+  email?: string;
+  name?: string;
+  role: 'super_admin' | 'shop_admin' | 'customer';
+  preferred_language: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// Admin Shop type (shops a user can manage)
+export interface AdminShop {
+  id: string;
+  name: string;
+  slug: string;
+  role: 'owner' | 'admin';
+}
+
+export interface VerifyTokenResponse {
+  user: User;
+  admin_shops: AdminShop[];
+}
+
+// Shop types
+export interface Shop {
+  id: string;
+  name: string;
+  slug: string;
+  city?: string;
+  address?: string;
+  pincode?: string;
+  whatsapp_number?: string;
+  settings: ShopSettings;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ShopSettings {
+  pickup_enabled?: boolean;
+  delivery_enabled?: boolean;
+  serviceable_pincodes?: string[];
+  delivery_charge?: number;
+  free_delivery_above?: number;
+  store_address?: string;
+  pickup_hours?: string;
+  [key: string]: unknown; // Allow additional settings
+}
+
+// Category types
+export interface Category {
+  id: string;
+  parent_id?: string;
+  name: string;
+  slug: string;
+  image_url?: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+// Product types
+export interface Product {
+  id: string;
+  category_id?: string;
+  name: string;
+  slug: string;
+  description?: string;
+  price: number; // in paise (integer)
+  compare_price?: number;
+  images: string[];
+  stock: number;
+  low_stock_threshold: number;
+  sku?: string;
+  is_active: boolean;
+  hide_when_out_of_stock: boolean;
+  attributes: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+// Cart types
+export interface CartItemProduct {
+  id: string;
+  name: string;
+  slug: string;
+  price: number;
+  compare_price?: number;
+  images: string[];
+  stock: number;
+}
+
+export interface CartItem {
+  id: string;
+  product: CartItemProduct;
+  quantity: number;
+  line_total: number;
+}
+
+export interface Cart {
+  id?: string;
+  items: CartItem[];
+  subtotal: number;
+}
+
+// Address types
+export interface Address {
+  id: string;
+  name: string;
+  phone: string;
+  address_line1: string;
+  address_line2?: string;
+  city: string;
+  state?: string;
+  pincode: string;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+// Shipping address for orders (subset of Address)
+export interface ShippingAddress {
+  name: string;
+  phone: string;
+  address_line1: string;
+  address_line2?: string;
+  city: string;
+  state?: string;
+  pincode: string;
+}
+
+// Order types
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'processing'
+  | 'ready'
+  | 'shipped'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled';
+
+export type PaymentMethod = 'cod' | 'pay_at_store';
+export type PaymentStatus = 'pending' | 'paid';
+export type DeliveryMethod = 'pickup' | 'delivery';
+
+export interface OrderItem {
+  id: string;
+  product_id: string;
+  product_name: string;
+  quantity: number;
+  price: number;
+  total: number;
+}
+
+export interface Order {
+  id: string;
+  shop_id?: string;
+  order_number: string;
+  status: OrderStatus;
+  subtotal: number;
+  discount: number;
+  delivery_charge: number;
+  total: number;
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  delivery_method: DeliveryMethod;
+  shipping_address?: ShippingAddress;
+  notes?: string;
+  guest_name?: string;
+  guest_phone?: string;
+  guest_access_token?: string; // only returned on create
+  items?: OrderItem[];
+  shop?: { slug: string; name: string };
+  created_at: string;
+}
+
+// Wishlist types
+export interface WishlistItemProduct {
+  id: string;
+  shop: { slug: string; name: string };
+  name: string;
+  slug: string;
+  price: number;
+  compare_price?: number;
+  images: string[];
+  stock: number;
+  is_active: boolean;
+  hide_when_out_of_stock: boolean;
+}
+
+export interface WishlistItem {
+  product: WishlistItemProduct;
+  created_at: string;
+}
+
+// Inquiry types
+export interface Inquiry {
+  id: string;
+  shop_id: string;
+  product_id?: string;
+  name: string;
+  phone: string;
+  email?: string;
+  message: string;
+  status: 'new' | 'contacted' | 'closed';
+  created_at: string;
+}
+
+// Dashboard types (Admin)
+export interface DashboardStats {
+  orders_today: number;
+  pending_orders: number;
+  low_stock_count: number;
+  shop_id: string;
+  generated_at_utc: string;
+}
+
+// API Response types
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T | null;
+  error: ApiError | null;
+}
+
+export interface ApiError {
+  code: string;
+  message: string;
+  details?: Record<string, string>;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  pagination: Pagination;
+}
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  total_pages: number;
+}
+
+// Form/Input types
+export interface CreateOrderInput {
+  delivery_method: DeliveryMethod;
+  payment_method: PaymentMethod;
+  shipping_address?: ShippingAddress;
+  notes?: string;
+  guest_name?: string;
+  guest_phone?: string;
+}
+
+export interface CreateProductInput {
+  name: string;
+  description?: string;
+  category_id?: string;
+  price: number;
+  compare_price?: number;
+  images: string[];
+  stock: number;
+  low_stock_threshold?: number;
+  sku?: string;
+  is_active?: boolean;
+  hide_when_out_of_stock?: boolean;
+  attributes?: Record<string, unknown>;
+}
+
+export type UpdateProductInput = Partial<CreateProductInput>;
+
+export interface CreateCategoryInput {
+  name: string;
+  parent_id?: string;
+  image_url?: string;
+  sort_order?: number;
+  is_active?: boolean;
+}
+
+export type UpdateCategoryInput = Partial<CreateCategoryInput>;

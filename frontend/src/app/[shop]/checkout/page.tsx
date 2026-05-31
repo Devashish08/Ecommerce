@@ -1,0 +1,771 @@
+'use client';
+
+import { useState, useEffect, use } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { toast } from 'sonner';
+import { useCartItems, useCartSubtotal, useCartStore, useAuthStore, useShopStore } from '@/store';
+import { orderApi } from '@/lib/api';
+import { formatPrice, isValidIndianPhone, isValidPincode } from '@/lib/utils';
+import { Card, CardHeader, CardContent, CardFooter, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Textarea } from '@/components/ui/textarea';
+import { Separator } from '@/components/ui/separator';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { PageLoader } from '@/components/common/LoadingSpinner';
+import { EmptyState } from '@/components/common/EmptyState';
+import {
+  Truck,
+  Store,
+  CreditCard,
+  Banknote,
+  ShoppingBag,
+  AlertCircle,
+  LogIn,
+  UserPlus,
+  Loader2,
+  ArrowLeft,
+  MapPin
+} from 'lucide-react';
+import type { DeliveryMethod, PaymentMethod, CreateOrderInput } from '@/types';
+
+interface CheckoutPageProps {
+  params: Promise<{ shop: string }>;
+}
+
+interface ShippingAddress {
+  name: string;
+  phone: string;
+  address_line1: string;
+  address_line2: string;
+  city: string;
+  state: string;
+  pincode: string;
+}
+
+interface FormErrors {
+  name?: string;
+  phone?: string;
+  address_line1?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  guestName?: string;
+  guestPhone?: string;
+}
+
+const initialShippingAddress: ShippingAddress = {
+  name: '',
+  phone: '',
+  address_line1: '',
+  address_line2: '',
+  city: '',
+  state: '',
+  pincode: '',
+};
+
+export default function CheckoutPage({ params }: CheckoutPageProps) {
+  const { shop: shopSlug } = use(params);
+  const router = useRouter();
+
+  // Store hooks
+  const cartItems = useCartItems();
+  const cartSubtotal = useCartSubtotal();
+  const { clearCart } = useCartStore();
+  const { isAuthenticated, isLoading: authLoading, user } = useAuthStore();
+  const { currentShop } = useShopStore();
+
+  // Form state
+  const [orderType, setOrderType] = useState<DeliveryMethod>('delivery');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
+  const [shippingAddress, setShippingAddress] = useState<ShippingAddress>(initialShippingAddress);
+  const [orderNotes, setOrderNotes] = useState('');
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [continueAsGuest, setContinueAsGuest] = useState(false);
+
+  // UI state
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState<FormErrors>({});
+
+  // Shop settings
+  const pickupEnabled = currentShop?.settings?.pickup_enabled ?? true;
+  const deliveryEnabled = currentShop?.settings?.delivery_enabled ?? true;
+
+  // Set default order type based on shop settings
+  useEffect(() => {
+    if (!deliveryEnabled && pickupEnabled) {
+      setOrderType('pickup');
+    } else if (deliveryEnabled) {
+      setOrderType('delivery');
+    }
+  }, [deliveryEnabled, pickupEnabled]);
+
+  // Reset payment method when order type changes
+  useEffect(() => {
+    if (orderType === 'delivery') {
+      setPaymentMethod('cod');
+    }
+  }, [orderType]);
+
+  // Calculate delivery fee
+  const calculateDeliveryFee = (): number => {
+    if (orderType === 'pickup') return 0;
+
+    const settings = currentShop?.settings;
+    if (!settings) return 0;
+
+    const deliveryCharge = settings.delivery_charge || 0;
+    const freeDeliveryAbove = settings.free_delivery_above;
+
+    // Free delivery if above threshold
+    if (freeDeliveryAbove && cartSubtotal >= freeDeliveryAbove) {
+      return 0;
+    }
+
+    return deliveryCharge;
+  };
+
+  const deliveryFee = calculateDeliveryFee();
+  const orderTotal = cartSubtotal + deliveryFee;
+
+  // Update shipping address field
+  const updateAddress = (field: keyof ShippingAddress, value: string) => {
+    setShippingAddress(prev => ({ ...prev, [field]: value }));
+    // Clear error when user types
+    if (formErrors[field as keyof FormErrors]) {
+      setFormErrors(prev => ({ ...prev, [field]: undefined }));
+    }
+  };
+
+  // Validate form
+  const validateForm = (): boolean => {
+    const errors: FormErrors = {};
+
+    // Validate guest info if not authenticated and continuing as guest
+    if (!isAuthenticated && continueAsGuest) {
+      if (!guestName.trim()) {
+        errors.guestName = 'Name is required';
+      }
+      if (!guestPhone.trim()) {
+        errors.guestPhone = 'Phone number is required';
+      } else if (!isValidIndianPhone(guestPhone)) {
+        errors.guestPhone = 'Enter a valid 10-digit phone number';
+      }
+    }
+
+    // Validate shipping address for delivery orders
+    if (orderType === 'delivery') {
+      if (!shippingAddress.name.trim()) {
+        errors.name = 'Full name is required';
+      }
+      if (!shippingAddress.phone.trim()) {
+        errors.phone = 'Phone number is required';
+      } else if (!isValidIndianPhone(shippingAddress.phone)) {
+        errors.phone = 'Enter a valid 10-digit phone number';
+      }
+      if (!shippingAddress.address_line1.trim()) {
+        errors.address_line1 = 'Address is required';
+      }
+      if (!shippingAddress.city.trim()) {
+        errors.city = 'City is required';
+      }
+      if (!shippingAddress.state.trim()) {
+        errors.state = 'State is required';
+      }
+      if (!shippingAddress.pincode.trim()) {
+        errors.pincode = 'Pincode is required';
+      } else if (!isValidPincode(shippingAddress.pincode)) {
+        errors.pincode = 'Enter a valid 6-digit pincode';
+      }
+
+      // Check serviceable pincodes
+      const serviceablePincodes = currentShop?.settings?.serviceable_pincodes || [];
+      if (serviceablePincodes.length > 0 && !serviceablePincodes.includes(shippingAddress.pincode)) {
+        errors.pincode = 'Delivery not available in this area';
+      }
+    }
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  // Handle form submission
+  const handlePlaceOrder = async () => {
+    if (!validateForm()) {
+      toast.error('Please fill in all required fields correctly');
+      return;
+    }
+
+    if (cartItems.length === 0) {
+      toast.error('Your cart is empty');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const orderData: CreateOrderInput = {
+        delivery_method: orderType,
+        payment_method: paymentMethod,
+        notes: orderNotes || undefined,
+      };
+
+      // Add shipping address for delivery orders
+      if (orderType === 'delivery') {
+        orderData.shipping_address = {
+          name: shippingAddress.name,
+          phone: shippingAddress.phone,
+          address_line1: shippingAddress.address_line1,
+          address_line2: shippingAddress.address_line2 || undefined,
+          city: shippingAddress.city,
+          state: shippingAddress.state || undefined,
+          pincode: shippingAddress.pincode,
+        };
+      }
+
+      // Add guest info if not authenticated
+      if (!isAuthenticated && continueAsGuest) {
+        orderData.guest_name = guestName;
+        orderData.guest_phone = guestPhone;
+      }
+
+      const response = await orderApi.createOrder(shopSlug, orderData);
+
+      if (response.success && response.data) {
+        clearCart();
+        toast.success('Order placed successfully!');
+        router.push(`/${shopSlug}/orders/${response.data.id}`);
+      } else {
+        toast.error(response.error?.message || 'Failed to place order. Please try again.');
+      }
+    } catch (error) {
+      console.error('Order placement error:', error);
+      toast.error('Something went wrong. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Loading state
+  if (authLoading || !currentShop) {
+    return <PageLoader />;
+  }
+
+  // Empty cart state
+  if (cartItems.length === 0) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <EmptyState
+          icon={<ShoppingBag className="h-12 w-12" />}
+          title="Your cart is empty"
+          description="Add some products to your cart before checkout."
+          action={{
+            label: 'Continue Shopping',
+            onClick: () => router.push(`/${shopSlug}`),
+          }}
+        />
+      </div>
+    );
+  }
+
+  // Login prompt for non-authenticated users
+  if (!isAuthenticated && !continueAsGuest) {
+    return (
+      <div className="container mx-auto px-4 py-8 max-w-2xl">
+        <Button
+          variant="ghost"
+          className="mb-6"
+          onClick={() => router.back()}
+        >
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back to Cart
+        </Button>
+
+        <Card>
+          <CardHeader className="text-center">
+            <CardTitle className="text-2xl">Sign in to continue</CardTitle>
+            <CardDescription>
+              Sign in to your account to track your orders and enjoy a faster checkout experience.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Button className="w-full" size="lg" asChild>
+              <Link href={`/auth/login?redirect=/${shopSlug}/checkout`}>
+                <LogIn className="h-5 w-5 mr-2" />
+                Sign In
+              </Link>
+            </Button>
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">
+                  Or
+                </span>
+              </div>
+            </div>
+
+            <Button
+              variant="outline"
+              className="w-full"
+              size="lg"
+              onClick={() => setContinueAsGuest(true)}
+            >
+              <UserPlus className="h-5 w-5 mr-2" />
+              Continue as Guest
+            </Button>
+          </CardContent>
+          <CardFooter className="justify-center">
+            <p className="text-sm text-muted-foreground">
+              Don&apos;t have an account?{' '}
+              <Link href={`/auth/register?redirect=/${shopSlug}/checkout`} className="text-primary hover:underline">
+                Create one
+              </Link>
+            </p>
+          </CardFooter>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <Button
+        variant="ghost"
+        className="mb-6"
+        onClick={() => router.back()}
+      >
+        <ArrowLeft className="h-4 w-4 mr-2" />
+        Back to Cart
+      </Button>
+
+      <h1 className="text-2xl md:text-3xl font-bold mb-8">Checkout</h1>
+
+      <div className="grid lg:grid-cols-3 gap-8">
+        {/* Main Form */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Guest Info (if not authenticated) */}
+          {!isAuthenticated && continueAsGuest && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <UserPlus className="h-5 w-5" />
+                  Your Details
+                </CardTitle>
+                <CardDescription>
+                  We&apos;ll use this information to contact you about your order.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="guestName">Full Name *</Label>
+                    <Input
+                      id="guestName"
+                      placeholder="Enter your name"
+                      value={guestName}
+                      onChange={(e) => {
+                        setGuestName(e.target.value);
+                        if (formErrors.guestName) {
+                          setFormErrors(prev => ({ ...prev, guestName: undefined }));
+                        }
+                      }}
+                      className={formErrors.guestName ? 'border-destructive' : ''}
+                    />
+                    {formErrors.guestName && (
+                      <p className="text-sm text-destructive">{formErrors.guestName}</p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="guestPhone">Phone Number *</Label>
+                    <Input
+                      id="guestPhone"
+                      type="tel"
+                      placeholder="10-digit phone number"
+                      value={guestPhone}
+                      onChange={(e) => {
+                        setGuestPhone(e.target.value);
+                        if (formErrors.guestPhone) {
+                          setFormErrors(prev => ({ ...prev, guestPhone: undefined }));
+                        }
+                      }}
+                      className={formErrors.guestPhone ? 'border-destructive' : ''}
+                    />
+                    {formErrors.guestPhone && (
+                      <p className="text-sm text-destructive">{formErrors.guestPhone}</p>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Order Type Selection */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Truck className="h-5 w-5" />
+                Order Type
+              </CardTitle>
+              <CardDescription>
+                Choose how you want to receive your order.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <RadioGroup
+                value={orderType}
+                onValueChange={(value) => setOrderType(value as DeliveryMethod)}
+                className="grid sm:grid-cols-2 gap-4"
+              >
+                {deliveryEnabled && (
+                  <Label
+                    htmlFor="delivery"
+                    className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                      orderType === 'delivery'
+                        ? 'border-primary bg-primary/5'
+                        : 'border-muted hover:border-muted-foreground/50'
+                    }`}
+                  >
+                    <RadioGroupItem value="delivery" id="delivery" />
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <Truck className="h-5 w-5" />
+                        <span className="font-medium">Delivery</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {deliveryFee === 0
+                          ? 'Free delivery'
+                          : `Delivery fee: ${formatPrice(deliveryFee)}`}
+                      </p>
+                    </div>
+                  </Label>
+                )}
+
+                {pickupEnabled && (
+                  <Label
+                    htmlFor="pickup"
+                    className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                      orderType === 'pickup'
+                        ? 'border-primary bg-primary/5'
+                        : 'border-muted hover:border-muted-foreground/50'
+                    }`}
+                  >
+                    <RadioGroupItem value="pickup" id="pickup" />
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <Store className="h-5 w-5" />
+                        <span className="font-medium">Store Pickup</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {currentShop?.settings?.pickup_hours || 'Pick up from store'}
+                      </p>
+                    </div>
+                  </Label>
+                )}
+              </RadioGroup>
+
+              {/* Store address for pickup */}
+              {orderType === 'pickup' && currentShop?.address && (
+                <Alert className="mt-4">
+                  <MapPin className="h-4 w-4" />
+                  <AlertTitle>Pickup Location</AlertTitle>
+                  <AlertDescription>
+                    {currentShop.address}, {currentShop.city} - {currentShop.pincode}
+                  </AlertDescription>
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Shipping Address (for delivery) */}
+          {orderType === 'delivery' && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <MapPin className="h-5 w-5" />
+                  Shipping Address
+                </CardTitle>
+                <CardDescription>
+                  Enter the address where you want your order delivered.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Full Name *</Label>
+                    <Input
+                      id="name"
+                      placeholder="Enter full name"
+                      value={shippingAddress.name}
+                      onChange={(e) => updateAddress('name', e.target.value)}
+                      className={formErrors.name ? 'border-destructive' : ''}
+                    />
+                    {formErrors.name && (
+                      <p className="text-sm text-destructive">{formErrors.name}</p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="phone">Phone Number *</Label>
+                    <Input
+                      id="phone"
+                      type="tel"
+                      placeholder="10-digit phone number"
+                      value={shippingAddress.phone}
+                      onChange={(e) => updateAddress('phone', e.target.value)}
+                      className={formErrors.phone ? 'border-destructive' : ''}
+                    />
+                    {formErrors.phone && (
+                      <p className="text-sm text-destructive">{formErrors.phone}</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="address_line1">Address Line 1 *</Label>
+                  <Input
+                    id="address_line1"
+                    placeholder="House/Flat No., Building Name, Street"
+                    value={shippingAddress.address_line1}
+                    onChange={(e) => updateAddress('address_line1', e.target.value)}
+                    className={formErrors.address_line1 ? 'border-destructive' : ''}
+                  />
+                  {formErrors.address_line1 && (
+                    <p className="text-sm text-destructive">{formErrors.address_line1}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="address_line2">Address Line 2 (Optional)</Label>
+                  <Input
+                    id="address_line2"
+                    placeholder="Landmark, Area"
+                    value={shippingAddress.address_line2}
+                    onChange={(e) => updateAddress('address_line2', e.target.value)}
+                  />
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="city">City *</Label>
+                    <Input
+                      id="city"
+                      placeholder="City"
+                      value={shippingAddress.city}
+                      onChange={(e) => updateAddress('city', e.target.value)}
+                      className={formErrors.city ? 'border-destructive' : ''}
+                    />
+                    {formErrors.city && (
+                      <p className="text-sm text-destructive">{formErrors.city}</p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="state">State *</Label>
+                    <Input
+                      id="state"
+                      placeholder="State"
+                      value={shippingAddress.state}
+                      onChange={(e) => updateAddress('state', e.target.value)}
+                      className={formErrors.state ? 'border-destructive' : ''}
+                    />
+                    {formErrors.state && (
+                      <p className="text-sm text-destructive">{formErrors.state}</p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="pincode">Pincode *</Label>
+                    <Input
+                      id="pincode"
+                      placeholder="6-digit pincode"
+                      value={shippingAddress.pincode}
+                      onChange={(e) => updateAddress('pincode', e.target.value)}
+                      className={formErrors.pincode ? 'border-destructive' : ''}
+                    />
+                    {formErrors.pincode && (
+                      <p className="text-sm text-destructive">{formErrors.pincode}</p>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Payment Method */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard className="h-5 w-5" />
+                Payment Method
+              </CardTitle>
+              <CardDescription>
+                Choose how you want to pay for your order.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <RadioGroup
+                value={paymentMethod}
+                onValueChange={(value) => setPaymentMethod(value as PaymentMethod)}
+                className="grid sm:grid-cols-2 gap-4"
+              >
+                <Label
+                  htmlFor="cod"
+                  className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                    paymentMethod === 'cod'
+                      ? 'border-primary bg-primary/5'
+                      : 'border-muted hover:border-muted-foreground/50'
+                  }`}
+                >
+                  <RadioGroupItem value="cod" id="cod" />
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <Banknote className="h-5 w-5" />
+                      <span className="font-medium">Cash on Delivery</span>
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Pay when you receive your order
+                    </p>
+                  </div>
+                </Label>
+
+                {orderType === 'pickup' && (
+                  <Label
+                    htmlFor="pay_at_store"
+                    className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                      paymentMethod === 'pay_at_store'
+                        ? 'border-primary bg-primary/5'
+                        : 'border-muted hover:border-muted-foreground/50'
+                    }`}
+                  >
+                    <RadioGroupItem value="pay_at_store" id="pay_at_store" />
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <Store className="h-5 w-5" />
+                        <span className="font-medium">Pay at Store</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Pay when you pick up your order
+                      </p>
+                    </div>
+                  </Label>
+                )}
+              </RadioGroup>
+            </CardContent>
+          </Card>
+
+          {/* Order Notes */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Order Notes (Optional)</CardTitle>
+              <CardDescription>
+                Add any special instructions or notes for your order.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Textarea
+                placeholder="E.g., Special packaging instructions, delivery time preferences..."
+                value={orderNotes}
+                onChange={(e) => setOrderNotes(e.target.value)}
+                rows={3}
+              />
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Order Summary Sidebar */}
+        <div className="lg:col-span-1">
+          <Card className="sticky top-4">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ShoppingBag className="h-5 w-5" />
+                Order Summary
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Cart Items */}
+              <div className="space-y-3 max-h-64 overflow-y-auto">
+                {cartItems.map((item) => (
+                  <div key={item.product.id} className="flex gap-3">
+                    <div className="w-16 h-16 rounded-md overflow-hidden bg-muted shrink-0">
+                      <img
+                        src={item.product.images?.[0] || 'https://placehold.co/100x100/e2e8f0/64748b?text=No+Image'}
+                        alt={item.product.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm truncate">{item.product.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Qty: {item.quantity}
+                      </p>
+                      <p className="text-sm font-medium">
+                        {formatPrice(item.product.price * item.quantity)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <Separator />
+
+              {/* Totals */}
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span>{formatPrice(cartSubtotal)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Delivery Fee</span>
+                  <span>{deliveryFee === 0 ? 'Free' : formatPrice(deliveryFee)}</span>
+                </div>
+                <Separator />
+                <div className="flex justify-between font-semibold text-lg">
+                  <span>Total</span>
+                  <span>{formatPrice(orderTotal)}</span>
+                </div>
+              </div>
+
+              {/* Free delivery message */}
+              {orderType === 'delivery' &&
+                currentShop?.settings?.free_delivery_above &&
+                cartSubtotal < currentShop.settings.free_delivery_above && (
+                  <Alert variant="warning">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>
+                      Add {formatPrice(currentShop.settings.free_delivery_above - cartSubtotal)} more for free delivery!
+                    </AlertDescription>
+                  </Alert>
+                )}
+            </CardContent>
+            <CardFooter className="flex-col gap-3">
+              <Button
+                className="w-full"
+                size="lg"
+                onClick={handlePlaceOrder}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+                    Placing Order...
+                  </>
+                ) : (
+                  <>
+                    Place Order - {formatPrice(orderTotal)}
+                  </>
+                )}
+              </Button>
+              <p className="text-xs text-center text-muted-foreground">
+                By placing your order, you agree to our terms and conditions.
+              </p>
+            </CardFooter>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

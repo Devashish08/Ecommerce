@@ -1,0 +1,1449 @@
+package api
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+
+	"ecommerce/backend/internal/httpapi"
+	"ecommerce/backend/internal/middleware"
+
+	"github.com/gin-gonic/gin"
+)
+
+func (s *Server) AdminDashboard(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	ctx := c.Request.Context()
+
+	var ordersToday int
+	if err := s.deps.DB.QueryRowContext(ctx, `
+SELECT COUNT(*)
+FROM orders
+WHERE shop_id = $1
+  AND created_at >= CURRENT_DATE
+`, shopID).Scan(&ordersToday); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load dashboard", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	var pending int
+	if err := s.deps.DB.QueryRowContext(ctx, `
+SELECT COUNT(*)
+FROM orders
+WHERE shop_id = $1
+  AND status IN ('pending', 'confirmed', 'processing')
+`, shopID).Scan(&pending); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load dashboard", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	var lowStock int
+	if err := s.deps.DB.QueryRowContext(ctx, `
+SELECT COUNT(*)
+FROM products
+WHERE shop_id = $1
+  AND is_active = TRUE
+  AND stock <= low_stock_threshold
+`, shopID).Scan(&lowStock); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load dashboard", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{
+		"orders_today":     ordersToday,
+		"pending_orders":   pending,
+		"low_stock_count":  lowStock,
+		"shop_id":          shopID,
+		"generated_at_utc": time.Now().UTC().Format(time.RFC3339),
+	})
+}
+
+// --- Products ---
+
+type adminProductPayload struct {
+	CategoryID         string                 `json:"category_id"`
+	Name               string                 `json:"name"`
+	Slug               string                 `json:"slug"`
+	Description        string                 `json:"description"`
+	Price              int                    `json:"price"`
+	ComparePrice       int                    `json:"compare_price"`
+	Images             []string               `json:"images"`
+	Stock              int                    `json:"stock"`
+	LowStockThreshold  int                    `json:"low_stock_threshold"`
+	SKU                string                 `json:"sku"`
+	IsActive           *bool                  `json:"is_active"`
+	HideWhenOutOfStock *bool                  `json:"hide_when_out_of_stock"`
+	Attributes         map[string]interface{} `json:"attributes"`
+}
+
+func (s *Server) AdminListProducts(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	rows, err := s.deps.DB.QueryContext(c.Request.Context(), `
+SELECT
+  p.id::text, COALESCE(p.category_id::text, ''), p.name, p.slug, COALESCE(p.description, ''),
+  p.price, COALESCE(p.compare_price, 0), p.images::text,
+  p.stock, p.low_stock_threshold, COALESCE(p.sku, ''),
+  p.is_active, p.hide_when_out_of_stock,
+  p.attributes::text,
+  p.created_at::text, p.updated_at::text
+FROM products p
+WHERE p.shop_id = $1
+ORDER BY p.created_at DESC
+LIMIT 500
+`, shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list products", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+
+	type product struct {
+		ID                 string                 `json:"id"`
+		CategoryID         string                 `json:"category_id,omitempty"`
+		Name               string                 `json:"name"`
+		Slug               string                 `json:"slug"`
+		Description        string                 `json:"description,omitempty"`
+		Price              int                    `json:"price"`
+		ComparePrice       int                    `json:"compare_price,omitempty"`
+		Images             []string               `json:"images"`
+		Stock              int                    `json:"stock"`
+		LowStockThreshold  int                    `json:"low_stock_threshold"`
+		SKU                string                 `json:"sku,omitempty"`
+		IsActive           bool                   `json:"is_active"`
+		HideWhenOutOfStock bool                   `json:"hide_when_out_of_stock"`
+		Attributes         map[string]interface{} `json:"attributes"`
+		CreatedAt          string                 `json:"created_at"`
+		UpdatedAt          string                 `json:"updated_at"`
+	}
+
+	out := make([]product, 0)
+	for rows.Next() {
+		var p product
+		var imagesText, attributesText string
+		if err := rows.Scan(
+			&p.ID, &p.CategoryID, &p.Name, &p.Slug, &p.Description,
+			&p.Price, &p.ComparePrice, &imagesText,
+			&p.Stock, &p.LowStockThreshold, &p.SKU,
+			&p.IsActive, &p.HideWhenOutOfStock,
+			&attributesText,
+			&p.CreatedAt, &p.UpdatedAt,
+		); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan product", map[string]interface{}{"error": err.Error()})
+			return
+		}
+
+		p.Images = []string{}
+		if imagesText != "" {
+			_ = json.Unmarshal([]byte(imagesText), &p.Images)
+		}
+		p.Attributes = map[string]interface{}{}
+		if attributesText != "" {
+			_ = json.Unmarshal([]byte(attributesText), &p.Attributes)
+		}
+
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list products", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"products": out})
+}
+
+func (s *Server) AdminCreateProduct(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	var req adminProductPayload
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Slug = strings.TrimSpace(req.Slug)
+	req.Description = strings.TrimSpace(req.Description)
+	req.SKU = strings.TrimSpace(req.SKU)
+	req.CategoryID = strings.TrimSpace(req.CategoryID)
+
+	if req.Name == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "name is required", nil)
+		return
+	}
+	if req.Price <= 0 {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "price must be > 0", nil)
+		return
+	}
+	if req.Slug == "" {
+		req.Slug = slugify(req.Name)
+	}
+	if req.Slug == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
+		return
+	}
+
+	if req.CategoryID != "" {
+		if !isUUID(req.CategoryID) {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid category_id", nil)
+			return
+		}
+		var exists bool
+		if err := s.deps.DB.QueryRowContext(c.Request.Context(), `
+SELECT EXISTS (
+  SELECT 1 FROM categories WHERE id = $1 AND shop_id = $2
+)
+`, req.CategoryID, shopID).Scan(&exists); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to validate category_id", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		if !exists {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "category_id not found in this shop", nil)
+			return
+		}
+	}
+
+	if req.Stock < 0 {
+		req.Stock = 0
+	}
+	if req.LowStockThreshold <= 0 {
+		req.LowStockThreshold = 5
+	}
+
+	isActive := true
+	if req.IsActive != nil {
+		isActive = *req.IsActive
+	}
+	hideWhenOutOfStock := false
+	if req.HideWhenOutOfStock != nil {
+		hideWhenOutOfStock = *req.HideWhenOutOfStock
+	}
+
+	imagesJSON, _ := json.Marshal(req.Images)
+	attributesJSON, _ := json.Marshal(req.Attributes)
+
+	var id string
+	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+INSERT INTO products (
+  shop_id, category_id, name, slug, description, price, compare_price,
+  images, stock, low_stock_threshold, sku,
+  is_active, hide_when_out_of_stock, attributes
+)
+VALUES (
+  $1,
+  NULLIF($2, '')::uuid,
+  $3, $4, NULLIF($5, ''), $6, NULLIF($7, 0),
+  $8::jsonb, $9, $10, NULLIF($11, ''),
+  $12, $13, $14::jsonb
+)
+RETURNING id::text
+`, shopID, req.CategoryID, req.Name, req.Slug, req.Description, req.Price, req.ComparePrice, string(imagesJSON), req.Stock, req.LowStockThreshold, req.SKU, isActive, hideWhenOutOfStock, string(attributesJSON))
+	if err := row.Scan(&id); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create product", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": id})
+}
+
+func (s *Server) AdminUpdateProduct(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	productID := strings.TrimSpace(c.Param("id"))
+	if productID == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "product id is required", nil)
+		return
+	}
+
+	var req adminProductPayload
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Slug = strings.TrimSpace(req.Slug)
+	req.Description = strings.TrimSpace(req.Description)
+	req.SKU = strings.TrimSpace(req.SKU)
+	req.CategoryID = strings.TrimSpace(req.CategoryID)
+
+	if req.Name == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "name is required", nil)
+		return
+	}
+	if req.Price <= 0 {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "price must be > 0", nil)
+		return
+	}
+	if req.Slug == "" {
+		req.Slug = slugify(req.Name)
+	}
+	if req.Slug == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
+		return
+	}
+
+	if req.CategoryID != "" {
+		if !isUUID(req.CategoryID) {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid category_id", nil)
+			return
+		}
+		var exists bool
+		if err := s.deps.DB.QueryRowContext(c.Request.Context(), `
+SELECT EXISTS (
+  SELECT 1 FROM categories WHERE id = $1 AND shop_id = $2
+)
+`, req.CategoryID, shopID).Scan(&exists); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to validate category_id", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		if !exists {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "category_id not found in this shop", nil)
+			return
+		}
+	}
+
+	if req.Stock < 0 {
+		req.Stock = 0
+	}
+	if req.LowStockThreshold <= 0 {
+		req.LowStockThreshold = 5
+	}
+
+	isActive := true
+	if req.IsActive != nil {
+		isActive = *req.IsActive
+	}
+	hideWhenOutOfStock := false
+	if req.HideWhenOutOfStock != nil {
+		hideWhenOutOfStock = *req.HideWhenOutOfStock
+	}
+
+	imagesJSON, _ := json.Marshal(req.Images)
+	attributesJSON, _ := json.Marshal(req.Attributes)
+
+	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+UPDATE products
+SET
+  category_id = NULLIF($1, '')::uuid,
+  name = $2,
+  slug = $3,
+  description = NULLIF($4, ''),
+  price = $5,
+  compare_price = NULLIF($6, 0),
+  images = $7::jsonb,
+  stock = $8,
+  low_stock_threshold = $9,
+  sku = NULLIF($10, ''),
+  is_active = $11,
+  hide_when_out_of_stock = $12,
+  attributes = $13::jsonb,
+  updated_at = NOW()
+WHERE id = $14 AND shop_id = $15
+`, req.CategoryID, req.Name, req.Slug, req.Description, req.Price, req.ComparePrice, string(imagesJSON), req.Stock, req.LowStockThreshold, req.SKU, isActive, hideWhenOutOfStock, string(attributesJSON), productID, shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update product", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	affected, _ := res.RowsAffected()
+	if affected == 0 {
+		httpapi.Fail(c, http.StatusNotFound, "PRODUCT_NOT_FOUND", "product not found", nil)
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": productID})
+}
+
+func (s *Server) AdminDeleteProduct(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	productID := strings.TrimSpace(c.Param("id"))
+	if productID == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "product id is required", nil)
+		return
+	}
+
+	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+UPDATE products
+SET is_active = FALSE, updated_at = NOW()
+WHERE id = $1 AND shop_id = $2
+`, productID, shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to delete product", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	affected, _ := res.RowsAffected()
+	if affected == 0 {
+		httpapi.Fail(c, http.StatusNotFound, "PRODUCT_NOT_FOUND", "product not found", nil)
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": productID})
+}
+
+// --- Categories ---
+
+type adminCategoryPayload struct {
+	ParentID  string `json:"parent_id"`
+	Name      string `json:"name"`
+	Slug      string `json:"slug"`
+	ImageURL  string `json:"image_url"`
+	SortOrder int    `json:"sort_order"`
+	IsActive  *bool  `json:"is_active"`
+}
+
+func (s *Server) AdminListCategories(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	rows, err := s.deps.DB.QueryContext(c.Request.Context(), `
+SELECT id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_url, ''), sort_order, is_active,
+       created_at::text, updated_at::text
+FROM categories
+WHERE shop_id = $1
+ORDER BY sort_order ASC, name ASC
+`, shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list categories", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+
+	type category struct {
+		ID        string `json:"id"`
+		ParentID  string `json:"parent_id,omitempty"`
+		Name      string `json:"name"`
+		Slug      string `json:"slug"`
+		ImageURL  string `json:"image_url,omitempty"`
+		SortOrder int    `json:"sort_order"`
+		IsActive  bool   `json:"is_active"`
+		CreatedAt string `json:"created_at"`
+		UpdatedAt string `json:"updated_at"`
+	}
+
+	out := make([]category, 0)
+	for rows.Next() {
+		var item category
+		if err := rows.Scan(&item.ID, &item.ParentID, &item.Name, &item.Slug, &item.ImageURL, &item.SortOrder, &item.IsActive, &item.CreatedAt, &item.UpdatedAt); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan category", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		out = append(out, item)
+	}
+	if err := rows.Err(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list categories", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"categories": out})
+}
+
+func (s *Server) AdminCreateCategory(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	var req adminCategoryPayload
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Slug = strings.TrimSpace(req.Slug)
+	req.ParentID = strings.TrimSpace(req.ParentID)
+	req.ImageURL = strings.TrimSpace(req.ImageURL)
+
+	if req.Name == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "name is required", nil)
+		return
+	}
+	if req.Slug == "" {
+		req.Slug = slugify(req.Name)
+	}
+	if req.Slug == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
+		return
+	}
+
+	if req.ParentID != "" {
+		if !isUUID(req.ParentID) {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid parent_id", nil)
+			return
+		}
+		var exists bool
+		if err := s.deps.DB.QueryRowContext(c.Request.Context(), `
+SELECT EXISTS (
+  SELECT 1 FROM categories WHERE id = $1 AND shop_id = $2
+)
+`, req.ParentID, shopID).Scan(&exists); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to validate parent_id", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		if !exists {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "parent_id not found in this shop", nil)
+			return
+		}
+	}
+
+	isActive := true
+	if req.IsActive != nil {
+		isActive = *req.IsActive
+	}
+
+	var id string
+	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+INSERT INTO categories (shop_id, parent_id, name, slug, image_url, sort_order, is_active)
+VALUES ($1, NULLIF($2, '')::uuid, $3, $4, NULLIF($5, ''), $6, $7)
+RETURNING id::text
+`, shopID, req.ParentID, req.Name, req.Slug, req.ImageURL, req.SortOrder, isActive)
+	if err := row.Scan(&id); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create category", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": id})
+}
+
+func (s *Server) AdminUpdateCategory(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	categoryID := strings.TrimSpace(c.Param("id"))
+	if categoryID == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "category id is required", nil)
+		return
+	}
+
+	var req adminCategoryPayload
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Slug = strings.TrimSpace(req.Slug)
+	req.ParentID = strings.TrimSpace(req.ParentID)
+	req.ImageURL = strings.TrimSpace(req.ImageURL)
+
+	if req.Name == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "name is required", nil)
+		return
+	}
+	if req.Slug == "" {
+		req.Slug = slugify(req.Name)
+	}
+	if req.Slug == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
+		return
+	}
+
+	if req.ParentID != "" {
+		if req.ParentID == categoryID {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "parent_id cannot be the same category", nil)
+			return
+		}
+		if !isUUID(req.ParentID) {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid parent_id", nil)
+			return
+		}
+		var exists bool
+		if err := s.deps.DB.QueryRowContext(c.Request.Context(), `
+SELECT EXISTS (
+  SELECT 1 FROM categories WHERE id = $1 AND shop_id = $2
+)
+`, req.ParentID, shopID).Scan(&exists); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to validate parent_id", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		if !exists {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "parent_id not found in this shop", nil)
+			return
+		}
+	}
+
+	isActive := true
+	if req.IsActive != nil {
+		isActive = *req.IsActive
+	}
+
+	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+UPDATE categories
+SET
+  parent_id = NULLIF($1, '')::uuid,
+  name = $2,
+  slug = $3,
+  image_url = NULLIF($4, ''),
+  sort_order = $5,
+  is_active = $6,
+  updated_at = NOW()
+WHERE id = $7 AND shop_id = $8
+`, req.ParentID, req.Name, req.Slug, req.ImageURL, req.SortOrder, isActive, categoryID, shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update category", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	affected, _ := res.RowsAffected()
+	if affected == 0 {
+		httpapi.Fail(c, http.StatusNotFound, "CATEGORY_NOT_FOUND", "category not found", nil)
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": categoryID})
+}
+
+func (s *Server) AdminDeleteCategory(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	categoryID := strings.TrimSpace(c.Param("id"))
+	if categoryID == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "category id is required", nil)
+		return
+	}
+
+	// Soft delete by setting inactive.
+	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+UPDATE categories
+SET is_active = FALSE, updated_at = NOW()
+WHERE id = $1 AND shop_id = $2
+`, categoryID, shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to delete category", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	affected, _ := res.RowsAffected()
+	if affected == 0 {
+		httpapi.Fail(c, http.StatusNotFound, "CATEGORY_NOT_FOUND", "category not found", nil)
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": categoryID})
+}
+
+// --- Orders ---
+
+func (s *Server) AdminListOrders(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	status := strings.TrimSpace(c.Query("status"))
+
+	query := `
+SELECT id::text, order_number, status, total, payment_method, payment_status, delivery_method,
+       COALESCE(guest_name, ''), COALESCE(guest_phone, ''), created_at::text
+FROM orders
+WHERE shop_id = $1
+`
+	args := []interface{}{shopID}
+	if status != "" {
+		args = append(args, status)
+		query += fmt.Sprintf(" AND status = $%d", len(args))
+	}
+	query += " ORDER BY created_at DESC LIMIT 500"
+
+	rows, err := s.deps.DB.QueryContext(c.Request.Context(), query, args...)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list orders", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+
+	type order struct {
+		ID             string `json:"id"`
+		OrderNumber    string `json:"order_number"`
+		Status         string `json:"status"`
+		Total          int    `json:"total"`
+		PaymentMethod  string `json:"payment_method"`
+		PaymentStatus  string `json:"payment_status"`
+		DeliveryMethod string `json:"delivery_method"`
+		GuestName      string `json:"guest_name,omitempty"`
+		GuestPhone     string `json:"guest_phone,omitempty"`
+		CreatedAt      string `json:"created_at"`
+	}
+
+	out := make([]order, 0)
+	for rows.Next() {
+		var o order
+		if err := rows.Scan(&o.ID, &o.OrderNumber, &o.Status, &o.Total, &o.PaymentMethod, &o.PaymentStatus, &o.DeliveryMethod, &o.GuestName, &o.GuestPhone, &o.CreatedAt); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan order", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		out = append(out, o)
+	}
+	if err := rows.Err(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list orders", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"orders": out})
+}
+
+func (s *Server) AdminGetOrder(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	orderID := strings.TrimSpace(c.Param("id"))
+	if orderID == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "order id is required", nil)
+		return
+	}
+
+	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+SELECT
+  o.id::text, o.order_number, o.status,
+  o.subtotal, o.discount, o.delivery_charge, o.total,
+  o.payment_method, o.payment_status, o.delivery_method,
+  COALESCE(o.shipping_address::text, ''), COALESCE(o.notes, ''),
+  COALESCE(o.guest_name, ''), COALESCE(o.guest_phone, ''),
+  o.created_at::text
+FROM orders o
+WHERE o.id = $1 AND o.shop_id = $2
+LIMIT 1
+`, orderID, shopID)
+
+	var (
+		orderNumber, status, paymentMethod, paymentStatus, deliveryMethod string
+		subtotal, discount, deliveryCharge, total                         int
+		shippingAddressText, notes, guestName, guestPhone, createdAt      string
+	)
+	if err := row.Scan(&orderID, &orderNumber, &status, &subtotal, &discount, &deliveryCharge, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &shippingAddressText, &notes, &guestName, &guestPhone, &createdAt); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			httpapi.Fail(c, http.StatusNotFound, "ORDER_NOT_FOUND", "order not found", nil)
+			return
+		}
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load order", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	shippingAddress := map[string]interface{}{}
+	if shippingAddressText != "" {
+		_ = json.Unmarshal([]byte(shippingAddressText), &shippingAddress)
+	}
+
+	items, err := s.loadOrderItems(c.Request.Context(), orderID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load order items", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{
+		"id":               orderID,
+		"order_number":     orderNumber,
+		"status":           status,
+		"subtotal":         subtotal,
+		"discount":         discount,
+		"delivery_charge":  deliveryCharge,
+		"total":            total,
+		"payment_method":   paymentMethod,
+		"payment_status":   paymentStatus,
+		"delivery_method":  deliveryMethod,
+		"shipping_address": shippingAddress,
+		"notes":            notes,
+		"guest_name":       guestName,
+		"guest_phone":      guestPhone,
+		"items":            items,
+		"created_at":       createdAt,
+	})
+}
+
+type adminOrderStatusPayload struct {
+	Status string `json:"status"`
+}
+
+func (s *Server) AdminUpdateOrderStatus(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	orderID := strings.TrimSpace(c.Param("id"))
+	if orderID == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "order id is required", nil)
+		return
+	}
+
+	var req adminOrderStatusPayload
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	req.Status = strings.ToLower(strings.TrimSpace(req.Status))
+	if req.Status == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "status is required", nil)
+		return
+	}
+
+	ctx := c.Request.Context()
+	tx, err := s.deps.DB.BeginTx(ctx, &sql.TxOptions{})
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to start transaction", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var current string
+	row := tx.QueryRowContext(ctx, `
+SELECT status, delivery_method
+FROM orders
+WHERE id = $1 AND shop_id = $2
+FOR UPDATE
+`, orderID, shopID)
+	var deliveryMethod string
+	if err := row.Scan(&current, &deliveryMethod); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			httpapi.Fail(c, http.StatusNotFound, "ORDER_NOT_FOUND", "order not found", nil)
+			return
+		}
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load order", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	if current == "delivered" || current == "cancelled" {
+		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "cannot change status after delivered/cancelled", map[string]interface{}{
+			"current": current,
+		})
+		return
+	}
+
+	if deliveryMethod == "pickup" && (req.Status == "shipped" || req.Status == "out_for_delivery") {
+		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "pickup orders cannot be shipped", map[string]interface{}{
+			"delivery_method": deliveryMethod,
+			"to":              req.Status,
+		})
+		return
+	}
+	if deliveryMethod == "delivery" && req.Status == "ready" {
+		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "delivery orders cannot be marked ready-for-pickup", map[string]interface{}{
+			"delivery_method": deliveryMethod,
+			"to":              req.Status,
+		})
+		return
+	}
+
+	if !isAllowedStatusTransition(current, req.Status) {
+		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "invalid status transition", map[string]interface{}{
+			"from": current,
+			"to":   req.Status,
+		})
+		return
+	}
+
+	// If cancelling, restore stock (same as customer cancellation).
+	if req.Status == "cancelled" {
+		if err := restoreOrderStockTx(ctx, tx, orderID, shopID); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to restore stock", map[string]interface{}{"error": err.Error()})
+			return
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = $1, updated_at = NOW() WHERE id = $2 AND shop_id = $3`, req.Status, orderID, shopID); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update status", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to commit", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": orderID, "status": req.Status})
+}
+
+func (s *Server) AdminMarkOrderPaid(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	orderID := strings.TrimSpace(c.Param("id"))
+	if orderID == "" || !isUUID(orderID) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid order id", nil)
+		return
+	}
+
+	var status string
+	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+SELECT status
+FROM orders
+WHERE id = $1 AND shop_id = $2
+LIMIT 1
+`, orderID, shopID)
+	if err := row.Scan(&status); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			httpapi.Fail(c, http.StatusNotFound, "ORDER_NOT_FOUND", "order not found", nil)
+			return
+		}
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load order", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	if status == "cancelled" {
+		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "cannot mark a cancelled order as paid", map[string]interface{}{
+			"status": status,
+		})
+		return
+	}
+
+	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+	UPDATE orders
+	SET payment_status = 'paid', updated_at = NOW()
+	WHERE id = $1 AND shop_id = $2
+`, orderID, shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to mark paid", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	affected, _ := res.RowsAffected()
+	if affected == 0 {
+		httpapi.Fail(c, http.StatusNotFound, "ORDER_NOT_FOUND", "order not found", nil)
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": orderID, "payment_status": "paid"})
+}
+
+// --- Settings ---
+
+type adminSettingsPayload struct {
+	WhatsappNumber string                 `json:"whatsapp_number"`
+	Settings       map[string]interface{} `json:"settings"`
+	City           string                 `json:"city"`
+	Address        string                 `json:"address"`
+	Pincode        string                 `json:"pincode"`
+	IsActive       *bool                  `json:"is_active"`
+}
+
+func (s *Server) AdminGetSettings(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+SELECT id::text, name, slug, COALESCE(city, ''), COALESCE(address, ''), COALESCE(pincode, ''), COALESCE(whatsapp_number, ''),
+       COALESCE(settings::text, ''), is_active
+FROM shops
+WHERE id = $1
+LIMIT 1
+`, shopID)
+
+	var (
+		id, name, slug, city, address, pincode, whatsapp, settingsText string
+		isActive                                                       bool
+	)
+	if err := row.Scan(&id, &name, &slug, &city, &address, &pincode, &whatsapp, &settingsText, &isActive); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load settings", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	settings := map[string]interface{}{}
+	if settingsText != "" {
+		_ = json.Unmarshal([]byte(settingsText), &settings)
+	}
+
+	httpapi.OK(c, gin.H{
+		"id":              id,
+		"name":            name,
+		"slug":            slug,
+		"city":            city,
+		"address":         address,
+		"pincode":         pincode,
+		"whatsapp_number": whatsapp,
+		"settings":        settings,
+		"is_active":       isActive,
+	})
+}
+
+func (s *Server) AdminUpdateSettings(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	var req adminSettingsPayload
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	req.WhatsappNumber = strings.TrimSpace(req.WhatsappNumber)
+	req.City = strings.TrimSpace(req.City)
+	req.Address = strings.TrimSpace(req.Address)
+	req.Pincode = strings.TrimSpace(req.Pincode)
+
+	var settingsAny interface{} = nil
+	if req.Settings != nil {
+		settingsJSON, _ := json.Marshal(req.Settings)
+		settingsAny = string(settingsJSON)
+	}
+
+	isActive := sql.NullBool{}
+	if req.IsActive != nil {
+		isActive = sql.NullBool{Bool: *req.IsActive, Valid: true}
+	}
+
+	_, err := s.deps.DB.ExecContext(c.Request.Context(), `
+UPDATE shops
+SET
+  whatsapp_number = NULLIF($1, ''),
+  city = NULLIF($2, ''),
+  address = NULLIF($3, ''),
+  pincode = NULLIF($4, ''),
+  settings = COALESCE($5::jsonb, settings),
+  is_active = COALESCE($6, is_active),
+  updated_at = NOW()
+WHERE id = $7
+`, req.WhatsappNumber, req.City, req.Address, req.Pincode, settingsAny, nullBoolToAny(isActive), shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update settings", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"shop_id": shopID})
+}
+
+func nullBoolToAny(nb sql.NullBool) interface{} {
+	if !nb.Valid {
+		return nil
+	}
+	return nb.Bool
+}
+
+// --- Super Admin ---
+
+type superShopPayload struct {
+	Name           string                 `json:"name"`
+	Slug           string                 `json:"slug"`
+	City           string                 `json:"city"`
+	Address        string                 `json:"address"`
+	Pincode        string                 `json:"pincode"`
+	WhatsappNumber string                 `json:"whatsapp_number"`
+	Settings       map[string]interface{} `json:"settings"`
+	IsActive       *bool                  `json:"is_active"`
+}
+
+func (s *Server) SuperListShops(c *gin.Context) {
+	rows, err := s.deps.DB.QueryContext(c.Request.Context(), `
+SELECT id::text, name, slug, COALESCE(city, ''), COALESCE(address, ''), COALESCE(pincode, ''), COALESCE(whatsapp_number, ''),
+       COALESCE(settings::text, ''), is_active, created_at::text, updated_at::text
+FROM shops
+ORDER BY created_at DESC
+`)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list shops", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+
+	type shop struct {
+		ID             string                 `json:"id"`
+		Name           string                 `json:"name"`
+		Slug           string                 `json:"slug"`
+		City           string                 `json:"city,omitempty"`
+		Address        string                 `json:"address,omitempty"`
+		Pincode        string                 `json:"pincode,omitempty"`
+		WhatsappNumber string                 `json:"whatsapp_number,omitempty"`
+		Settings       map[string]interface{} `json:"settings"`
+		IsActive       bool                   `json:"is_active"`
+		CreatedAt      string                 `json:"created_at"`
+		UpdatedAt      string                 `json:"updated_at"`
+	}
+
+	out := make([]shop, 0)
+	for rows.Next() {
+		var s shop
+		var settingsText string
+		if err := rows.Scan(&s.ID, &s.Name, &s.Slug, &s.City, &s.Address, &s.Pincode, &s.WhatsappNumber, &settingsText, &s.IsActive, &s.CreatedAt, &s.UpdatedAt); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan shop", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		s.Settings = map[string]interface{}{}
+		if settingsText != "" {
+			_ = json.Unmarshal([]byte(settingsText), &s.Settings)
+		}
+		out = append(out, s)
+	}
+	if err := rows.Err(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list shops", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"shops": out})
+}
+
+func (s *Server) SuperCreateShop(c *gin.Context) {
+	var req superShopPayload
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Slug = strings.TrimSpace(req.Slug)
+	req.City = strings.TrimSpace(req.City)
+	req.Address = strings.TrimSpace(req.Address)
+	req.Pincode = strings.TrimSpace(req.Pincode)
+	req.WhatsappNumber = strings.TrimSpace(req.WhatsappNumber)
+
+	if req.Name == "" || req.Slug == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "name and slug are required", nil)
+		return
+	}
+	if !isValidSlug(req.Slug) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
+		return
+	}
+	if isReservedShopSlug(req.Slug) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "slug is reserved", map[string]interface{}{"slug": req.Slug})
+		return
+	}
+
+	isActive := true
+	if req.IsActive != nil {
+		isActive = *req.IsActive
+	}
+
+	settingsJSON := []byte("{}")
+	if req.Settings != nil {
+		settingsJSON, _ = json.Marshal(req.Settings)
+	}
+
+	var id string
+	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+INSERT INTO shops (name, slug, city, address, pincode, whatsapp_number, settings, is_active)
+VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), NULLIF($5, ''), NULLIF($6, ''), $7::jsonb, $8)
+RETURNING id::text
+`, req.Name, req.Slug, req.City, req.Address, req.Pincode, req.WhatsappNumber, string(settingsJSON), isActive)
+	if err := row.Scan(&id); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create shop", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": id})
+}
+
+func (s *Server) SuperUpdateShop(c *gin.Context) {
+	shopID := strings.TrimSpace(c.Param("id"))
+	if shopID == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "shop id is required", nil)
+		return
+	}
+
+	var req superShopPayload
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Slug = strings.TrimSpace(req.Slug)
+	req.City = strings.TrimSpace(req.City)
+	req.Address = strings.TrimSpace(req.Address)
+	req.Pincode = strings.TrimSpace(req.Pincode)
+	req.WhatsappNumber = strings.TrimSpace(req.WhatsappNumber)
+
+	if req.Name == "" || req.Slug == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "name and slug are required", nil)
+		return
+	}
+	if !isValidSlug(req.Slug) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
+		return
+	}
+	if isReservedShopSlug(req.Slug) {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "slug is reserved", map[string]interface{}{"slug": req.Slug})
+		return
+	}
+
+	var settingsAny interface{} = nil
+	if req.Settings != nil {
+		settingsJSON, _ := json.Marshal(req.Settings)
+		settingsAny = string(settingsJSON)
+	}
+
+	var isActiveAny interface{} = nil
+	if req.IsActive != nil {
+		isActiveAny = *req.IsActive
+	}
+
+	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+UPDATE shops
+SET
+  name = $1,
+  slug = $2,
+  city = NULLIF($3, ''),
+  address = NULLIF($4, ''),
+  pincode = NULLIF($5, ''),
+  whatsapp_number = NULLIF($6, ''),
+  settings = COALESCE($7::jsonb, settings),
+  is_active = COALESCE($8, is_active),
+  updated_at = NOW()
+WHERE id = $9
+`, req.Name, req.Slug, req.City, req.Address, req.Pincode, req.WhatsappNumber, settingsAny, isActiveAny, shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update shop", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	affected, _ := res.RowsAffected()
+	if affected == 0 {
+		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": shopID})
+}
+
+func (s *Server) SuperListUsers(c *gin.Context) {
+	rows, err := s.deps.DB.QueryContext(c.Request.Context(), `
+SELECT id::text, firebase_uid, COALESCE(phone, ''), COALESCE(email, ''), COALESCE(name, ''), role, preferred_language,
+       created_at::text, updated_at::text
+FROM users
+ORDER BY created_at DESC
+LIMIT 1000
+`)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list users", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+
+	type user struct {
+		ID                string `json:"id"`
+		FirebaseUID       string `json:"firebase_uid"`
+		Phone             string `json:"phone,omitempty"`
+		Email             string `json:"email,omitempty"`
+		Name              string `json:"name,omitempty"`
+		Role              string `json:"role"`
+		PreferredLanguage string `json:"preferred_language"`
+		CreatedAt         string `json:"created_at"`
+		UpdatedAt         string `json:"updated_at"`
+	}
+
+	out := make([]user, 0)
+	for rows.Next() {
+		var u user
+		if err := rows.Scan(&u.ID, &u.FirebaseUID, &u.Phone, &u.Email, &u.Name, &u.Role, &u.PreferredLanguage, &u.CreatedAt, &u.UpdatedAt); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan user", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		out = append(out, u)
+	}
+	if err := rows.Err(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list users", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"users": out})
+}
+
+type superShopUserPayload struct {
+	ShopID string `json:"shop_id"`
+	UserID string `json:"user_id"`
+	Action string `json:"action"` // assign | remove
+}
+
+func (s *Server) SuperUpsertShopUser(c *gin.Context) {
+	var req superShopUserPayload
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	req.ShopID = strings.TrimSpace(req.ShopID)
+	req.UserID = strings.TrimSpace(req.UserID)
+	req.Action = strings.ToLower(strings.TrimSpace(req.Action))
+	if req.ShopID == "" || req.UserID == "" || (req.Action != "assign" && req.Action != "remove") {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "shop_id, user_id and action are required", nil)
+		return
+	}
+
+	ctx := c.Request.Context()
+	tx, err := s.deps.DB.BeginTx(ctx, &sql.TxOptions{})
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to start transaction", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	switch req.Action {
+	case "assign":
+		if _, err := tx.ExecContext(ctx, `
+INSERT INTO shop_users (shop_id, user_id, role_in_shop)
+VALUES ($1, $2, 'shop_admin')
+ON CONFLICT (shop_id, user_id) DO NOTHING
+`, req.ShopID, req.UserID); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to assign admin to shop", map[string]interface{}{"error": err.Error()})
+			return
+		}
+
+		if _, err := tx.ExecContext(ctx, `
+UPDATE users
+SET role = 'shop_admin', updated_at = NOW()
+WHERE id = $1 AND role != 'super_admin'
+`, req.UserID); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update user role", map[string]interface{}{"error": err.Error()})
+			return
+		}
+
+	case "remove":
+		if _, err := tx.ExecContext(ctx, `DELETE FROM shop_users WHERE shop_id = $1 AND user_id = $2`, req.ShopID, req.UserID); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to remove admin from shop", map[string]interface{}{"error": err.Error()})
+			return
+		}
+
+		// If user has no remaining shop assignments, downgrade to customer (unless super_admin).
+		var remaining int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM shop_users WHERE user_id = $1`, req.UserID).Scan(&remaining); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to check assignments", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		if remaining == 0 {
+			if _, err := tx.ExecContext(ctx, `
+UPDATE users
+SET role = 'customer', updated_at = NOW()
+WHERE id = $1 AND role = 'shop_admin'
+`, req.UserID); err != nil {
+				httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update user role", map[string]interface{}{"error": err.Error()})
+				return
+			}
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to commit", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"ok": true})
+}
+
+// --- helpers ---
+
+func isAllowedStatusTransition(from, to string) bool {
+	allowed := map[string]map[string]bool{
+		"pending":    {"confirmed": true, "cancelled": true},
+		"confirmed":  {"processing": true, "cancelled": true},
+		"processing": {"ready": true, "shipped": true, "cancelled": true},
+		"ready":      {"delivered": true},
+		"shipped":    {"out_for_delivery": true, "delivered": true},
+		"out_for_delivery": {
+			"delivered": true,
+		},
+	}
+	if from == to {
+		return true
+	}
+	if next, ok := allowed[from]; ok {
+		return next[to]
+	}
+	return false
+}
+
+func restoreOrderStockTx(ctx context.Context, tx *sql.Tx, orderID, shopID string) error {
+	rows, err := tx.QueryContext(ctx, `
+SELECT product_id::text, quantity
+FROM order_items
+WHERE order_id = $1
+`, orderID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	type item struct {
+		ProductID string
+		Quantity  int
+	}
+	var items []item
+	for rows.Next() {
+		var it item
+		if err := rows.Scan(&it.ProductID, &it.Quantity); err != nil {
+			return err
+		}
+		items = append(items, it)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	for _, it := range items {
+		if _, err := tx.ExecContext(ctx, `
+UPDATE products
+SET stock = stock + $1, updated_at = NOW()
+WHERE id = $2 AND shop_id = $3
+`, it.Quantity, it.ProductID, shopID); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+var slugRe = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+
+func isValidSlug(slug string) bool {
+	return slugRe.MatchString(slug)
+}
+
+var reservedShopSlugs = map[string]struct{}{
+	"admin":    {},
+	"auth":     {},
+	"account":  {},
+	"api":      {},
+	"cart":     {},
+	"checkout": {},
+}
+
+func isReservedShopSlug(slug string) bool {
+	_, ok := reservedShopSlugs[strings.ToLower(strings.TrimSpace(slug))]
+	return ok
+}
+
+var slugCleanupRe = regexp.MustCompile(`[^a-z0-9]+`)
+
+func slugify(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = slugCleanupRe.ReplaceAllString(s, "-")
+	s = strings.Trim(s, "-")
+	return s
+}

@@ -1,0 +1,109 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"strconv"
+	"strings"
+)
+
+type Config struct {
+	Port        int
+	DatabaseURL string
+
+	Env string
+
+	// Auth
+	FirebaseProjectID string
+
+	// Runtime
+	LogLevel slog.Level
+
+	CORSAllowOrigins []string
+}
+
+func Load() (Config, error) {
+	var cfg Config
+
+	cfg.Port = readIntEnv("PORT", 8080)
+	cfg.DatabaseURL = strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	if cfg.DatabaseURL == "" {
+		return Config{}, errors.New("DATABASE_URL is required")
+	}
+
+	cfg.Env = strings.ToLower(strings.TrimSpace(os.Getenv("ENV")))
+	if cfg.Env == "" {
+		cfg.Env = "development"
+	}
+
+	cfg.FirebaseProjectID = strings.TrimSpace(os.Getenv("FIREBASE_PROJECT_ID"))
+	// Firebase is required for protected endpoints, but the service can still boot without it for health checks.
+
+	cfg.LogLevel = slog.LevelInfo
+	if v := strings.TrimSpace(os.Getenv("LOG_LEVEL")); v != "" {
+		cfg.LogLevel = parseLogLevel(v)
+	}
+
+	cfg.CORSAllowOrigins = parseCSVEnv("CORS_ALLOW_ORIGINS", []string{"*"})
+	if cfg.Env == "production" {
+		for _, origin := range cfg.CORSAllowOrigins {
+			if strings.TrimSpace(origin) == "*" {
+				return Config{}, errors.New("CORS_ALLOW_ORIGINS must be an explicit allowlist in production")
+			}
+		}
+	}
+
+	return cfg, nil
+}
+
+func (c Config) Addr() string {
+	return fmt.Sprintf(":%d", c.Port)
+}
+
+func readIntEnv(key string, fallback int) int {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil {
+		return fallback
+	}
+	return v
+}
+
+func parseLogLevel(v string) slog.Level {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "debug":
+		return slog.LevelDebug
+	case "warn", "warning":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
+}
+
+func parseCSVEnv(key string, fallback []string) []string {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		out = append(out, p)
+	}
+	if len(out) == 0 {
+		return fallback
+	}
+	return out
+}

@@ -1,0 +1,234 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import Image from 'next/image';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { adminApi } from '@/lib/api';
+import type { Category, CreateCategoryInput, UpdateCategoryInput } from '@/types';
+import { ImageIcon, Upload, X } from 'lucide-react';
+
+interface CategoryFormProps {
+  initialData?: Category | null;
+  onSubmit: (data: CreateCategoryInput | UpdateCategoryInput) => Promise<void>;
+  onCancel: () => void;
+}
+
+function generateSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormProps) {
+  const [name, setName] = useState(initialData?.name || '');
+  const [slug, setSlug] = useState(initialData?.slug || '');
+  const [description, setDescription] = useState('');
+  const [imageUrl, setImageUrl] = useState(initialData?.image_url || '');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+
+  const isEditing = !!initialData;
+
+  // Auto-generate slug from name when creating new category
+  useEffect(() => {
+    if (!isEditing && !slugManuallyEdited && name) {
+      setSlug(generateSlug(name));
+    }
+  }, [name, isEditing, slugManuallyEdited]);
+
+  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setName(e.target.value);
+  };
+
+  const handleSlugChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSlugManuallyEdited(true);
+    setSlug(generateSlug(e.target.value));
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      setError('Please select an image file');
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Image size must be less than 5MB');
+      return;
+    }
+
+    setIsUploading(true);
+    setError(null);
+
+    try {
+      const response = await adminApi.uploadImage(file);
+      if (response.success && response.data) {
+        setImageUrl(response.data.url);
+      } else {
+        setError(response.error?.message || 'Failed to upload image');
+      }
+    } catch {
+      setError('Failed to upload image');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setImageUrl('');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!name.trim()) {
+      setError('Name is required');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+
+    try {
+      const data: CreateCategoryInput | UpdateCategoryInput = {
+        name: name.trim(),
+        image_url: imageUrl || undefined,
+        is_active: true,
+      };
+
+      // Only include slug for new categories
+      if (!isEditing) {
+        (data as CreateCategoryInput).name = name.trim();
+      }
+
+      await onSubmit(data);
+    } catch {
+      setError('Failed to save category');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {error && (
+        <div className="bg-destructive/10 text-destructive text-sm p-3 rounded-md">
+          {error}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Label htmlFor="name">Name *</Label>
+        <Input
+          id="name"
+          value={name}
+          onChange={handleNameChange}
+          placeholder="Category name"
+          required
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="slug">Slug</Label>
+        <Input
+          id="slug"
+          value={slug}
+          onChange={handleSlugChange}
+          placeholder="category-slug"
+          disabled={isEditing}
+        />
+        <p className="text-xs text-muted-foreground">
+          {isEditing ? 'Slug cannot be changed after creation' : 'Auto-generated from name, editable'}
+        </p>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="description">Description</Label>
+        <Textarea
+          id="description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Category description (optional)"
+          rows={3}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label>Image</Label>
+        {imageUrl ? (
+          <div className="relative w-32 h-32 rounded-md overflow-hidden border">
+            <Image
+              src={imageUrl}
+              alt="Category image"
+              fill
+              className="object-cover"
+            />
+            <button
+              type="button"
+              onClick={handleRemoveImage}
+              className="absolute top-1 right-1 p-1 bg-background/80 rounded-full hover:bg-background"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="border-2 border-dashed rounded-md p-6">
+            <label className="flex flex-col items-center justify-center cursor-pointer">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="hidden"
+                disabled={isUploading}
+              />
+              {isUploading ? (
+                <LoadingSpinner size="md" />
+              ) : (
+                <>
+                  <div className="p-3 bg-muted rounded-full mb-2">
+                    <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                  </div>
+                  <span className="text-sm text-muted-foreground flex items-center gap-1">
+                    <Upload className="h-4 w-4" /> Click to upload
+                  </span>
+                  <span className="text-xs text-muted-foreground mt-1">
+                    PNG, JPG up to 5MB
+                  </span>
+                </>
+              )}
+            </label>
+          </div>
+        )}
+      </div>
+
+      <div className="flex justify-end gap-2 pt-4">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={isSubmitting || isUploading}>
+          {isSubmitting ? (
+            <>
+              <LoadingSpinner size="sm" />
+              {isEditing ? 'Updating...' : 'Creating...'}
+            </>
+          ) : (
+            isEditing ? 'Update Category' : 'Create Category'
+          )}
+        </Button>
+      </div>
+    </form>
+  );
+}

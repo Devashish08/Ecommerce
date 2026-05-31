@@ -1,0 +1,349 @@
+package api
+
+import (
+	"database/sql"
+	"net/http"
+	"regexp"
+	"strings"
+
+	"ecommerce/backend/internal/httpapi"
+	"ecommerce/backend/internal/middleware"
+
+	"github.com/gin-gonic/gin"
+)
+
+// --- Public inquiries ---
+
+type createInquiryRequest struct {
+	Name      string `json:"name"`
+	Phone     string `json:"phone"`
+	Email     string `json:"email"`
+	Message   string `json:"message"`
+	ProductID string `json:"product_id"`
+}
+
+func (s *Server) CreateInquiry(c *gin.Context) {
+	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
+	if err != nil {
+		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		return
+	}
+
+	var req createInquiryRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	req.Name = strings.TrimSpace(req.Name)
+	req.Phone = strings.TrimSpace(req.Phone)
+	req.Email = strings.TrimSpace(req.Email)
+	req.Message = strings.TrimSpace(req.Message)
+	req.ProductID = strings.TrimSpace(req.ProductID)
+
+	if req.Name == "" || req.Phone == "" || req.Message == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "name, phone and message are required", nil)
+		return
+	}
+
+	phone10, ok := normalizeIndianMobile10(req.Phone)
+	if !ok {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid phone", nil)
+		return
+	}
+	req.Phone = phone10
+
+	if req.ProductID != "" {
+		if !isUUID(req.ProductID) {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid product_id", nil)
+			return
+		}
+		var ok bool
+		row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+SELECT EXISTS (
+  SELECT 1
+  FROM products
+  WHERE id = $1 AND shop_id = $2 AND is_active = TRUE
+)
+`, req.ProductID, shop.ID)
+		if err := row.Scan(&ok); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to validate product_id", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		if !ok {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "product_id not found in this shop", nil)
+			return
+		}
+	}
+
+	var id string
+	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+INSERT INTO inquiries (shop_id, name, phone, email, message, product_id)
+VALUES ($1, $2, $3, NULLIF($4, ''), $5, NULLIF($6, '')::uuid)
+RETURNING id::text
+`, shop.ID, req.Name, req.Phone, req.Email, req.Message, req.ProductID)
+	if err := row.Scan(&id); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create inquiry", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": id})
+}
+
+// --- Admin customers ---
+
+func (s *Server) AdminListCustomers(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	rows, err := s.deps.DB.QueryContext(c.Request.Context(), `
+WITH user_customers AS (
+  SELECT
+    u.id::text AS customer_id,
+    COALESCE(u.name, '') AS name,
+    COALESCE(u.phone, '') AS phone,
+    COALESCE(u.email, '') AS email,
+    COUNT(*)::int AS orders_count,
+    MAX(o.created_at) AS last_order_at,
+    FALSE AS is_guest
+  FROM orders o
+  JOIN users u ON u.id = o.user_id
+  WHERE o.shop_id = $1
+  GROUP BY u.id, u.name, u.phone, u.email
+),
+guest_customers AS (
+  SELECT
+    ('guest:' || o.guest_phone) AS customer_id,
+    COALESCE(o.guest_name, '') AS name,
+    COALESCE(o.guest_phone, '') AS phone,
+    '' AS email,
+    COUNT(*)::int AS orders_count,
+    MAX(o.created_at) AS last_order_at,
+    TRUE AS is_guest
+  FROM orders o
+  WHERE o.shop_id = $1
+    AND o.user_id IS NULL
+    AND COALESCE(o.guest_phone, '') <> ''
+  GROUP BY o.guest_phone, o.guest_name
+)
+SELECT customer_id, name, phone, email, orders_count, last_order_at::text, is_guest
+FROM user_customers
+UNION ALL
+SELECT customer_id, name, phone, email, orders_count, last_order_at::text, is_guest
+FROM guest_customers
+ORDER BY last_order_at DESC
+LIMIT 500
+`, shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list customers", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+
+	type customer struct {
+		ID          string `json:"id"`
+		Name        string `json:"name"`
+		Phone       string `json:"phone"`
+		Email       string `json:"email,omitempty"`
+		OrdersCount int    `json:"orders_count"`
+		LastOrderAt string `json:"last_order_at"`
+		IsGuest     bool   `json:"is_guest"`
+	}
+
+	out := make([]customer, 0)
+	for rows.Next() {
+		var item customer
+		if err := rows.Scan(&item.ID, &item.Name, &item.Phone, &item.Email, &item.OrdersCount, &item.LastOrderAt, &item.IsGuest); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan customer", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		out = append(out, item)
+	}
+	if err := rows.Err(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list customers", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"customers": out})
+}
+
+func (s *Server) AdminGetCustomerOrders(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	customerID := strings.TrimSpace(c.Param("id"))
+	if customerID == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "customer id is required", nil)
+		return
+	}
+
+	ctx := c.Request.Context()
+
+	type order struct {
+		ID          string `json:"id"`
+		OrderNumber string `json:"order_number"`
+		Status      string `json:"status"`
+		Total       int    `json:"total"`
+		CreatedAt   string `json:"created_at"`
+	}
+
+	var rows *sql.Rows
+	var err error
+
+	if strings.HasPrefix(customerID, "guest:") || !isUUID(customerID) {
+		phone := strings.TrimSpace(strings.TrimPrefix(customerID, "guest:"))
+		if phone == "" {
+			httpapi.OK(c, gin.H{"orders": []order{}})
+			return
+		}
+		rows, err = s.deps.DB.QueryContext(ctx, `
+SELECT id::text, order_number, status, total, created_at::text
+FROM orders
+WHERE shop_id = $1
+  AND user_id IS NULL
+  AND guest_phone = $2
+ORDER BY created_at DESC
+LIMIT 200
+`, shopID, phone)
+	} else {
+		rows, err = s.deps.DB.QueryContext(ctx, `
+SELECT id::text, order_number, status, total, created_at::text
+FROM orders
+WHERE shop_id = $1
+  AND user_id = $2
+ORDER BY created_at DESC
+LIMIT 200
+`, shopID, customerID)
+	}
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list customer orders", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+
+	out := make([]order, 0)
+	for rows.Next() {
+		var o order
+		if err := rows.Scan(&o.ID, &o.OrderNumber, &o.Status, &o.Total, &o.CreatedAt); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan order", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		out = append(out, o)
+	}
+	if err := rows.Err(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list customer orders", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"orders": out})
+}
+
+// --- Admin inquiries ---
+
+func (s *Server) AdminListInquiries(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	rows, err := s.deps.DB.QueryContext(c.Request.Context(), `
+SELECT id::text, name, phone, COALESCE(email, ''), message, COALESCE(product_id::text, ''), status, created_at::text
+FROM inquiries
+WHERE shop_id = $1
+ORDER BY created_at DESC
+LIMIT 500
+`, shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list inquiries", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+
+	type inquiry struct {
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		Phone     string `json:"phone"`
+		Email     string `json:"email,omitempty"`
+		Message   string `json:"message"`
+		ProductID string `json:"product_id,omitempty"`
+		Status    string `json:"status"`
+		CreatedAt string `json:"created_at"`
+	}
+
+	out := make([]inquiry, 0)
+	for rows.Next() {
+		var it inquiry
+		if err := rows.Scan(&it.ID, &it.Name, &it.Phone, &it.Email, &it.Message, &it.ProductID, &it.Status, &it.CreatedAt); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan inquiry", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		out = append(out, it)
+	}
+	if err := rows.Err(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list inquiries", map[string]interface{}{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"inquiries": out})
+}
+
+type inquiryStatusPayload struct {
+	Status string `json:"status"`
+}
+
+func (s *Server) AdminUpdateInquiryStatus(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	inquiryID := strings.TrimSpace(c.Param("id"))
+	if inquiryID == "" {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "inquiry id is required", nil)
+		return
+	}
+
+	var req inquiryStatusPayload
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid json", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	req.Status = strings.ToLower(strings.TrimSpace(req.Status))
+	switch req.Status {
+	case "new", "contacted", "closed":
+	default:
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid status", nil)
+		return
+	}
+
+	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+UPDATE inquiries
+SET status = $1
+WHERE id = $2 AND shop_id = $3
+`, req.Status, inquiryID, shopID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update inquiry", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	affected, _ := res.RowsAffected()
+	if affected == 0 {
+		httpapi.Fail(c, http.StatusNotFound, "INQUIRY_NOT_FOUND", "inquiry not found", nil)
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": inquiryID, "status": req.Status})
+}
+
+var uuidRe = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
+
+func isUUID(s string) bool {
+	return uuidRe.MatchString(strings.ToLower(s))
+}
