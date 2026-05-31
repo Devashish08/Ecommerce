@@ -139,7 +139,7 @@ Acceptance:
   `item.product.id`.
 - [x] Keep product ID only for product links and duplicate detection.
 - [ ] Verify optimistic updates rollback correctly.
-- [ ] Verify `clearCart` behavior does not erase shop context unexpectedly during
+- [x] Verify `clearCart` behavior does not erase shop context unexpectedly during
   checkout redirects.
 
 Acceptance:
@@ -148,7 +148,7 @@ Acceptance:
 - [x] Increase/decrease quantity.
 - [x] Remove item.
 - [ ] Clear cart.
-- [ ] Backend cart matches UI state after refresh.
+- [x] Backend cart matches UI state after refresh.
 
 ### Checkout Totals and Delivery Fee
 
@@ -157,29 +157,29 @@ Acceptance:
 - [x] Backend order creation must calculate delivery charge from shop settings
   if flat delivery/free-above rules are in MVP.
 - [x] Frontend checkout must display backend-consistent totals.
-- [ ] Serviceable pincode validation must match backend rules.
+- [x] Serviceable pincode validation must match backend rules.
 - [x] Delivery orders must remain COD-only in MVP.
 - [x] Pickup orders can use COD or pay-at-store.
 
 Acceptance:
 
-- [ ] Checkout displayed total equals order detail total.
-- [ ] Non-serviceable pincode is rejected.
-- [ ] Delivery plus pay-at-store is rejected.
-- [ ] Free-delivery threshold works if configured.
+- [x] Checkout displayed total equals order detail total.
+- [x] Non-serviceable pincode is rejected.
+- [x] Delivery plus pay-at-store is rejected.
+- [x] Free-delivery threshold works if configured.
 
 ### Missing Routes and Links
 
 - [x] Add `/account/orders/[orderId]` or change account order links to the
   correct shop-specific order detail route.
 - [x] Ensure order list uses `order.shop.slug` when available.
-- [ ] Add not-found/error states for invalid order IDs.
-- [ ] Ensure guest order detail works using stored guest token.
+- [x] Add not-found/error states for invalid order IDs.
+- [x] Ensure guest order detail works using stored guest token.
 
 Acceptance:
 
 - [ ] Account order detail link does not 404.
-- [ ] Guest order confirmation/detail works after checkout.
+- [x] Guest order confirmation/detail works after checkout.
 - [ ] Logged-in order history links work.
 
 ## Phase 3 - Complete Product/Admin MVP

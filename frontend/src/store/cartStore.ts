@@ -276,7 +276,7 @@ export const useCartStore = create<CartState>()(
         if (!shopSlug) return;
 
         // Optimistic update
-        set({ items: [], shopSlug: null, isSyncing: true, error: null });
+        set({ items: [], shopSlug, isSyncing: true, error: null });
 
         // Sync with backend
         try {

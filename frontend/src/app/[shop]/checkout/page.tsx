@@ -236,7 +236,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
       const response = await orderApi.createOrder(shopSlug, orderData);
 
       if (response.success && response.data) {
-        clearCart();
+        await clearCart();
         toast.success('Order placed successfully!');
         router.push(`/${shopSlug}/orders/${response.data.id}`);
       } else {

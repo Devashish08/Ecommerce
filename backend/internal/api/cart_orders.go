@@ -595,9 +595,9 @@ func (s *Server) CreateOrder(c *gin.Context) {
 		shippingAddressJSON = b
 	}
 
-	userID := sql.NullString{}
+	var userID interface{}
 	if hasUser {
-		userID = sql.NullString{String: user.ID, Valid: true}
+		userID = user.ID
 	}
 
 	var orderID string
@@ -611,7 +611,7 @@ INSERT INTO orders (
   created_at, updated_at
 )
 VALUES (
-  $1, NULLIF($2, ''), $3, 'pending',
+  $1, $2::uuid, $3, 'pending',
   $4, $5, $6, $7,
   $8, 'pending',
   $9, $10::jsonb, NULLIF($11, ''),
@@ -619,7 +619,7 @@ VALUES (
   NOW(), NOW()
 )
 RETURNING id::text
-`, shop.ID, userID.String, orderNumber, subtotal, discount, deliveryCharge, total, req.PaymentMethod, req.DeliveryMethod, string(shippingAddressJSON), req.Notes, req.GuestName, req.GuestPhone, guestAccessTokenHash)
+`, shop.ID, userID, orderNumber, subtotal, discount, deliveryCharge, total, req.PaymentMethod, req.DeliveryMethod, string(shippingAddressJSON), req.Notes, req.GuestName, req.GuestPhone, guestAccessTokenHash)
 	if err := row.Scan(&orderID); err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create order", map[string]interface{}{"error": err.Error()})
 		return
