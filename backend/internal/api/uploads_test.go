@@ -96,6 +96,50 @@ func TestAdminUploadImageRejectsInvalidFileType(t *testing.T) {
 	}
 }
 
+func TestAdminUploadImageRejectsInvalidProviderMetadata(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name     string
+		url      string
+		publicID string
+	}{
+		{name: "http url", url: "http://res.cloudinary.com/demo/image/upload/pixel.png", publicID: "test/asset-1"},
+		{name: "svg url", url: "https://res.cloudinary.com/demo/image/upload/pixel.svg", publicID: "test/asset-1"},
+		{name: "empty public id", url: "https://res.cloudinary.com/demo/image/upload/pixel.png", publicID: ""},
+		{name: "unsafe public id", url: "https://res.cloudinary.com/demo/image/upload/pixel.png", publicID: "../asset-1"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			originalUpload := uploadImageToProvider
+			uploadImageToProvider = func(_, _, _, _, _ string, _ multipart.File, _ string) (string, string, error) {
+				return tt.url, tt.publicID, nil
+			}
+			defer func() { uploadImageToProvider = originalUpload }()
+
+			router, mock, closeDB := newUploadTestRouter(t)
+			defer closeDB()
+			expectUploadShopAdmin(mock)
+
+			body, contentType := multipartUploadBody(t, "image", "pixel.png", tinyPNG)
+			req := httptest.NewRequest(http.MethodPost, "/api/admin/upload-image", body)
+			req.Header.Set("Authorization", "Bearer test-token")
+			req.Header.Set("Content-Type", contentType)
+			res := httptest.NewRecorder()
+
+			router.ServeHTTP(res, req)
+
+			if res.Code != http.StatusBadGateway {
+				t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusBadGateway, res.Body.String())
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet expectations: %v", err)
+			}
+		})
+	}
+}
+
 var tinyPNG = []byte{
 	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 	0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,

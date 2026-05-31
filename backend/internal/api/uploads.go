@@ -78,6 +78,11 @@ func (s *Server) AdminUploadImage(c *gin.Context) {
 		httpapi.Fail(c, http.StatusBadGateway, "UPLOAD_FAILED", "failed to upload image", map[string]interface{}{"error": err.Error()})
 		return
 	}
+	url, publicID, err = validateProviderUploadResult(url, publicID)
+	if err != nil {
+		httpapi.Fail(c, http.StatusBadGateway, "UPLOAD_FAILED", "image provider returned invalid metadata", map[string]interface{}{"error": err.Error()})
+		return
+	}
 
 	user, _ := middleware.CurrentUser(c)
 	if err := s.insertImageAsset(c.Request.Context(), shopID, user.ID, publicID, url, "admin_upload", header.Filename, contentType, header.Size); err != nil {
@@ -198,7 +203,44 @@ func uploadToCloudinary(cloudName, apiKey, apiSecret, baseFolder, shopID string,
 	if out.SecureURL == "" || out.PublicID == "" {
 		return "", "", fmt.Errorf("cloudinary response missing secure_url or public_id")
 	}
-	return out.SecureURL, out.PublicID, nil
+	return validateProviderUploadResult(out.SecureURL, out.PublicID)
+}
+
+func validateProviderUploadResult(rawURL, rawPublicID string) (string, string, error) {
+	secureURL, err := normalizeAdminImageURL(rawURL)
+	if err != nil {
+		return "", "", fmt.Errorf("provider secure_url: %w", err)
+	}
+
+	publicID := strings.TrimSpace(rawPublicID)
+	if !isValidProviderPublicID(publicID) {
+		return "", "", fmt.Errorf("provider public_id has invalid format")
+	}
+
+	return secureURL, publicID, nil
+}
+
+func isValidProviderPublicID(publicID string) bool {
+	if publicID == "" || len(publicID) > 512 {
+		return false
+	}
+	if strings.HasPrefix(publicID, "/") || strings.HasSuffix(publicID, "/") {
+		return false
+	}
+	if strings.Contains(publicID, "..") || strings.Contains(publicID, "//") || strings.Contains(publicID, "\\") {
+		return false
+	}
+	for _, r := range publicID {
+		switch {
+		case r >= 'a' && r <= 'z':
+		case r >= 'A' && r <= 'Z':
+		case r >= '0' && r <= '9':
+		case r == '_', r == '-', r == '.', r == '/':
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func cloudinarySignature(params map[string]string, apiSecret string) string {
