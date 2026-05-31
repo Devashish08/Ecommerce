@@ -351,9 +351,9 @@ Acceptance:
 
 ### Backend Security
 
-- [ ] Add tests for auth middleware.
-- [ ] Add tests for shop-admin isolation.
-- [ ] Add tests for super-admin role checks.
+- [x] Add tests for auth middleware.
+- [x] Add tests for shop-admin isolation.
+- [x] Add tests for super-admin role checks.
 - [ ] Ensure no endpoint trusts client-supplied `shop_id`.
 - [ ] Ensure production mode hides DB/internal error details.
 - [ ] Ensure all ID params are validated as UUIDs where applicable.
@@ -385,7 +385,7 @@ Acceptance:
 
 Acceptance:
 
-- [ ] Unauthorized requests fail.
+- [x] Unauthorized requests fail.
 - [ ] Shop admin cannot access another shop by changing IDs.
 - [x] Production config fails closed on missing critical secrets.
 - [x] Audit logs exist for important admin mutations.
@@ -396,9 +396,9 @@ Backend tests:
 
 - [x] Config loading.
 - [x] Validation helpers.
-- [ ] Firebase auth service with mocked verifier.
-- [ ] Auth middleware.
-- [ ] Shop-admin middleware.
+- [x] Firebase auth service with mocked verifier.
+- [x] Auth middleware.
+- [x] Shop-admin middleware.
 - [ ] Public shop/category/product handlers.
 - [ ] Cart create/add/update/remove/clear.
 - [ ] Guest cart identity.

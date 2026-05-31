@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -12,7 +13,11 @@ import (
 
 const contextUserKey = "auth.user"
 
-func RequireAuth(authService *auth.Service) gin.HandlerFunc {
+type AuthService interface {
+	VerifyTokenAndUpsertUser(ctx context.Context, idToken string) (auth.VerifyTokenResult, error)
+}
+
+func RequireAuth(authService AuthService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		idToken := bearerToken(c.GetHeader("Authorization"))
 		if idToken == "" {
@@ -39,7 +44,7 @@ func RequireAuth(authService *auth.Service) gin.HandlerFunc {
 	}
 }
 
-func OptionalAuth(authService *auth.Service) gin.HandlerFunc {
+func OptionalAuth(authService AuthService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		idToken := bearerToken(c.GetHeader("Authorization"))
 		if idToken == "" {

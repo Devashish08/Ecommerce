@@ -12,12 +12,16 @@ import (
 
 type Service struct {
 	db       *sql.DB
-	verifier *FirebaseVerifier
+	verifier IDTokenVerifier
 }
 
 var ErrVerifierNotConfigured = errors.New("firebase verifier not configured")
 
-func NewService(db *sql.DB, verifier *FirebaseVerifier) *Service {
+type IDTokenVerifier interface {
+	VerifyIDToken(ctx context.Context, idToken string) (*firebaseAuth.Token, error)
+}
+
+func NewService(db *sql.DB, verifier IDTokenVerifier) *Service {
 	return &Service{
 		db:       db,
 		verifier: verifier,
