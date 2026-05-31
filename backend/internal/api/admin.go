@@ -1792,6 +1792,22 @@ func (s *Server) SuperUpsertShopUser(c *gin.Context) {
 
 	switch req.Action {
 	case "assign":
+		var existingShopID string
+		row := tx.QueryRowContext(ctx, `
+SELECT shop_id::text
+FROM shop_users
+WHERE user_id = $1 AND shop_id <> $2
+LIMIT 1
+`, req.UserID, req.ShopID)
+		if err := row.Scan(&existingShopID); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to check existing shop assignment", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		if existingShopID != "" {
+			httpapi.Fail(c, http.StatusConflict, "SHOP_ADMIN_ALREADY_ASSIGNED", "shop admin is already assigned to another shop", nil)
+			return
+		}
+
 		if _, err := tx.ExecContext(ctx, `
 INSERT INTO shop_users (shop_id, user_id, role_in_shop)
 VALUES ($1, $2, 'shop_admin')

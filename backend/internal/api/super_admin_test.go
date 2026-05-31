@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -33,6 +34,9 @@ func TestSuperShopUserAssignmentDoesNotDowngradeSuperAdmin(t *testing.T) {
 			action: "assign",
 			setupMock: func(mock sqlmock.Sqlmock) {
 				mock.ExpectBegin()
+				mock.ExpectQuery("FROM shop_users").
+					WithArgs(superAdminUserID, superAdminShopID).
+					WillReturnError(sql.ErrNoRows)
 				mock.ExpectExec("INSERT INTO shop_users").
 					WithArgs(superAdminShopID, superAdminUserID).
 					WillReturnResult(sqlmock.NewResult(0, 1))
@@ -82,6 +86,32 @@ func TestSuperShopUserAssignmentDoesNotDowngradeSuperAdmin(t *testing.T) {
 				t.Fatalf("unmet expectations: %v", err)
 			}
 		})
+	}
+}
+
+func TestSuperShopUserAssignmentRejectsDifferentExistingShop(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	router, mock, cleanup := newSuperAdminRouter(t)
+	defer cleanup()
+
+	mock.ExpectBegin()
+	mock.ExpectQuery("FROM shop_users").
+		WithArgs(superAdminUserID, superAdminShopID).
+		WillReturnRows(sqlmock.NewRows([]string{"shop_id"}).AddRow("30000000-0000-0000-0000-000000000001"))
+	mock.ExpectRollback()
+
+	res := performSuperAdminJSONRequest(router, http.MethodPut, "/api/super-admin/shop-users", map[string]interface{}{
+		"shop_id": superAdminShopID,
+		"user_id": superAdminUserID,
+		"action":  "assign",
+	})
+
+	if res.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusConflict, res.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
 	}
 }
 

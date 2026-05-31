@@ -386,6 +386,8 @@ Acceptance:
   - Audit log records now include actor role and request ID as required by the
     production architecture, in addition to actor user, shop, action, resource,
     metadata, and timestamp.
+- [x] Enforce one shop assignment per shop admin through explicit API
+  validation.
 - [x] Avoid logging PII and tokens.
 - [x] Add dependency vulnerability checks.
   - Added `scripts/check_dependency_vulnerabilities.sh` to run backend
