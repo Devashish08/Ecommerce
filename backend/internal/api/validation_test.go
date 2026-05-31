@@ -1,6 +1,12 @@
 package api
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+)
 
 func TestNormalizeIndianMobile10(t *testing.T) {
 	tests := []struct {
@@ -39,5 +45,41 @@ func TestNormalizeIndianPincode6(t *testing.T) {
 		if ok != tt.ok || got != tt.want {
 			t.Fatalf("normalizeIndianPincode6(%q) = %q, %v; want %q, %v", tt.input, got, ok, tt.want, tt.ok)
 		}
+	}
+}
+
+func TestRequireUUIDParam(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	router := gin.New()
+	router.GET("/items/:id", func(c *gin.Context) {
+		id, ok := requireUUIDParam(c, "id")
+		if !ok {
+			return
+		}
+		c.String(http.StatusOK, id)
+	})
+
+	tests := []struct {
+		name string
+		id   string
+		want int
+	}{
+		{"valid", "00000000-0000-0000-0000-000000000001", http.StatusOK},
+		{"invalid", "not-a-uuid", http.StatusBadRequest},
+		{"blank", "%20", http.StatusBadRequest},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/items/"+tt.id, nil)
+			res := httptest.NewRecorder()
+
+			router.ServeHTTP(res, req)
+
+			if res.Code != tt.want {
+				t.Fatalf("status = %d, want %d", res.Code, tt.want)
+			}
+		})
 	}
 }

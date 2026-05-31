@@ -1,6 +1,14 @@
 package api
 
-import "strings"
+import (
+	"net/http"
+	"strings"
+
+	"ecommerce/backend/internal/httpapi"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
 
 func digitsOnly(s string) string {
 	var b strings.Builder
@@ -31,4 +39,13 @@ func normalizeIndianPincode6(s string) (string, bool) {
 		return "", false
 	}
 	return d, true
+}
+
+func requireUUIDParam(c *gin.Context, name string) (string, bool) {
+	id := strings.TrimSpace(c.Param(name))
+	if _, err := uuid.Parse(id); err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", name+" must be a valid UUID", nil)
+		return "", false
+	}
+	return id, true
 }

@@ -289,7 +289,10 @@ func (s *Server) UpdateMyAddress(c *gin.Context) {
 		return
 	}
 
-	addressID := strings.TrimSpace(c.Param("id"))
+	addressID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if addressID == "" || !isUUID(addressID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid address id", nil)
 		return
@@ -418,7 +421,10 @@ func (s *Server) DeleteMyAddress(c *gin.Context) {
 		return
 	}
 
-	addressID := strings.TrimSpace(c.Param("id"))
+	addressID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if addressID == "" || !isUUID(addressID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid address id", nil)
 		return
@@ -653,7 +659,10 @@ func (s *Server) RemoveFromWishlist(c *gin.Context) {
 		return
 	}
 
-	productID := strings.TrimSpace(c.Param("productId"))
+	productID, ok := requireUUIDParam(c, "productId")
+	if !ok {
+		return
+	}
 	if productID == "" || !isUUID(productID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid product id", nil)
 		return

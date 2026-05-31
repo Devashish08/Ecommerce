@@ -356,7 +356,7 @@ Acceptance:
 - [x] Add tests for super-admin role checks.
 - [ ] Ensure no endpoint trusts client-supplied `shop_id`.
 - [x] Ensure production mode hides DB/internal error details.
-- [ ] Ensure all ID params are validated as UUIDs where applicable.
+- [x] Ensure all ID params are validated as UUIDs where applicable.
 - [ ] Validate all request bodies using shared helpers.
 - [x] Add request size limits.
 - [ ] Add stricter rate limits for auth, checkout, inquiry, and upload.

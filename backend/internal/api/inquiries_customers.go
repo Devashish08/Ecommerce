@@ -305,7 +305,10 @@ func (s *Server) AdminUpdateInquiryStatus(c *gin.Context) {
 		return
 	}
 
-	inquiryID := strings.TrimSpace(c.Param("id"))
+	inquiryID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if inquiryID == "" {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "inquiry id is required", nil)
 		return

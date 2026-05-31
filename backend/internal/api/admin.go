@@ -254,7 +254,10 @@ func (s *Server) AdminGetProduct(c *gin.Context) {
 		return
 	}
 
-	productID := strings.TrimSpace(c.Param("id"))
+	productID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if productID == "" || !isUUID(productID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid product id", nil)
 		return
@@ -394,7 +397,10 @@ func (s *Server) AdminUpdateProduct(c *gin.Context) {
 		return
 	}
 
-	productID := strings.TrimSpace(c.Param("id"))
+	productID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if productID == "" || !isUUID(productID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid product id", nil)
 		return
@@ -517,7 +523,10 @@ func (s *Server) AdminDeleteProduct(c *gin.Context) {
 		return
 	}
 
-	productID := strings.TrimSpace(c.Param("id"))
+	productID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if productID == "" || !isUUID(productID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid product id", nil)
 		return
@@ -742,7 +751,10 @@ func (s *Server) AdminUpdateCategory(c *gin.Context) {
 		return
 	}
 
-	categoryID := strings.TrimSpace(c.Param("id"))
+	categoryID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if categoryID == "" || !isUUID(categoryID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid category id", nil)
 		return
@@ -851,7 +863,10 @@ func (s *Server) AdminDeleteCategory(c *gin.Context) {
 		return
 	}
 
-	categoryID := strings.TrimSpace(c.Param("id"))
+	categoryID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if categoryID == "" || !isUUID(categoryID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid category id", nil)
 		return
@@ -1006,7 +1021,10 @@ func (s *Server) AdminGetOrder(c *gin.Context) {
 		return
 	}
 
-	orderID := strings.TrimSpace(c.Param("id"))
+	orderID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if orderID == "" || !isUUID(orderID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid order id", nil)
 		return
@@ -1081,7 +1099,10 @@ func (s *Server) AdminUpdateOrderStatus(c *gin.Context) {
 		return
 	}
 
-	orderID := strings.TrimSpace(c.Param("id"))
+	orderID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if orderID == "" || !isUUID(orderID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid order id", nil)
 		return
@@ -1174,7 +1195,10 @@ func (s *Server) AdminMarkOrderPaid(c *gin.Context) {
 		return
 	}
 
-	orderID := strings.TrimSpace(c.Param("id"))
+	orderID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if orderID == "" || !isUUID(orderID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid order id", nil)
 		return
@@ -1572,7 +1596,10 @@ RETURNING id::text
 }
 
 func (s *Server) SuperUpdateShop(c *gin.Context) {
-	shopID := strings.TrimSpace(c.Param("id"))
+	shopID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if shopID == "" {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "shop id is required", nil)
 		return

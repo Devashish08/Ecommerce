@@ -250,7 +250,10 @@ func (s *Server) UpdateCartItem(c *gin.Context) {
 		return
 	}
 
-	itemID := strings.TrimSpace(c.Param("itemId"))
+	itemID, ok := requireUUIDParam(c, "itemId")
+	if !ok {
+		return
+	}
 	if itemID == "" || !isUUID(itemID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid itemId", nil)
 		return
@@ -331,7 +334,10 @@ func (s *Server) RemoveCartItem(c *gin.Context) {
 
 	ctx := c.Request.Context()
 
-	itemID := strings.TrimSpace(c.Param("itemId"))
+	itemID, ok := requireUUIDParam(c, "itemId")
+	if !ok {
+		return
+	}
 	if itemID == "" || !isUUID(itemID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid itemId", nil)
 		return
@@ -751,7 +757,10 @@ LIMIT 200
 }
 
 func (s *Server) GetOrder(c *gin.Context) {
-	orderID := strings.TrimSpace(c.Param("id"))
+	orderID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if orderID == "" || !isUUID(orderID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid order id", nil)
 		return
@@ -857,7 +866,10 @@ WHERE id = $2 AND user_id IS NULL
 }
 
 func (s *Server) CancelOrder(c *gin.Context) {
-	orderID := strings.TrimSpace(c.Param("id"))
+	orderID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if orderID == "" || !isUUID(orderID) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid order id", nil)
 		return
