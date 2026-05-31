@@ -1,0 +1,78 @@
+import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import AdminLayout from './layout';
+import { useAuthStore } from '@/store';
+import type { User } from '@/types';
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/admin',
+  useRouter: () => ({
+    push: vi.fn(),
+  }),
+}));
+
+const adminUser: User = {
+  id: 'user-1',
+  firebase_uid: 'firebase-1',
+  role: 'shop_admin',
+  preferred_language: 'en',
+  created_at: '',
+  updated_at: '',
+};
+
+const customerUser: User = {
+  ...adminUser,
+  role: 'customer',
+};
+
+describe('admin layout auth gate', () => {
+  afterEach(() => {
+    useAuthStore.setState({
+      user: null,
+      firebaseUser: null,
+      adminShops: [],
+      isAuthenticated: false,
+      isLoading: false,
+      error: null,
+    });
+  });
+
+  it('renders admin content for an authenticated shop admin', () => {
+    useAuthStore.setState({
+      user: adminUser,
+      firebaseUser: { uid: 'firebase-1' } as never,
+      adminShops: [{ id: 'shop-1', slug: 'main', name: 'Main Shop', role: 'admin' }],
+      isAuthenticated: true,
+      isLoading: false,
+      error: null,
+    });
+
+    render(
+      <AdminLayout>
+        <div>Admin dashboard content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getByText('Admin dashboard content')).toBeTruthy();
+  });
+
+  it('blocks authenticated non-admin users', () => {
+    useAuthStore.setState({
+      user: customerUser,
+      firebaseUser: { uid: 'firebase-1' } as never,
+      adminShops: [],
+      isAuthenticated: true,
+      isLoading: false,
+      error: null,
+    });
+
+    render(
+      <AdminLayout>
+        <div>Admin dashboard content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getByText("You don't have permission to access the admin panel.")).toBeTruthy();
+    expect(screen.queryByText('Admin dashboard content')).toBeNull();
+  });
+});

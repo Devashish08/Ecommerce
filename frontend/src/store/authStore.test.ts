@@ -12,7 +12,7 @@ vi.mock('@/lib/api', () => ({
 }));
 
 import { userApi } from '@/lib/api';
-import { logOut as firebaseLogout } from '@/lib/firebase';
+import { logOut as firebaseLogout, onAuthChange } from '@/lib/firebase';
 import { useAuthStore } from './authStore';
 
 const emptyAuthState = {
@@ -78,6 +78,41 @@ describe('auth store', () => {
     expect(useAuthStore.getState().adminShops).toEqual([{ id: 'shop-1', slug: 'main', name: 'Main Shop' }]);
   });
 
+  it('restores a logged-in user when global auth initializes', async () => {
+    let authCallback: ((user: unknown) => void | Promise<void>) | undefined;
+    const unsubscribe = vi.fn();
+    vi.mocked(onAuthChange).mockImplementation((callback) => {
+      authCallback = callback as (user: unknown) => void | Promise<void>;
+      return unsubscribe;
+    });
+    vi.mocked(userApi.verifyToken).mockResolvedValue({
+      success: true,
+      data: {
+        user: {
+          id: 'user-1',
+          firebase_uid: 'firebase-1',
+          role: 'shop_admin',
+          preferred_language: 'en',
+          created_at: '',
+          updated_at: '',
+        },
+        admin_shops: [{ id: 'shop-1', slug: 'main', name: 'Main Shop' }],
+      },
+      error: null,
+    });
+
+    const cleanup = useAuthStore.getState().initAuth();
+    await authCallback?.({ uid: 'firebase-1' });
+
+    expect(userApi.verifyToken).toHaveBeenCalled();
+    expect(useAuthStore.getState().isLoading).toBe(false);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(useAuthStore.getState().user?.role).toBe('shop_admin');
+
+    cleanup();
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
   it('clears auth state on logout', async () => {
     vi.mocked(firebaseLogout).mockResolvedValue(undefined);
     useAuthStore.setState({
@@ -100,4 +135,3 @@ describe('auth store', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
 });
-

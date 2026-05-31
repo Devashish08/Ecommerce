@@ -110,8 +110,8 @@ Acceptance:
 
 - [x] `/auth/login` renders instead of staying in loading state.
 - [x] `/account` redirects unauthenticated users to login.
-- [ ] Logged-in user survives refresh.
-- [ ] Admin gate still works.
+- [x] Logged-in user survives refresh.
+- [x] Admin gate still works.
 
 ### Normalize API Response Shapes
 
