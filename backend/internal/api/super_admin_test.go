@@ -1,0 +1,122 @@
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"ecommerce/backend/internal/auth"
+	"ecommerce/backend/internal/config"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/gin-gonic/gin"
+)
+
+const (
+	superAdminActorID = "00000000-0000-0000-0000-000000000001"
+	superAdminShopID  = "10000000-0000-0000-0000-000000000001"
+	superAdminUserID  = "20000000-0000-0000-0000-000000000001"
+)
+
+func TestSuperShopUserAssignmentDoesNotDowngradeSuperAdmin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name      string
+		action    string
+		setupMock func(sqlmock.Sqlmock)
+	}{
+		{
+			name:   "assign keeps super admin role",
+			action: "assign",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectExec("INSERT INTO shop_users").
+					WithArgs(superAdminShopID, superAdminUserID).
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectExec("WHERE id = \\$1 AND role != 'super_admin'").
+					WithArgs(superAdminUserID).
+					WillReturnResult(sqlmock.NewResult(0, 0))
+				mock.ExpectCommit()
+				expectAuditInsert(mock)
+			},
+		},
+		{
+			name:   "remove only downgrades shop admin users",
+			action: "remove",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectExec("DELETE FROM shop_users").
+					WithArgs(superAdminShopID, superAdminUserID).
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM shop_users").
+					WithArgs(superAdminUserID).
+					WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+				mock.ExpectExec("WHERE id = \\$1 AND role = 'shop_admin'").
+					WithArgs(superAdminUserID).
+					WillReturnResult(sqlmock.NewResult(0, 0))
+				mock.ExpectCommit()
+				expectAuditInsert(mock)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router, mock, cleanup := newSuperAdminRouter(t)
+			defer cleanup()
+			tt.setupMock(mock)
+
+			res := performSuperAdminJSONRequest(router, http.MethodPut, "/api/super-admin/shop-users", map[string]interface{}{
+				"shop_id": superAdminShopID,
+				"user_id": superAdminUserID,
+				"action":  tt.action,
+			})
+
+			if res.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d; body=%s", res.Code, http.StatusOK, res.Body.String())
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet expectations: %v", err)
+			}
+		})
+	}
+}
+
+func newSuperAdminRouter(t *testing.T) (*gin.Engine, sqlmock.Sqlmock, func()) {
+	t.Helper()
+
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+
+	router, err := NewRouter(RouterDeps{
+		Config: config.Config{CORSAllowOrigins: []string{"*"}},
+		DB:     db,
+		AuthService: fakeRouterAuthService{result: auth.VerifyTokenResult{
+			User: auth.User{ID: superAdminActorID, Role: "super_admin"},
+		}},
+	})
+	if err != nil {
+		_ = db.Close()
+		t.Fatalf("NewRouter: %v", err)
+	}
+
+	return router, mock, func() { _ = db.Close() }
+}
+
+func performSuperAdminJSONRequest(router http.Handler, method, path string, body map[string]interface{}) *httptest.ResponseRecorder {
+	var payload bytes.Buffer
+	_ = json.NewEncoder(&payload).Encode(body)
+
+	req := httptest.NewRequest(method, path, &payload)
+	req.Header.Set("Authorization", "Bearer test-token")
+	req.Header.Set("Content-Type", "application/json")
+
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+	return res
+}

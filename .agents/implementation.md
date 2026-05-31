@@ -287,7 +287,7 @@ Acceptance:
   - [ ] activate/deactivate shop,
   - [ ] user list,
   - [ ] assign/remove shop admin.
-- [ ] Ensure super-admin cannot accidentally lose the last super-admin account.
+- [x] Ensure super-admin cannot accidentally lose the last super-admin account.
 
 Acceptance:
 
