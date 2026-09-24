@@ -43,6 +43,9 @@ jobs:
       - name: Test launch readiness guards
         run: bash backend/scripts/test_verify_launch_readiness_guards.sh
 
+      - name: Test launch readiness success fixture
+        run: bash backend/scripts/test_verify_launch_readiness_success.sh
+
       - name: Build backend container
         run: docker build -f backend/Dockerfile -t ecommerce-api:ci .
 
