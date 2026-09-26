@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -54,7 +54,9 @@ export default function InquiriesPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedInquiry, setSelectedInquiry] = useState<Inquiry | null>(null);
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
-  const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
+  const [updatingStatusIds, setUpdatingStatusIds] = useState<Set<string>>(() => new Set());
+  const [dialogError, setDialogError] = useState<{ inquiryId: string; message: string } | null>(null);
+  const statusUpdateIds = useRef(new Set<string>());
 
   const fetchInquiries = async () => {
     setIsLoading(true);
@@ -77,28 +79,47 @@ export default function InquiriesPage() {
     fetchInquiries();
   }, []);
 
-  const handleStatusChange = async (inquiryId: string, newStatus: InquiryStatus) => {
-    setUpdatingStatus(inquiryId);
+  const handleStatusChange = async (inquiryId: string, newStatus: InquiryStatus): Promise<boolean> => {
+    if (statusUpdateIds.current.has(inquiryId)) return false;
+    statusUpdateIds.current.add(inquiryId);
+    setUpdatingStatusIds((current) => new Set(current).add(inquiryId));
     setError(null);
+    setDialogError(null);
 
     try {
       const response = await adminApi.updateInquiryStatus(inquiryId, newStatus);
       if (response.success && response.data) {
-        setInquiries(inquiries.map(inquiry =>
+        setInquiries((current) => current.map(inquiry =>
           inquiry.id === inquiryId ? { ...inquiry, status: newStatus } : inquiry
         ));
+        setSelectedInquiry((current) => current?.id === inquiryId
+          ? { ...current, status: newStatus }
+          : current);
+        return true;
       } else {
-        setError(response.error?.message || 'Failed to update status');
+        const message = response.error?.message || 'Failed to update status';
+        setError(message);
+        setDialogError({ inquiryId, message });
+        return false;
       }
     } catch {
-      setError('Failed to update status');
+      const message = 'Failed to update status';
+      setError(message);
+      setDialogError({ inquiryId, message });
+      return false;
     } finally {
-      setUpdatingStatus(null);
+      statusUpdateIds.current.delete(inquiryId);
+      setUpdatingStatusIds((current) => {
+        const next = new Set(current);
+        next.delete(inquiryId);
+        return next;
+      });
     }
   };
 
   const handleViewInquiry = (inquiry: Inquiry) => {
     setSelectedInquiry(inquiry);
+    setDialogError(null);
     setViewDialogOpen(true);
   };
 
@@ -259,8 +280,8 @@ export default function InquiriesPage() {
                     <TableCell>
                       <Select
                         value={inquiry.status}
-                        onValueChange={(value) => handleStatusChange(inquiry.id, value as InquiryStatus)}
-                        disabled={updatingStatus === inquiry.id}
+                        onValueChange={(value) => void handleStatusChange(inquiry.id, value as InquiryStatus)}
+                        disabled={updatingStatusIds.has(inquiry.id)}
                       >
                         <SelectTrigger className="w-32">
                           <SelectValue>
@@ -317,6 +338,11 @@ export default function InquiriesPage() {
           </DialogHeader>
           {selectedInquiry && (
             <div className="space-y-4">
+              {dialogError?.inquiryId === selectedInquiry.id && (
+                <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+                  {dialogError.message}
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">Name</label>
@@ -354,11 +380,11 @@ export default function InquiriesPage() {
               <div className="flex justify-between items-center pt-4 border-t">
                 <Select
                   value={selectedInquiry.status}
-                  onValueChange={(value) => {
-                    handleStatusChange(selectedInquiry.id, value as InquiryStatus);
-                    setSelectedInquiry({ ...selectedInquiry, status: value as InquiryStatus });
+                  onValueChange={async (value) => {
+                    const status = value as InquiryStatus;
+                    await handleStatusChange(selectedInquiry.id, status);
                   }}
-                  disabled={updatingStatus === selectedInquiry.id}
+                  disabled={updatingStatusIds.has(selectedInquiry.id)}
                 >
                   <SelectTrigger className="w-40">
                     <SelectValue placeholder="Update status" />
