@@ -18,9 +18,7 @@ import { AddressCard } from '@/components/account/AddressCard';
 import { AddressForm } from '@/components/account/AddressForm';
 import { MapPin, Plus, LogIn, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Address } from '@/types';
-
-type AddressFormData = Omit<Address, 'id' | 'user_id' | 'created_at' | 'updated_at'>;
+import type { Address, AddressInput } from '@/types';
 
 export default function AddressesPage() {
   const router = useRouter();
@@ -104,7 +102,11 @@ export default function AddressesPage() {
   // Handle set as default
   const handleSetDefault = async (address: Address) => {
     try {
-      const response = await userApi.updateAddress(address.id, { is_default: true });
+      const response = await userApi.updateAddress(address.id, {
+        name: address.name, phone: address.phone, address_line1: address.address_line1,
+        address_line2: address.address_line2, city: address.city, state: address.state,
+        pincode: address.pincode, is_default: true,
+      });
       if (response.success && response.data) {
         // Update local state - set this address as default, unset others
         setAddresses((prev) =>
@@ -124,7 +126,7 @@ export default function AddressesPage() {
   };
 
   // Handle form submit (add/edit)
-  const handleFormSubmit = async (data: AddressFormData) => {
+  const handleFormSubmit = async (data: AddressInput) => {
     try {
       if (editingAddress) {
         // Update existing address
@@ -151,15 +153,10 @@ export default function AddressesPage() {
         // Add new address
         const response = await userApi.addAddress(data);
         if (response.success && response.data) {
-          // If new address is default, update others
-          if (data.is_default) {
-            setAddresses((prev) =>
-              prev.map((a) => ({ ...a, is_default: false }))
-            );
-          }
-          setAddresses((prev) => [...prev, response.data!]);
           toast.success('Address added successfully');
           setIsDialogOpen(false);
+          // Creation returns only an ID; load normalized fields and the server's default choice.
+          await fetchAddresses();
         } else {
           toast.error(response.error?.message || 'Failed to add address');
         }

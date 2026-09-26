@@ -1,6 +1,6 @@
 import { getIdToken } from './firebase';
 import type {
-  ApiResponse, Shop, Category, Product, Cart, Order, User, Address, AdminCustomer,
+  ApiResponse, Shop, Category, Product, Cart, Order, User, Address, AddressInput, AdminCustomer,
   WishlistItem, Inquiry, PaginatedResponse, CreateOrderInput,
   CreateProductInput, UpdateProductInput, CreateCategoryInput,
   UpdateCategoryInput, OrderStatus, DashboardStats, VerifyTokenResponse
@@ -505,8 +505,14 @@ export const orderApi = {
 // User API endpoints
 export const userApi = {
   verifyToken: () => api.post<VerifyTokenResponse>('/auth/verify-token', {}, true),
-  getProfile: () => api.get<User>('/users/me', true),
-  updateProfile: (data: Partial<User>) => api.put<User>('/users/me', data, true),
+  getProfile: async (): Promise<ApiResponse<User>> => {
+    const response = await api.get<{ user: User }>('/users/me', true);
+    return { ...response, data: response.data?.user ?? null };
+  },
+  updateProfile: async (data: Partial<Pick<User, 'name' | 'email' | 'preferred_language'>>): Promise<ApiResponse<User>> => {
+    const response = await api.put<{ user: User }>('/users/me', data, true);
+    return { ...response, data: response.data?.user ?? null };
+  },
 
   getAddresses: async (): Promise<ApiResponse<Address[]>> => {
     const response = await api.get<{ addresses: Address[] }>('/users/me/addresses', true);
@@ -524,10 +530,12 @@ export const userApi = {
     };
   },
 
-  addAddress: (data: Omit<Address, 'id' | 'user_id' | 'created_at' | 'updated_at'>) =>
-    api.post<Address>('/users/me/addresses', data, true),
-  updateAddress: (id: string, data: Partial<Address>) =>
-    api.put<Address>(`/users/me/addresses/${id}`, data, true),
+  addAddress: (data: AddressInput) =>
+    api.post<Pick<Address, 'id'>>('/users/me/addresses', data, true),
+  updateAddress: async (id: string, data: AddressInput): Promise<ApiResponse<Address>> => {
+    const response = await api.put<{ address: Address }>(`/users/me/addresses/${id}`, data, true);
+    return { ...response, data: response.data?.address ?? null };
+  },
   deleteAddress: (id: string) => api.delete<void>(`/users/me/addresses/${id}`, true),
 };
 

@@ -136,6 +136,8 @@ export interface Address {
   updated_at: string;
 }
 
+export type AddressInput = Omit<Address, 'id' | 'created_at' | 'updated_at'>;
+
 // Shipping address for orders (subset of Address)
 export interface ShippingAddress {
   name: string;

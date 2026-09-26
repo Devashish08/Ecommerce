@@ -6,13 +6,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { isValidIndianPhone, isValidPincode } from '@/lib/utils';
-import type { Address } from '@/types';
-
-type AddressFormData = Omit<Address, 'id' | 'user_id' | 'created_at' | 'updated_at'>;
+import type { Address, AddressInput } from '@/types';
 
 interface AddressFormProps {
   initialData?: Address;
-  onSubmit: (data: AddressFormData) => Promise<void>;
+  onSubmit: (data: AddressInput) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -26,7 +24,7 @@ interface FormErrors {
 }
 
 export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProps) {
-  const [formData, setFormData] = useState<AddressFormData>({
+  const [formData, setFormData] = useState<AddressInput>({
     name: '',
     phone: '',
     address_line1: '',
@@ -110,7 +108,7 @@ export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProp
     }
   };
 
-  const handleInputChange = (field: keyof AddressFormData, value: string | boolean | undefined) => {
+  const handleInputChange = (field: keyof AddressInput, value: string | boolean | undefined) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     // Clear error when user starts typing
     if (errors[field as keyof FormErrors]) {

@@ -74,7 +74,7 @@ export default function ProfilePage() {
       };
 
       // Only include email if it's not a Google user
-      if (!isGoogleUser && formData.email) {
+      if (!isGoogleUser) {
         updateData.email = formData.email.trim();
       }
 
