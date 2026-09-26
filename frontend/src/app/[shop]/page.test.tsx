@@ -42,7 +42,11 @@ describe('shop homepage', () => {
   it('reflects pickup and delivery settings from the current shop', async () => {
     vi.mocked(shopApi.getProducts).mockResolvedValue({
       success: true,
-      data: { items: [], total: 0, page: 1, limit: 12, total_pages: 0 },
+      data: {
+        items: [],
+        pagination: { total: 0, page: 1, limit: 12, total_pages: 0 },
+      },
+      error: null,
     });
     useShopStore.setState({ currentShop: pickupOnlyShop, categories: [] });
 

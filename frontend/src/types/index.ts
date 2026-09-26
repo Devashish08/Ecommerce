@@ -16,7 +16,6 @@ export interface AdminShop {
   id: string;
   name: string;
   slug: string;
-  role: 'owner' | 'admin';
 }
 
 export interface VerifyTokenResponse {

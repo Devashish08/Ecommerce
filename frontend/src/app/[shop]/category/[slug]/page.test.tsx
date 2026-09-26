@@ -48,6 +48,7 @@ describe('category storefront page', () => {
         items: [],
         pagination: { page: 1, limit: 20, total: 0, total_pages: 0 },
       },
+      error: null,
     });
     useShopStore.setState({ currentShop: shop, categories: [category] });
 

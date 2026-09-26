@@ -44,7 +44,7 @@ describe('admin layout auth gate', () => {
     useAuthStore.setState({
       user: adminUser,
       firebaseUser: { uid: 'firebase-1' } as never,
-      adminShops: [{ id: 'shop-1', slug: 'main', name: 'Main Shop', role: 'admin' }],
+      adminShops: [{ id: 'shop-1', slug: 'main', name: 'Main Shop' }],
       isAuthenticated: true,
       isLoading: false,
       error: null,

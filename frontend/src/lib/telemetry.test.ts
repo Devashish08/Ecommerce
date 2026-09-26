@@ -21,7 +21,7 @@ describe('frontend telemetry', () => {
     expect(telemetry.message).toBe('Render failed');
     expect(telemetry.source).toBe('component');
     expect(telemetry.path).toBe('/main');
-    expect(telemetry.component_stack.length).toBeLessThanOrEqual(2000);
+    expect(telemetry.component_stack).toHaveLength(2000);
   });
 
   it('posts telemetry without throwing when transport succeeds', () => {
