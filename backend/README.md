@@ -30,12 +30,19 @@
 - If no UID is provided, the script creates placeholder dev users and public
   sample shop data only. Protected admin access requires the seeded Firebase UID
   to match the Firebase token UID.
+- Requires `python3` and `psql`. The script refuses production/unknown `ENV`
+  values and non-local database URLs before invoking `psql`. Only explicit
+  `postgres://` or `postgresql://` URLs to localhost, 127.0.0.1, or ::1 are
+  allowed; connection host/service overrides are rejected. Set
+  `ALLOW_UNSAFE_DEV_SEED=1` only to deliberately bypass this guard: seeding
+  overwrites sample shops, products, and user roles at the target.
 
 5) Promote the first production super admin:
 - After the Firebase user exists, run:
   - `FIREBASE_UID=<firebase-uid> EMAIL=<email> PHONE=<phone> NAME="Admin Name" ./backend/scripts/promote_super_admin.sh`
 - This command is idempotent and promotes the matching Firebase UID to
   `super_admin` without demoting any existing super admin.
+- SQL errors stop the script with a non-zero exit status.
 - V1 shop setup is API/script-driven: use the `/api/super-admin/*` endpoints
   with a super-admin token to create shops and assign shop admins.
 
@@ -52,6 +59,58 @@
   customer-visible status updates, admin product CRUD, and admin settings
   affecting checkout totals.
 - `DEV_AUTH_ENABLED=true` is rejected when `ENV=production`.
+
+## Authentication and request handling
+
+- `ENV` accepts only `development`, `test`, or `production` (case-insensitive).
+  An unset value warns and defaults to development; unknown values fail startup.
+- Firebase requires `FIREBASE_PROJECT_ID`. The verifier only uses public signing
+  keys to verify ID tokens and needs outbound HTTPS, but no ADC or service-account
+  JSON. It does not perform revocation checks or other authenticated Admin RPCs.
+  Adding such features requires a separate credentialed client.
+- Optional authentication is optional only when Authorization is absent. Invalid
+  tokens/headers return 401; verifier/database outages return 500. These failures
+  never continue as guest requests.
+- Request bodies are limited to 1 MiB regardless of Content-Type. The admin image
+  upload route retains its own 5 MiB file limit plus multipart overhead.
+- Client request IDs must match `[A-Za-z0-9-]{1,64}`; other values are replaced.
+  Production 5xx responses hide details; logs retain bounded, redacted causes
+  with the request ID. Do not put request bodies or customer records in errors.
+  Rate-limit alerts use `rate_limited` and warning severity, not paging severity.
+- Public product detail, list, search and category responses include `category_id`
+  (empty when absent). A missing SKU is returned as an empty string.
+
+## Client IP and reverse proxies
+
+By default no proxy is trusted, so forwarding headers cannot change the rate-limit
+key. Set `TRUSTED_PROXIES` to comma-separated CIDRs for controlled immediate
+proxies only; bare IPs and all-address `/0` ranges are rejected. Empty
+`TRUSTED_PLATFORM` uses X-Forwarded-For, parsed from right to left. Alternatives
+are `CF-Connecting-IP` and `X-Real-IP`; both still require a trusted peer CIDR.
+This deliberately avoids Gin's unchecked TrustedPlatform shortcut.
+See [Gin's proxy documentation](https://gin-gonic.com/en/docs/server-config/trusted-proxies/).
+
+- **VPS with Caddy:** for a same-host proxy use
+  `TRUSTED_PROXIES=127.0.0.1/32,::1/128` and empty `TRUSTED_PLATFORM`.
+  Firewall the API port from public access; it currently listens on all
+  interfaces. Caddy's `reverse_proxy` sets forwarding headers and ignores
+  untrusted incoming ones by default. Container deployments must instead trust
+  the controlled Caddy peer network, not all private networks.
+  [Caddy header behavior](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#headers).
+- **Cloudflare directly to origin:** use its maintained proxy CIDRs in
+  `TRUSTED_PROXIES`, and `TRUSTED_PLATFORM=CF-Connecting-IP`. Restrict origin
+  access to that path, keep the CIDRs updated, and account for any additional
+  proxy or Workers before enabling trust.
+  [Header rules](https://developers.cloudflare.com/fundamentals/reference/http-headers/),
+  [IP ranges](https://www.cloudflare.com/ips/).
+- **Cloud Run:** leave both empty until the chosen ingress path is verified.
+  This is safe against forged headers but groups rate limits by proxy peer,
+  so it is not yet a per-customer deployment configuration. We have not
+  established stable immediate-peer CIDRs for this app. Do not guess Google
+  CIDRs or trust `/0`. If using an external load balancer, restrict ingress to
+  that path and validate its complete forwarding chain before configuring
+  trust. This remains a hosting decision and deployment verification step.
+  [Cloud Run ingress controls](https://docs.cloud.google.com/run/docs/securing/ingress).
 
 ## API base
 - `http://localhost:${PORT}/api`

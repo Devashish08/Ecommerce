@@ -16,7 +16,7 @@ EMAIL="${EMAIL:-}"
 PHONE="${PHONE:-}"
 NAME="${NAME:-Super Admin}"
 
-psql "${DATABASE_URL}" \
+psql "${DATABASE_URL}" -v ON_ERROR_STOP=1 \
   -v firebase_uid="${FIREBASE_UID}" \
   -v email="${EMAIL}" \
   -v phone="${PHONE}" \

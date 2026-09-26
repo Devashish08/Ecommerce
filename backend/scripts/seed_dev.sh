@@ -7,6 +7,30 @@ if [[ -z "${DATABASE_URL:-}" ]]; then
   exit 1
 fi
 
+if [[ "${ALLOW_UNSAFE_DEV_SEED:-}" != "1" ]]; then
+  python3 - <<'PY'
+import os
+import sys
+from urllib.parse import parse_qs, urlsplit
+
+try:
+    target = urlsplit(os.environ["DATABASE_URL"])
+    safe = (
+        os.environ.get("ENV", "development").strip().lower() in ("", "development", "test")
+        and target.scheme in ("postgres", "postgresql")
+        and target.hostname in ("localhost", "127.0.0.1", "::1")
+        and not {key.lower() for key in parse_qs(target.query, keep_blank_values=True)}.intersection(
+            {"host", "hostaddr", "service", "servicefile"})
+        and not any(os.environ.get(key) for key in ("PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE"))
+    )
+except ValueError:
+    safe = False
+if not safe:
+    sys.exit("Refusing development seed outside a local development/test database. "
+             "Set ALLOW_UNSAFE_DEV_SEED=1 only to deliberately overwrite sample data there.")
+PY
+fi
+
 SUPER_ADMIN_FIREBASE_UID="${SUPER_ADMIN_FIREBASE_UID:-dev-super-admin}"
 SUPER_ADMIN_EMAIL="${SUPER_ADMIN_EMAIL:-super-admin@example.test}"
 SUPER_ADMIN_NAME="${SUPER_ADMIN_NAME:-Dev Super Admin}"
