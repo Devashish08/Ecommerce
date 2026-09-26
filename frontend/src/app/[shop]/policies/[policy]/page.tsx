@@ -7,12 +7,12 @@ interface PolicyPageProps {
 }
 
 export default async function PolicyPage({ params }: PolicyPageProps) {
-  const { shop, policy } = await params;
+  const { policy } = await params;
 
   if (!isPolicyKey(policy)) {
     notFound();
   }
   const content = policyContent[policy];
 
-  return <PolicyDocument content={content} scopeLabel={`/${shop}`} />;
+  return <PolicyDocument content={content} />;
 }

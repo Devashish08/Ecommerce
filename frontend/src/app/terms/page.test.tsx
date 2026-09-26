@@ -7,7 +7,7 @@ describe('terms page', () => {
     render(<TermsPage />);
 
     expect(screen.getByRole('heading', { name: 'Terms of Service' })).toBeTruthy();
-    expect(screen.getByText('ShopEase')).toBeTruthy();
+    expect(screen.queryByText('ShopEase')).toBeNull();
     expect(screen.getByText('Cancellations')).toBeTruthy();
   });
 });

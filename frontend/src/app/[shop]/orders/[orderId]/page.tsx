@@ -46,6 +46,17 @@ const statusConfig: Record<OrderStatus, { label: string; variant: 'default' | 's
   cancelled: { label: 'Cancelled', variant: 'destructive', color: 'text-red-600' },
 };
 
+const statusHeadings: Record<OrderStatus, string> = {
+  pending: 'Order Placed',
+  confirmed: 'Order Confirmed',
+  processing: 'Order Being Prepared',
+  ready: 'Ready for Pickup',
+  shipped: 'Order Shipped',
+  out_for_delivery: 'Out for Delivery',
+  delivered: 'Order Delivered',
+  cancelled: 'Order Cancelled',
+};
+
 export default function OrderConfirmationPage({ params }: OrderConfirmationPageProps) {
   const { shop: shopSlug, orderId } = use(params);
   const router = useRouter();
@@ -151,7 +162,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
           <CheckCircle className="h-8 w-8 text-green-600" />
         </div>
         <h1 className="text-2xl md:text-3xl font-bold">
-          {order.status === 'cancelled' ? 'Order Cancelled' : 'Order Confirmed!'}
+          {statusHeadings[order.status]}
         </h1>
         <p className="text-muted-foreground mt-2">
           Order #{order.order_number}
@@ -173,7 +184,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
                   Track Order
                 </CardTitle>
                 <CardDescription>
-                  Follow your order status in real-time
+                  Current order status. Refresh this page for updates.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -315,7 +326,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
               </CardHeader>
               <CardContent>
                 <p className="text-muted-foreground">
-                  Your order will be ready for pickup at the store. We will notify you when it is ready.
+                  Check the order status above. Collect your order when it is marked Ready for Pickup. Contact the shop if you need help.
                 </p>
               </CardContent>
             </Card>

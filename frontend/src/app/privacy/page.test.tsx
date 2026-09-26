@@ -7,7 +7,7 @@ describe('privacy page', () => {
     render(<PrivacyPage />);
 
     expect(screen.getByRole('heading', { name: 'Privacy Policy' })).toBeTruthy();
-    expect(screen.getByText('ShopEase')).toBeTruthy();
-    expect(screen.getByText('Retention and Deletion')).toBeTruthy();
+    expect(screen.queryByText('ShopEase')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Questions and Corrections' })).toBeTruthy();
   });
 });

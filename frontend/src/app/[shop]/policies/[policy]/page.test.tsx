@@ -11,7 +11,7 @@ describe('policy route', () => {
     render(element);
 
     expect(screen.getByRole('heading', { name: 'Privacy Policy' })).toBeTruthy();
-    expect(screen.getByText('/main')).toBeTruthy();
-    expect(screen.getByText('Retention and Deletion')).toBeTruthy();
+    expect(screen.queryByText('/main')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Questions and Corrections' })).toBeTruthy();
   });
 });

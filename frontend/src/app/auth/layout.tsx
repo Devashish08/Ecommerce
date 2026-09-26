@@ -14,7 +14,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
         className="flex items-center gap-2 mb-8 text-2xl font-bold text-primary hover:opacity-80 transition-opacity"
       >
         <Store className="size-8" />
-        <span>ShopEase</span>
+        <span>Browse shops</span>
       </Link>
 
       {/* Auth Card Container */}
