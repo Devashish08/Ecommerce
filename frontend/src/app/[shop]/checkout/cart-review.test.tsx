@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import CheckoutPage from './page';
 import { useAuthStore, useCartStore, useShopStore } from '@/store';
-import type { Cart, Shop } from '@/types';
+import type { Cart, Shop, User } from '@/types';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, back: vi.fn() }) }));
@@ -13,10 +13,12 @@ const shop: Shop = { id: 'shop-1', name: 'Test Shop', slug: 'main', is_active: t
   settings: { pickup_enabled: true, delivery_enabled: false }, created_at: '', updated_at: '' };
 const cart: Cart = { id: 'cart-1', subtotal: 1000, items: [{ id: 'item-1', quantity: 1, line_total: 1000,
   product: { id: 'product-1', name: 'Widget', slug: 'widget', price: 1000, images: [], stock: 10 } }] };
+const user: User = { id: 'user-1', firebase_uid: 'customer', name: 'Customer',
+  phone: '9876543210', role: 'customer', preferred_language: 'en', created_at: '', updated_at: '' };
 const ok = (data: unknown) => ({ ok: true, status: 200, json: async () => ({ success: true, data, error: null }) });
 
 beforeEach(() => {
-  useAuthStore.setState({ firebaseUser: { uid: 'customer' } as never, isAuthenticated: true, isLoading: false });
+  useAuthStore.setState({ user, firebaseUser: { uid: 'customer' } as never, isAuthenticated: true, isLoading: false });
   useShopStore.setState({ currentShop: shop, isLoading: false, error: null });
   useCartStore.setState({ shopSlug: 'main', isLoading: false, isSyncing: false, error: null });
   useCartStore.getState()._syncFromBackend(cart);

@@ -152,8 +152,6 @@ export default function OrdersPage({ params }: OrdersPageProps) {
       <div className="space-y-4">
         {orders.map((order) => {
           const statusInfo = statusConfig[order.status];
-          const firstItem = order.items?.[0];
-          const remainingItems = (order.items?.length ?? 1) - 1;
 
           return (
             <Card key={order.id} className="overflow-hidden hover:shadow-md transition-shadow">
@@ -162,13 +160,7 @@ export default function OrdersPage({ params }: OrdersPageProps) {
                   {/* Order Image Preview */}
                   <div className="flex-shrink-0">
                     <div className="relative w-20 h-20 rounded-lg overflow-hidden bg-muted">
-                      {firstItem ? (
-                        <div className="w-full h-full flex items-center justify-center bg-muted">
-                          <Package className="h-8 w-8 text-muted-foreground" />
-                        </div>
-                      ) : (
-                        <Package className="h-8 w-8 text-muted-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
-                      )}
+                      <Package className="h-8 w-8 text-muted-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
                     </div>
                   </div>
 
@@ -192,8 +184,7 @@ export default function OrdersPage({ params }: OrdersPageProps) {
                     {/* Order Items Summary */}
                     <div className="mt-2">
                       <p className="text-sm text-muted-foreground line-clamp-1">
-                        {firstItem?.product_name}
-                        {remainingItems > 0 && ` and ${remainingItems} more ${remainingItems === 1 ? 'item' : 'items'}`}
+                        {order.item_count ?? 0} {(order.item_count ?? 0) === 1 ? 'item' : 'items'}
                       </p>
                     </div>
 

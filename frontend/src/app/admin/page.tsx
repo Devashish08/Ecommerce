@@ -255,7 +255,13 @@ export default function AdminDashboardPage() {
                         </Link>
                       </TableCell>
                       <TableCell>
-                        {order.guest_name || 'Customer'}
+                        <span className="font-medium">{order.customer_name || order.guest_name || 'Customer'}</span>
+                        {order.customer_phone && (
+                          <span className="block text-xs text-muted-foreground">{order.customer_phone}</span>
+                        )}
+                        {order.customer_email && (
+                          <span className="block text-xs text-muted-foreground">{order.customer_email}</span>
+                        )}
                       </TableCell>
                       <TableCell>
                         <Badge variant={orderStatusColors[order.status] || 'secondary'}>

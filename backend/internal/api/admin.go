@@ -34,13 +34,13 @@ func (s *Server) AdminDashboard(c *gin.Context) {
 	var ordersToday, revenueToday, pending, ordersThisWeek, ordersThisMonth, revenueThisWeek, revenueThisMonth int
 	if err := s.deps.DB.QueryRowContext(ctx, `
 SELECT
-  COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE)::int,
-  COALESCE(SUM(total) FILTER (WHERE created_at >= CURRENT_DATE AND status <> 'cancelled'), 0)::int,
+  COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int,
+  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata' AND status <> 'cancelled'), 0)::int,
   COUNT(*) FILTER (WHERE status IN ('pending', 'confirmed', 'processing'))::int,
-  COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('week', NOW()))::int,
-  COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('month', NOW()))::int,
-  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('week', NOW()) AND status <> 'cancelled'), 0)::int,
-  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('month', NOW()) AND status <> 'cancelled'), 0)::int
+  COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('week', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int,
+  COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('month', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int,
+  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('week', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata' AND status <> 'cancelled'), 0)::int,
+  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('month', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata' AND status <> 'cancelled'), 0)::int
 FROM orders
 WHERE shop_id = $1
 `, shopID).Scan(&ordersToday, &revenueToday, &pending, &ordersThisWeek, &ordersThisMonth, &revenueThisWeek, &revenueThisMonth); err != nil {
@@ -110,7 +110,7 @@ SELECT ((
 func (s *Server) adminDashboardRecentOrders(ctx context.Context, shopID string) ([]gin.H, error) {
 	rows, err := s.deps.DB.QueryContext(ctx, `
 SELECT o.id::text, o.order_number, o.status, o.total, o.payment_method, o.payment_status, o.delivery_method,
-       COALESCE(o.guest_name, ''), COALESCE(o.guest_phone, ''), o.created_at::text,
+       COALESCE(o.guest_name, ''), COALESCE(o.guest_phone, ''), o.created_at,
        `+orderCustomerColumns+`
 FROM orders o
 LEFT JOIN users u ON u.id = o.user_id
@@ -125,8 +125,9 @@ LIMIT 5
 
 	out := make([]gin.H, 0)
 	for rows.Next() {
-		var id, orderNumber, status, paymentMethod, paymentStatus, deliveryMethod, guestName, guestPhone, createdAt string
+		var id, orderNumber, status, paymentMethod, paymentStatus, deliveryMethod, guestName, guestPhone string
 		var customerName, customerPhone, customerEmail string
+		var createdAt time.Time
 		var total int
 		if err := rows.Scan(&id, &orderNumber, &status, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &guestName, &guestPhone, &createdAt, &customerName, &customerPhone, &customerEmail); err != nil {
 			return nil, err
@@ -147,7 +148,7 @@ LIMIT 5
 			"customer_name":   customerName,
 			"customer_phone":  customerPhone,
 			"customer_email":  customerEmail,
-			"created_at":      createdAt,
+			"created_at":      createdAt.UTC().Format(time.RFC3339),
 		})
 	}
 	if err := rows.Err(); err != nil {
@@ -1129,7 +1130,7 @@ func (s *Server) AdminListOrders(c *gin.Context) {
 			return
 		}
 		args = append(args, startDate)
-		where = append(where, fmt.Sprintf("o.created_at >= $%d::date", len(args)))
+		where = append(where, fmt.Sprintf("o.created_at >= $%d::date::timestamp AT TIME ZONE 'Asia/Kolkata'", len(args)))
 	}
 
 	if endDate != "" {
@@ -1138,7 +1139,7 @@ func (s *Server) AdminListOrders(c *gin.Context) {
 			return
 		}
 		args = append(args, endDate)
-		where = append(where, fmt.Sprintf("o.created_at < ($%d::date + INTERVAL '1 day')", len(args)))
+		where = append(where, fmt.Sprintf("o.created_at < ($%d::date + INTERVAL '1 day') AT TIME ZONE 'Asia/Kolkata'", len(args)))
 	}
 
 	whereSQL := strings.Join(where, " AND ")
@@ -1155,7 +1156,9 @@ func (s *Server) AdminListOrders(c *gin.Context) {
 	offsetPlaceholder := fmt.Sprintf("$%d", len(queryArgs))
 	query := fmt.Sprintf(`
 SELECT o.id::text, o.order_number, o.status, o.total, o.payment_method, o.payment_status, o.delivery_method,
-       COALESCE(o.guest_name, ''), COALESCE(o.guest_phone, ''), o.created_at::text,
+       COALESCE(o.guest_name, ''), COALESCE(o.guest_phone, ''),
+       COALESCE((SELECT SUM(oi.quantity)::int FROM order_items oi WHERE oi.order_id = o.id), 0) AS item_count,
+       o.created_at,
        `+orderCustomerColumns+`
 FROM orders o
 LEFT JOIN users u ON u.id = o.user_id
@@ -1184,19 +1187,22 @@ LIMIT %s OFFSET %s
 		CustomerName   string `json:"customer_name"`
 		CustomerPhone  string `json:"customer_phone"`
 		CustomerEmail  string `json:"customer_email"`
+		ItemCount      int    `json:"item_count"`
 		CreatedAt      string `json:"created_at"`
 	}
 
 	out := make([]order, 0)
 	for rows.Next() {
 		var o order
-		if err := rows.Scan(&o.ID, &o.OrderNumber, &o.Status, &o.Total, &o.PaymentMethod, &o.PaymentStatus, &o.DeliveryMethod, &o.GuestName, &o.GuestPhone, &o.CreatedAt, &o.CustomerName, &o.CustomerPhone, &o.CustomerEmail); err != nil {
+		var createdAt time.Time
+		if err := rows.Scan(&o.ID, &o.OrderNumber, &o.Status, &o.Total, &o.PaymentMethod, &o.PaymentStatus, &o.DeliveryMethod, &o.GuestName, &o.GuestPhone, &o.ItemCount, &createdAt, &o.CustomerName, &o.CustomerPhone, &o.CustomerEmail); err != nil {
 			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan order", map[string]interface{}{"error": err.Error()})
 			return
 		}
 		if normalized, ok := normalizeIndianMobile10(o.CustomerPhone); ok {
 			o.CustomerPhone = normalized
 		}
+		o.CreatedAt = createdAt.UTC().Format(time.RFC3339)
 		out = append(out, o)
 	}
 	if err := rows.Err(); err != nil {
@@ -1243,7 +1249,7 @@ SELECT
   o.payment_method, o.payment_status, o.delivery_method,
   COALESCE(o.shipping_address::text, ''), COALESCE(o.notes, ''),
   COALESCE(o.guest_name, ''), COALESCE(o.guest_phone, ''),
-  o.created_at::text,
+  o.created_at,
   `+orderCustomerColumns+`
 FROM orders o
 LEFT JOIN users u ON u.id = o.user_id
@@ -1254,8 +1260,9 @@ LIMIT 1
 	var (
 		orderNumber, status, paymentMethod, paymentStatus, deliveryMethod string
 		subtotal, discount, deliveryCharge, total                         int
-		shippingAddressText, notes, guestName, guestPhone, createdAt      string
+		shippingAddressText, notes, guestName, guestPhone                 string
 		customerName, customerPhone, customerEmail                        string
+		createdAt                                                         time.Time
 	)
 	if err := row.Scan(&orderID, &orderNumber, &status, &subtotal, &discount, &deliveryCharge, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &shippingAddressText, &notes, &guestName, &guestPhone, &createdAt, &customerName, &customerPhone, &customerEmail); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -1299,7 +1306,7 @@ LIMIT 1
 		"customer_phone":   customerPhone,
 		"customer_email":   customerEmail,
 		"items":            items,
-		"created_at":       createdAt,
+		"created_at":       createdAt.UTC().Format(time.RFC3339),
 	})
 }
 

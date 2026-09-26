@@ -40,16 +40,7 @@ const order: Order = {
   payment_method: 'cod',
   payment_status: 'pending',
   delivery_method: 'pickup',
-  items: [
-    {
-      id: 'item-1',
-      product_id: 'product-1',
-      product_name: 'Widget',
-      quantity: 1,
-      price: 2000,
-      total: 2000,
-    },
-  ],
+  item_count: 3,
   shop: { slug: 'main', name: 'Main Shop' },
   created_at: '2026-05-31T00:00:00Z',
 };
@@ -101,6 +92,7 @@ describe('shop order history', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
 
     expect(await screen.findByText('Order #000007')).toBeTruthy();
+    expect(screen.getByText('3 items')).toBeTruthy();
     expect(orderApi.getOrders).toHaveBeenCalledTimes(2);
   });
 });

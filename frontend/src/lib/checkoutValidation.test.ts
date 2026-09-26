@@ -41,6 +41,21 @@ describe('validateCheckoutForm', () => {
     }));
   });
 
+  it('requires authenticated pickup contact details', () => {
+    expect(validateCheckoutForm({
+      ...validInput,
+      isAuthenticated: true,
+      orderType: 'pickup',
+      guestName: '',
+      guestPhone: '',
+      contactName: '',
+      contactPhone: '123',
+    })).toEqual(expect.objectContaining({
+      contactName: 'Name is required',
+      contactPhone: 'Enter a valid 10-digit phone number',
+    }));
+  });
+
   it('rejects unserviceable delivery pincodes', () => {
     expect(validateCheckoutForm({
       ...validInput,

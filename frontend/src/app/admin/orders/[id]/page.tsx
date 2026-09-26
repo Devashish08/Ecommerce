@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -24,6 +23,11 @@ import { OrderStatusBadge } from '@/components/admin/OrderStatusBadge';
 import { OrderStatusSelect } from '@/components/admin/OrderStatusSelect';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { adminApi } from '@/lib/api';
+import {
+  formatOrderDateIST,
+  formatOrderDateTimeIST,
+  formatOrderTimeIST,
+} from '@/lib/orderDate';
 import { formatPrice } from '@/lib/utils';
 import type { Order, OrderStatus } from '@/types';
 import {
@@ -113,8 +117,8 @@ export default function AdminOrderDetailPage() {
     return null;
   }
 
-  const customerName = order.guest_name || 'Registered User';
-  const customerPhone = order.guest_phone || '';
+  const customerName = order.customer_name || order.guest_name || 'Registered User';
+  const customerPhone = order.customer_phone || order.guest_phone || '';
 
   return (
     <div className="space-y-6 print:space-y-4">
@@ -131,7 +135,7 @@ export default function AdminOrderDetailPage() {
           <div>
             <h1 className="text-2xl font-bold">Order {order.order_number}</h1>
             <p className="text-sm text-muted-foreground">
-              Created on {format(new Date(order.created_at), 'dd MMM yyyy, hh:mm a')}
+              Created on {formatOrderDateTimeIST(order.created_at)}
             </p>
           </div>
         </div>
@@ -147,7 +151,7 @@ export default function AdminOrderDetailPage() {
       <div className="hidden print:block">
         <h1 className="text-xl font-bold">Order {order.order_number}</h1>
         <p className="text-sm">
-          Date: {format(new Date(order.created_at), 'dd MMM yyyy, hh:mm a')}
+          Date: {formatOrderDateTimeIST(order.created_at)}
         </p>
       </div>
 
@@ -168,10 +172,10 @@ export default function AdminOrderDetailPage() {
             <div>
               <p className="text-sm text-muted-foreground">Order Date</p>
               <p className="font-medium">
-                {format(new Date(order.created_at), 'dd MMM yyyy')}
+                {formatOrderDateIST(order.created_at)}
               </p>
               <p className="text-sm text-muted-foreground">
-                {format(new Date(order.created_at), 'hh:mm a')}
+                {formatOrderTimeIST(order.created_at)}
               </p>
             </div>
             <div>
@@ -232,12 +236,12 @@ export default function AdminOrderDetailPage() {
                 </div>
               </div>
             )}
-            {order.shipping_address && (
+            {order.customer_email && (
               <div className="flex items-start gap-2">
                 <Mail className="h-4 w-4 text-muted-foreground mt-0.5" />
                 <div>
                   <p className="text-sm text-muted-foreground">Email</p>
-                  <p className="font-medium">-</p>
+                  <p className="font-medium">{order.customer_email}</p>
                 </div>
               </div>
             )}

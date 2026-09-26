@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"ecommerce/backend/internal/auth"
 	"ecommerce/backend/internal/config"
@@ -28,7 +29,7 @@ func TestAdminDashboardIncludesOperationalMetrics(t *testing.T) {
 	metricsForTest(metrics, "/api/shops/:slug/orders", http.MethodPost, http.StatusBadRequest)
 
 	expectUploadShopAdmin(mock)
-	mock.ExpectQuery("COUNT\\(\\*\\) FILTER").
+	mock.ExpectQuery("(?s)COUNT\\(\\*\\) FILTER.*Asia/Kolkata").
 		WithArgs("10000000-0000-0000-0000-000000000001").
 		WillReturnRows(sqlmock.NewRows([]string{
 			"orders_today", "revenue_today", "pending_orders", "orders_this_week",
@@ -45,7 +46,7 @@ func TestAdminDashboardIncludesOperationalMetrics(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{
 			"id", "order_number", "status", "total", "payment_method", "payment_status", "delivery_method",
 			"guest_name", "guest_phone", "created_at", "customer_name", "customer_phone", "customer_email",
-		}).AddRow("50000000-0000-0000-0000-000000000001", "GG-0001", "pending", 15000, "cod", "pending", "delivery", "Dev Customer", "9876543210", "2026-05-31 10:00:00+00", "Dev Customer", "9876543210", ""))
+		}).AddRow("50000000-0000-0000-0000-000000000001", "GG-0001", "pending", 15000, "cod", "pending", "delivery", "Dev Customer", "9876543210", time.Date(2026, 5, 31, 10, 0, 0, 0, time.UTC), "Dev Customer", "9876543210", ""))
 	mock.ExpectQuery("ORDER BY stock ASC").
 		WithArgs("10000000-0000-0000-0000-000000000001").
 		WillReturnRows(sqlmock.NewRows([]string{
@@ -90,13 +91,15 @@ func TestAdminDashboardIncludesOperationalMetrics(t *testing.T) {
 
 	var out struct {
 		Data struct {
-			OrdersToday      int           `json:"orders_today"`
-			RevenueToday     int           `json:"revenue_today"`
-			OrdersThisWeek   int           `json:"orders_this_week"`
-			RevenueThisMonth int           `json:"revenue_this_month"`
-			TotalProducts    int           `json:"total_products"`
-			TotalCustomers   int           `json:"total_customers"`
-			RecentOrders     []interface{} `json:"recent_orders"`
+			OrdersToday      int `json:"orders_today"`
+			RevenueToday     int `json:"revenue_today"`
+			OrdersThisWeek   int `json:"orders_this_week"`
+			RevenueThisMonth int `json:"revenue_this_month"`
+			TotalProducts    int `json:"total_products"`
+			TotalCustomers   int `json:"total_customers"`
+			RecentOrders     []struct {
+				CreatedAt string `json:"created_at"`
+			} `json:"recent_orders"`
 			LowStockProducts []interface{} `json:"low_stock_products"`
 		} `json:"data"`
 	}
@@ -111,6 +114,9 @@ func TestAdminDashboardIncludesOperationalMetrics(t *testing.T) {
 	}
 	if len(out.Data.RecentOrders) != 1 || len(out.Data.LowStockProducts) != 1 {
 		t.Fatalf("expected recent order and low stock product in dashboard: %+v", out.Data)
+	}
+	if out.Data.RecentOrders[0].CreatedAt != "2026-05-31T10:00:00Z" {
+		t.Fatalf("recent order created_at = %q", out.Data.RecentOrders[0].CreatedAt)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)

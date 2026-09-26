@@ -744,7 +744,9 @@ func (s *Server) ListMyOrders(c *gin.Context) {
 
 	rows, err := s.deps.DB.QueryContext(c.Request.Context(), `
 SELECT
-  o.id::text, o.order_number, o.status, o.total, o.payment_method, o.payment_status, o.delivery_method, o.created_at::text,
+  o.id::text, o.order_number, o.status, o.total, o.payment_method, o.payment_status, o.delivery_method,
+  COALESCE((SELECT SUM(oi.quantity)::int FROM order_items oi WHERE oi.order_id = o.id), 0) AS item_count,
+  o.created_at,
   s.slug, s.name
 FROM orders o
 JOIN shops s ON s.id = o.shop_id
@@ -766,6 +768,7 @@ LIMIT 200
 		PaymentMethod  string `json:"payment_method"`
 		PaymentStatus  string `json:"payment_status"`
 		DeliveryMethod string `json:"delivery_method"`
+		ItemCount      int    `json:"item_count"`
 		CreatedAt      string `json:"created_at"`
 		Shop           gin.H  `json:"shop"`
 	}
@@ -774,10 +777,12 @@ LIMIT 200
 	for rows.Next() {
 		var item orderListItem
 		var shopSlug, shopName string
-		if err := rows.Scan(&item.ID, &item.OrderNumber, &item.Status, &item.Total, &item.PaymentMethod, &item.PaymentStatus, &item.DeliveryMethod, &item.CreatedAt, &shopSlug, &shopName); err != nil {
+		var createdAt time.Time
+		if err := rows.Scan(&item.ID, &item.OrderNumber, &item.Status, &item.Total, &item.PaymentMethod, &item.PaymentStatus, &item.DeliveryMethod, &item.ItemCount, &createdAt, &shopSlug, &shopName); err != nil {
 			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan order", map[string]interface{}{"error": err.Error()})
 			return
 		}
+		item.CreatedAt = createdAt.UTC().Format(time.RFC3339)
 		item.Shop = gin.H{"slug": shopSlug, "name": shopName}
 		out = append(out, item)
 	}
@@ -816,7 +821,7 @@ SELECT
   COALESCE(o.shipping_address::text, ''), COALESCE(o.notes, ''),
   COALESCE(o.guest_name, ''), COALESCE(o.guest_phone, ''),
   COALESCE(o.guest_access_token_hash, ''),
-  COALESCE(o.user_id::text, ''), o.created_at::text
+  COALESCE(o.user_id::text, ''), o.created_at
 FROM orders o
 WHERE o.id = $1
 LIMIT 1
@@ -827,7 +832,8 @@ LIMIT 1
 		subtotal, discount, deliveryCharge, total                 int
 		paymentMethod, paymentStatus, deliveryMethod              string
 		shippingAddressText, notes, gName, gPhone, guestTokenHash string
-		userID, createdAt                                         string
+		userID                                                    string
+		createdAt                                                 time.Time
 	)
 	if err := row.Scan(&orderID, &shopID, &orderNumber, &status, &subtotal, &discount, &deliveryCharge, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &shippingAddressText, &notes, &gName, &gPhone, &guestTokenHash, &userID, &createdAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -894,7 +900,7 @@ WHERE id = $2 AND user_id IS NULL
 		"guest_name":       gName,
 		"guest_phone":      gPhone,
 		"items":            items,
-		"created_at":       createdAt,
+		"created_at":       createdAt.UTC().Format(time.RFC3339),
 	})
 }
 

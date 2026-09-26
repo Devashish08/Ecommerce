@@ -59,7 +59,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const cartItems = useCartItems();
   const cartSubtotal = useCartSubtotal();
   const { initCart, resetCart, isLoading: cartLoading, isSyncing, error: cartError, notice } = useCartStore();
-  const { isAuthenticated, isLoading: authLoading } = useAuthStore();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuthStore();
   const { currentShop } = useShopStore();
 
   // Form state
@@ -69,6 +69,8 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const [orderNotes, setOrderNotes] = useState('');
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
   const [continueAsGuest, setContinueAsGuest] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
@@ -81,6 +83,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
   const submitting = useRef(false);
+  const contactOwner = useRef<string | null | undefined>(undefined);
 
   // Shop settings
   const pickupEnabled = currentShop?.settings?.pickup_enabled === true;
@@ -107,28 +110,43 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   }, [orderType]);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setSavedAddresses([]);
-      setSelectedAddressId('');
-      return;
+    let cancelled = false;
+    setSavedAddresses([]);
+    setSelectedAddressId('');
+    setShippingAddress({ ...initialShippingAddress });
+    if (!isAuthenticated || !user?.id) {
+      setIsLoadingAddresses(false);
+      return () => { cancelled = true; };
     }
 
     const loadAddresses = async () => {
       setIsLoadingAddresses(true);
       try {
         const response = await userApi.getAddresses();
+        if (cancelled) return;
         if (response.success && response.data) {
           setSavedAddresses(response.data);
+        } else {
+          toast.error(response.error?.message || 'Failed to load saved addresses');
         }
       } catch {
-        toast.error('Failed to load saved addresses');
+        if (!cancelled) toast.error('Failed to load saved addresses');
       } finally {
-        setIsLoadingAddresses(false);
+        if (!cancelled) setIsLoadingAddresses(false);
       }
     };
 
     loadAddresses();
-  }, [isAuthenticated]);
+    return () => { cancelled = true; };
+  }, [isAuthenticated, user?.id]);
+
+  useEffect(() => {
+    const userID = isAuthenticated ? user?.id : null;
+    if (contactOwner.current === userID) return;
+    contactOwner.current = userID;
+    setContactName(user?.name || '');
+    setContactPhone(user?.phone || '');
+  }, [isAuthenticated, user?.id, user?.name, user?.phone]);
 
   // Calculate delivery fee
   const calculateDeliveryFee = (subtotal = cartSubtotal, settings = currentShop?.settings): number => {
@@ -171,6 +189,8 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
       state: address.state || '',
       pincode: address.pincode,
     });
+    setContactName(current => current || address.name);
+    setContactPhone(current => current || address.phone);
     setFormErrors(prev => ({
       ...prev,
       name: undefined,
@@ -197,6 +217,8 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
       orderType,
       guestName,
       guestPhone,
+      contactName,
+      contactPhone,
       shippingAddress,
       serviceablePincodes: currentShop?.settings?.serviceable_pincodes || [],
     });
@@ -263,6 +285,11 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
           state: shippingAddress.state || undefined,
           pincode: shippingAddress.pincode,
         };
+      }
+
+      if (isAuthenticated) {
+        orderData.contact_name = contactName;
+        orderData.contact_phone = contactPhone;
       }
 
       // Add guest info if not authenticated
@@ -413,6 +440,51 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
       <div className="grid lg:grid-cols-3 gap-8">
         {/* Main Form */}
         <div className="lg:col-span-2 space-y-6">
+          {isAuthenticated && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Contact Details</CardTitle>
+                <CardDescription>
+                  We&apos;ll use these details if we need to contact you about this order.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="contactName">Contact name</Label>
+                  <Input
+                    id="contactName"
+                    value={contactName}
+                    onChange={(event) => {
+                      setContactName(event.target.value);
+                      setFormErrors(current => ({ ...current, contactName: undefined }));
+                    }}
+                    className={formErrors.contactName ? 'border-destructive' : ''}
+                  />
+                  {formErrors.contactName && (
+                    <p className="text-sm text-destructive">{formErrors.contactName}</p>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="contactPhone">Contact phone</Label>
+                  <Input
+                    id="contactPhone"
+                    type="tel"
+                    placeholder="10-digit phone number"
+                    value={contactPhone}
+                    onChange={(event) => {
+                      setContactPhone(event.target.value);
+                      setFormErrors(current => ({ ...current, contactPhone: undefined }));
+                    }}
+                    className={formErrors.contactPhone ? 'border-destructive' : ''}
+                  />
+                  {formErrors.contactPhone && (
+                    <p className="text-sm text-destructive">{formErrors.contactPhone}</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Guest Info (if not authenticated) */}
           {!isAuthenticated && continueAsGuest && (
             <Card>
@@ -426,73 +498,6 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {isAuthenticated && (
-                  <div className="space-y-3 rounded-lg border p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="font-medium">Saved Addresses</p>
-                        <p className="text-sm text-muted-foreground">
-                          Select an address or enter a new one below.
-                        </p>
-                      </div>
-                      {isLoadingAddresses && (
-                        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                      )}
-                    </div>
-
-                    {!isLoadingAddresses && savedAddresses.length === 0 && (
-                      <p className="text-sm text-muted-foreground">
-                        No saved addresses found.
-                      </p>
-                    )}
-
-                    {savedAddresses.length > 0 && (
-                      <RadioGroup
-                        value={selectedAddressId}
-                        onValueChange={(addressId) => {
-                          const address = savedAddresses.find((item) => item.id === addressId);
-                          if (address) {
-                            applySavedAddress(address);
-                          }
-                        }}
-                        className="grid gap-3"
-                      >
-                        {savedAddresses.map((address) => (
-                          <Label
-                            key={address.id}
-                            htmlFor={`saved-address-${address.id}`}
-                            className="flex cursor-pointer items-start gap-3 rounded-md border p-3 hover:bg-muted/50"
-                          >
-                            <RadioGroupItem
-                              id={`saved-address-${address.id}`}
-                              value={address.id}
-                              className="mt-1"
-                            />
-                            <span className="space-y-1 text-sm">
-                              <span className="flex items-center gap-2 font-medium">
-                                {address.name}
-                                {address.is_default && (
-                                  <span className="rounded bg-primary/10 px-2 py-0.5 text-xs text-primary">
-                                    Default
-                                  </span>
-                                )}
-                              </span>
-                              <span className="block text-muted-foreground">
-                                {address.address_line1}
-                                {address.address_line2 ? `, ${address.address_line2}` : ''}
-                              </span>
-                              <span className="block text-muted-foreground">
-                                {address.city}, {address.state || '-'} - {address.pincode}
-                              </span>
-                              <span className="block text-muted-foreground">{address.phone}</span>
-                            </span>
-                          </Label>
-                        ))}
-                      </RadioGroup>
-                    )}
-                  </div>
-                )}
-
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="guestName">Full Name *</Label>
@@ -636,6 +641,65 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
+                {isAuthenticated && (
+                  <div className="space-y-3 rounded-lg border p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="font-medium">Saved Addresses</p>
+                        <p className="text-sm text-muted-foreground">
+                          Select an address or enter a new one below.
+                        </p>
+                      </div>
+                      {isLoadingAddresses && (
+                        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                      )}
+                    </div>
+                    {!isLoadingAddresses && savedAddresses.length === 0 && (
+                      <p className="text-sm text-muted-foreground">No saved addresses found.</p>
+                    )}
+                    {savedAddresses.length > 0 && (
+                      <RadioGroup
+                        value={selectedAddressId}
+                        onValueChange={(addressId) => {
+                          const address = savedAddresses.find(item => item.id === addressId);
+                          if (address) applySavedAddress(address);
+                        }}
+                        className="grid gap-3"
+                      >
+                        {savedAddresses.map(address => (
+                          <Label
+                            key={address.id}
+                            htmlFor={`saved-address-${address.id}`}
+                            className="flex cursor-pointer items-start gap-3 rounded-md border p-3 hover:bg-muted/50"
+                          >
+                            <RadioGroupItem
+                              id={`saved-address-${address.id}`}
+                              value={address.id}
+                              className="mt-1"
+                            />
+                            <span className="space-y-1 text-sm">
+                              <span className="flex items-center gap-2 font-medium">
+                                {address.name}
+                                {address.is_default && (
+                                  <span className="rounded bg-primary/10 px-2 py-0.5 text-xs text-primary">Default</span>
+                                )}
+                              </span>
+                              <span className="block text-muted-foreground">
+                                {address.address_line1}
+                                {address.address_line2 ? `, ${address.address_line2}` : ''}
+                              </span>
+                              <span className="block text-muted-foreground">
+                                {address.city}, {address.state || '-'} - {address.pincode}
+                              </span>
+                              <span className="block text-muted-foreground">{address.phone}</span>
+                            </span>
+                          </Label>
+                        ))}
+                      </RadioGroup>
+                    )}
+                  </div>
+                )}
+
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="name">Full Name *</Label>

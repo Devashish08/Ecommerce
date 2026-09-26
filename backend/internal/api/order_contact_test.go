@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"ecommerce/backend/internal/auth"
 	"ecommerce/backend/internal/config"
@@ -55,6 +56,7 @@ func TestAdminOrderContactFields(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	const shopID = "10000000-0000-0000-0000-000000000001"
 	const orderID = "40000000-0000-0000-0000-000000000001"
+	createdAt := time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC)
 	for _, surface := range []string{"list", "detail", "recent"} {
 		t.Run(surface, func(t *testing.T) {
 			db, mock, err := sqlmock.New()
@@ -74,7 +76,7 @@ func TestAdminOrderContactFields(t *testing.T) {
 				query.WithArgs(orderID, shopID).WillReturnRows(sqlmock.NewRows([]string{
 					"id", "number", "status", "subtotal", "discount", "delivery", "total", "payment_method", "payment_status",
 					"delivery_method", "address", "notes", "guest_name", "guest_phone", "created_at", "customer_name", "customer_phone", "customer_email",
-				}).AddRow(orderID, "000001", "pending", 1000, 0, 0, 1000, "cod", "pending", "pickup", "null", "", "", "", "2026-09-26", "Order Contact", "+919876543210", "customer@example.test"))
+				}).AddRow(orderID, "000001", "pending", 1000, 0, 0, 1000, "cod", "pending", "pickup", "null", "", "", "", createdAt, "Order Contact", "+919876543210", "customer@example.test"))
 				mock.ExpectQuery("FROM order_items oi").WithArgs(orderID).WillReturnRows(sqlmock.NewRows([]string{"id", "product", "name", "quantity", "price", "total"}))
 			} else {
 				if surface == "list" {
@@ -82,9 +84,15 @@ func TestAdminOrderContactFields(t *testing.T) {
 				} else {
 					query.WithArgs(shopID)
 				}
-				query.WillReturnRows(sqlmock.NewRows([]string{"id", "number", "status", "total", "payment_method", "payment_status", "delivery_method",
-					"guest_name", "guest_phone", "created_at", "customer_name", "customer_phone", "customer_email"}).
-					AddRow(orderID, "000001", "pending", 1000, "cod", "pending", "pickup", "", "", "2026-09-26", "Order Contact", "+919876543210", "customer@example.test"))
+				if surface == "list" {
+					query.WillReturnRows(sqlmock.NewRows([]string{"id", "number", "status", "total", "payment_method", "payment_status", "delivery_method",
+						"guest_name", "guest_phone", "item_count", "created_at", "customer_name", "customer_phone", "customer_email"}).
+						AddRow(orderID, "000001", "pending", 1000, "cod", "pending", "pickup", "", "", 1, createdAt, "Order Contact", "+919876543210", "customer@example.test"))
+				} else {
+					query.WillReturnRows(sqlmock.NewRows([]string{"id", "number", "status", "total", "payment_method", "payment_status", "delivery_method",
+						"guest_name", "guest_phone", "created_at", "customer_name", "customer_phone", "customer_email"}).
+						AddRow(orderID, "000001", "pending", 1000, "cod", "pending", "pickup", "", "", createdAt, "Order Contact", "+919876543210", "customer@example.test"))
+				}
 			}
 			var order map[string]any
 			if surface == "recent" {

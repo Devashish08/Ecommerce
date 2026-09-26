@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"ecommerce/backend/internal/auth"
 	"ecommerce/backend/internal/config"
@@ -717,9 +718,9 @@ func TestListMyOrdersIncludesShopLinkData(t *testing.T) {
 	mock.ExpectQuery("FROM orders o").
 		WithArgs(userID).
 		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "order_number", "status", "total", "payment_method", "payment_status", "delivery_method", "created_at", "slug", "name",
+			"id", "order_number", "status", "total", "payment_method", "payment_status", "delivery_method", "item_count", "created_at", "slug", "name",
 		}).AddRow(
-			"40000000-0000-0000-0000-000000000001", "000007", "pending", 2000, "cod", "pending", "pickup", "2026-05-31T00:00:00Z", "main", "Main Shop",
+			"40000000-0000-0000-0000-000000000001", "000007", "pending", 2000, "cod", "pending", "pickup", 3, time.Date(2026, 5, 31, 0, 0, 0, 0, time.UTC), "main", "Main Shop",
 		))
 
 	router, err := NewRouter(RouterDeps{
@@ -744,6 +745,9 @@ func TestListMyOrdersIncludesShopLinkData(t *testing.T) {
 	}
 	if !strings.Contains(res.Body.String(), `"slug":"main"`) {
 		t.Fatalf("expected shop slug in response: %s", res.Body.String())
+	}
+	if !strings.Contains(res.Body.String(), `"item_count":3`) || !strings.Contains(res.Body.String(), `"created_at":"2026-05-31T00:00:00Z"`) {
+		t.Fatalf("expected quantity count and RFC3339 timestamp in response: %s", res.Body.String())
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)

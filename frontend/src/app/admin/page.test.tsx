@@ -21,7 +21,13 @@ const stats: DashboardStats = {
   revenue_this_month: 1250000,
   total_products: 42,
   total_customers: 18,
-  recent_orders: [],
+  recent_orders: [{
+    id: 'order-1', order_number: '000001', status: 'pending', subtotal: 1000,
+    discount: 0, delivery_charge: 0, total: 1000, payment_method: 'cod',
+    payment_status: 'pending', delivery_method: 'pickup',
+    customer_name: 'Order Contact', customer_phone: '9876543210',
+    customer_email: 'contact@example.test', created_at: '2026-09-25T20:00:00Z',
+  }],
   low_stock_products: [],
   shop_id: '20000000-0000-0000-0000-000000000001',
   generated_at_utc: '2026-05-31T00:00:00Z',
@@ -67,5 +73,13 @@ describe('admin dashboard', () => {
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy();
     expect(screen.getByText('Orders Today')).toBeTruthy();
     expect(adminApi.getDashboard).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows recent-order customer contact fields', async () => {
+    vi.mocked(adminApi.getDashboard).mockResolvedValue({ success: true, data: stats, error: null });
+    render(<AdminDashboardPage />);
+    expect(await screen.findByText('Order Contact')).toBeTruthy();
+    expect(screen.getByText('9876543210')).toBeTruthy();
+    expect(screen.getByText('contact@example.test')).toBeTruthy();
   });
 });

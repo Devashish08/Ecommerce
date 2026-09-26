@@ -248,6 +248,17 @@ The runner requires local endpoints, an empty database and an unused API port.
 It stops its own API processes but leaves synthetic database rows for inspection;
 remove the disposable database or container after checking that nothing uses it.
 
+## Order contacts and reporting
+
+Signed-in checkout collects an order contact name and phone, including pickup
+customers whose sign-in profile has no phone. Saved delivery addresses can be
+selected separately. Admin order screens consume the API's `customer_*` fields.
+Admin and customer order lists return `item_count` as the sum of item quantities;
+they do not include full item details. Order timestamps use UTC RFC3339. Dashboard
+day/week/month windows and admin date filters use `Asia/Kolkata` calendar dates.
+Admin order screens and printed order dates show IST explicitly, independently
+of the database session or browser timezone.
+
 ## Guest orders access
 - Guest order creation returns `guest_access_token`.
 - To view/cancel a guest order later, send `X-Guest-Order-Token: <guest_access_token>` (or `?guest_token=...`).

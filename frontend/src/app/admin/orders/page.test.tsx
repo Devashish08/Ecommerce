@@ -11,7 +11,9 @@ vi.mock('@/lib/api', () => ({ adminApi: { getOrders: vi.fn(), updateOrderStatus:
 const order: Order = {
   id: 'order-1', order_number: 'ORDER-1', status: 'pending', subtotal: 10000,
   discount: 0, delivery_charge: 0, total: 10000, payment_method: 'pay_at_store',
-  payment_status: 'pending', delivery_method: 'pickup', created_at: '2026-09-01T12:00:00Z',
+  payment_status: 'pending', delivery_method: 'pickup', item_count: 3,
+  customer_name: 'Order Contact', customer_phone: '9876543210',
+  customer_email: 'contact@example.test', created_at: '2026-09-01T20:00:00Z',
 };
 const response = (page = 1, item = order) => ({
   success: true, data: { items: [item], pagination: { page, limit: 10, total: 11, total_pages: 2 } }, error: null,
@@ -37,6 +39,22 @@ describe('admin orders', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try Again' })); });
     expect(screen.getByText('ORDER-1')).toBeTruthy();
     expect(adminApi.getOrders).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the snapshot customer and quantity count from the list contract', async () => {
+    vi.mocked(adminApi.getOrders).mockResolvedValue(response());
+    await showOrders();
+    expect(screen.getByText('Order Contact')).toBeTruthy();
+    expect(screen.getByText('9876543210')).toBeTruthy();
+    expect(screen.getByText('contact@example.test')).toBeTruthy();
+    expect(screen.getByText('3 items')).toBeTruthy();
+  });
+
+  it('shows order dates in IST to match the date filters', async () => {
+    vi.mocked(adminApi.getOrders).mockResolvedValue(response());
+    await showOrders();
+    expect(screen.getByText('02 Sep 2026')).toBeTruthy();
+    expect(screen.getByText('01:30 AM IST')).toBeTruthy();
   });
 
   it('requires confirmation for quick cancellation and allows keeping the order', async () => {

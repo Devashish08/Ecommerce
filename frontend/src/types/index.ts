@@ -197,6 +197,10 @@ export interface Order {
   notes?: string;
   guest_name?: string;
   guest_phone?: string;
+  customer_name?: string;
+  customer_phone?: string;
+  customer_email?: string;
+  item_count?: number;
   guest_access_token?: string; // only returned on create
   items?: OrderItem[];
   shop?: { slug: string; name: string };
@@ -302,6 +306,8 @@ export interface CreateOrderInput {
   notes?: string;
   guest_name?: string;
   guest_phone?: string;
+  contact_name?: string;
+  contact_phone?: string;
   expected_cart?: {
     items: { product_id: string; quantity: number; unit_price: number }[];
     total: number;

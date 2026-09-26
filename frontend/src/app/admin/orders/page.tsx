@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { format } from 'date-fns';
 import {
   Table,
   TableBody,
@@ -26,6 +25,7 @@ import { PageLoader } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import { adminApi } from '@/lib/api';
+import { formatOrderDateIST, formatOrderTimeIST } from '@/lib/orderDate';
 import { formatPrice } from '@/lib/utils';
 import type { Order, OrderStatus, Pagination } from '@/types';
 import {
@@ -114,12 +114,9 @@ export default function AdminOrdersPage() {
   };
 
   const getCustomerName = (order: Order) => {
+    if (order.customer_name) return order.customer_name;
     if (order.guest_name) return order.guest_name;
     return 'Registered User';
-  };
-
-  const getItemCount = (order: Order) => {
-    return order.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   };
 
   if (isLoading && orders.length === 0) {
@@ -224,23 +221,28 @@ export default function AdminOrdersPage() {
                       {order.order_number}
                     </TableCell>
                     <TableCell>
-                      {format(new Date(order.created_at), 'dd MMM yyyy')}
+                      {formatOrderDateIST(order.created_at)}
                       <br />
                       <span className="text-xs text-muted-foreground">
-                        {format(new Date(order.created_at), 'hh:mm a')}
+                        {formatOrderTimeIST(order.created_at)}
                       </span>
                     </TableCell>
                     <TableCell>
                       <div>
                         <span className="font-medium">{getCustomerName(order)}</span>
-                        {order.guest_phone && (
+                        {order.customer_phone && (
                           <span className="block text-xs text-muted-foreground">
-                            {order.guest_phone}
+                            {order.customer_phone}
+                          </span>
+                        )}
+                        {order.customer_email && (
+                          <span className="block text-xs text-muted-foreground">
+                            {order.customer_email}
                           </span>
                         )}
                       </div>
                     </TableCell>
-                    <TableCell>{getItemCount(order)} items</TableCell>
+                    <TableCell>{order.item_count ?? 0} items</TableCell>
                     <TableCell className="font-medium">
                       {formatPrice(order.total)}
                     </TableCell>

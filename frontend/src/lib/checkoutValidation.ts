@@ -20,6 +20,8 @@ export interface CheckoutFormErrors {
   pincode?: string;
   guestName?: string;
   guestPhone?: string;
+  contactName?: string;
+  contactPhone?: string;
 }
 
 export interface CheckoutValidationInput {
@@ -28,6 +30,8 @@ export interface CheckoutValidationInput {
   orderType: DeliveryMethod;
   guestName: string;
   guestPhone: string;
+  contactName?: string;
+  contactPhone?: string;
   shippingAddress: CheckoutShippingAddress;
   serviceablePincodes: string[];
 }
@@ -35,7 +39,16 @@ export interface CheckoutValidationInput {
 export function validateCheckoutForm(input: CheckoutValidationInput): CheckoutFormErrors {
   const errors: CheckoutFormErrors = {};
 
-  if (!input.isAuthenticated && input.continueAsGuest) {
+  if (input.isAuthenticated) {
+    if (!input.contactName?.trim()) {
+      errors.contactName = 'Name is required';
+    }
+    if (!input.contactPhone?.trim()) {
+      errors.contactPhone = 'Phone number is required';
+    } else if (!isValidIndianPhone(input.contactPhone)) {
+      errors.contactPhone = 'Enter a valid 10-digit phone number';
+    }
+  } else if (input.continueAsGuest) {
     if (!input.guestName.trim()) {
       errors.guestName = 'Name is required';
     }

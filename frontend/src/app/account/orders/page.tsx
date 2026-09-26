@@ -236,20 +236,10 @@ export default function OrdersPage() {
                         <div className="flex items-center gap-1.5">
                           <Package className="h-4 w-4" />
                           <span>
-                            {order.items?.length ?? 0} item
-                            {(order.items?.length ?? 0) !== 1 ? 's' : ''}
+                            {order.item_count ?? 0} item
+                            {(order.item_count ?? 0) !== 1 ? 's' : ''}
                           </span>
                         </div>
-                      </div>
-
-                      {/* Item Preview */}
-                      <div className="text-sm truncate">
-                        {order.items
-                          ?.slice(0, 2)
-                          .map((item) => item.product_name)
-                          .join(', ')}
-                        {(order.items?.length ?? 0) > 2 &&
-                          ` +${(order.items?.length ?? 0) - 2} more`}
                       </div>
                     </div>
 
