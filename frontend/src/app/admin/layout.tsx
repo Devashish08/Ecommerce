@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Menu, LogOut, User } from 'lucide-react';
 import { useAuthStore } from '@/store';
@@ -29,8 +29,13 @@ export default function AdminLayout({
   const [retryMessage, setRetryMessage] = useState<string | null>(null);
   const { user, firebaseUser, isLoading, isAuthenticated, error, errorCode, logout, syncUser } = useAuthStore();
 
-  // Check if user is admin
-  const isAdmin = user?.role === 'shop_admin' || user?.role === 'super_admin';
+  const isAdmin = user?.role === 'shop_admin';
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated && user?.role === 'super_admin') {
+      router.replace('/super-admin');
+    }
+  }, [isAuthenticated, isLoading, router, user?.role]);
 
   // Show loading state
   if (isLoading) {
@@ -109,6 +114,10 @@ export default function AdminLayout({
         </div>
       </div>
     );
+  }
+
+  if (user.role === 'super_admin') {
+    return <Skeleton className="m-6 h-10 w-48" />;
   }
 
   if (!isAdmin) {

@@ -5,12 +5,14 @@ import { useAuthStore } from '@/store';
 import type { User } from '@/types';
 
 const push = vi.fn();
+const replace = vi.fn();
 const defaultSyncUser = useAuthStore.getState().syncUser;
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/admin',
   useRouter: () => ({
     push,
+    replace,
   }),
 }));
 
@@ -28,9 +30,15 @@ const customerUser: User = {
   role: 'customer',
 };
 
+const superAdminUser: User = {
+  ...adminUser,
+  role: 'super_admin',
+};
+
 describe('admin layout auth gate', () => {
   afterEach(() => {
     push.mockClear();
+    replace.mockClear();
     useAuthStore.setState({
       user: null,
       firebaseUser: null,
@@ -60,6 +68,26 @@ describe('admin layout auth gate', () => {
     );
 
     expect(screen.getByText('Admin dashboard content')).toBeTruthy();
+  });
+
+  it('redirects a super admin to the platform workspace', async () => {
+    useAuthStore.setState({
+      user: superAdminUser,
+      firebaseUser: { uid: 'firebase-1' } as never,
+      adminShops: [],
+      isAuthenticated: true,
+      isLoading: false,
+      error: null,
+    });
+
+    render(
+      <AdminLayout>
+        <div>Admin dashboard content</div>
+      </AdminLayout>
+    );
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/super-admin'));
+    expect(screen.queryByText('Admin dashboard content')).toBeNull();
   });
 
   it('shows the login gate for unauthenticated admin refresh state', () => {
