@@ -51,7 +51,7 @@ def snapshot(cart):
 class CartContracts(unittest.TestCase):
     def setUp(self):
         self.session = str(uuid.uuid4())
-        self.token = "dev:cart-test-" + uuid.uuid4().hex
+        self.token = "dev:cart-test-" + uuid.uuid4().hex + "?name=Cart+Customer&phone=%2B919876543210"
         request("GET", "/users/me", token=self.token)
         self.product_body = {
             "name": "Cart Test " + uuid.uuid4().hex, "price": 1000, "stock": 200,

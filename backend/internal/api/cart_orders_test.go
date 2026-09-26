@@ -531,7 +531,7 @@ func TestCreateGuestOrderTransaction(t *testing.T) {
 		WithArgs(shopID).
 		WillReturnRows(sqlmock.NewRows([]string{"next_number"}).AddRow(7))
 	mock.ExpectQuery("INSERT INTO orders").
-		WithArgs(shopID, nil, "000007", 2000, 0, 0, 2000, "cod", "pickup", "null", "", "Guest User", "9876543210", sqlmock.AnyArg()).
+		WithArgs(shopID, nil, "000007", 2000, 0, 0, 2000, "cod", "pickup", "null", "", "Guest User", "9876543210", sqlmock.AnyArg(), "Guest User", "9876543210").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(orderID))
 	mock.ExpectExec("INSERT INTO order_items").
 		WithArgs(orderID, productID, "Widget", 2, 1000, 2000).
@@ -660,7 +660,7 @@ func TestCreateLoggedInOrderTransaction(t *testing.T) {
 		WithArgs(shopID).
 		WillReturnRows(sqlmock.NewRows([]string{"next_number"}).AddRow(7))
 	mock.ExpectQuery("INSERT INTO orders").
-		WithArgs(shopID, userID, "000007", 2000, 0, 0, 2000, "cod", "pickup", "null", "", "", "", "").
+		WithArgs(shopID, userID, "000007", 2000, 0, 0, 2000, "cod", "pickup", "null", "", "", "", "", "Customer", "9876543210").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(orderID))
 	mock.ExpectExec("INSERT INTO order_items").
 		WithArgs(orderID, productID, "Widget", 2, 1000, 2000).
@@ -677,7 +677,7 @@ func TestCreateLoggedInOrderTransaction(t *testing.T) {
 		Config: config.Config{CORSAllowOrigins: []string{"*"}},
 		DB:     db,
 		AuthService: fakeRouterAuthService{result: auth.VerifyTokenResult{
-			User: auth.User{ID: userID, Role: "customer"},
+			User: auth.User{ID: userID, Role: "customer", Name: "Customer", Phone: "+919876543210"},
 		}},
 	})
 	if err != nil {

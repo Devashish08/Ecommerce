@@ -106,11 +106,13 @@ SELECT ((
 
 func (s *Server) adminDashboardRecentOrders(ctx context.Context, shopID string) ([]gin.H, error) {
 	rows, err := s.deps.DB.QueryContext(ctx, `
-SELECT id::text, order_number, status, total, payment_method, payment_status, delivery_method,
-       COALESCE(guest_name, ''), COALESCE(guest_phone, ''), created_at::text
-FROM orders
-WHERE shop_id = $1
-ORDER BY created_at DESC
+SELECT o.id::text, o.order_number, o.status, o.total, o.payment_method, o.payment_status, o.delivery_method,
+       COALESCE(o.guest_name, ''), COALESCE(o.guest_phone, ''), o.created_at::text,
+       `+orderCustomerColumns+`
+FROM orders o
+LEFT JOIN users u ON u.id = o.user_id
+WHERE o.shop_id = $1
+ORDER BY o.created_at DESC
 LIMIT 5
 `, shopID)
 	if err != nil {
@@ -121,9 +123,13 @@ LIMIT 5
 	out := make([]gin.H, 0)
 	for rows.Next() {
 		var id, orderNumber, status, paymentMethod, paymentStatus, deliveryMethod, guestName, guestPhone, createdAt string
+		var customerName, customerPhone, customerEmail string
 		var total int
-		if err := rows.Scan(&id, &orderNumber, &status, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &guestName, &guestPhone, &createdAt); err != nil {
+		if err := rows.Scan(&id, &orderNumber, &status, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &guestName, &guestPhone, &createdAt, &customerName, &customerPhone, &customerEmail); err != nil {
 			return nil, err
+		}
+		if normalized, ok := normalizeIndianMobile10(customerPhone); ok {
+			customerPhone = normalized
 		}
 		out = append(out, gin.H{
 			"id":              id,
@@ -135,6 +141,9 @@ LIMIT 5
 			"delivery_method": deliveryMethod,
 			"guest_name":      guestName,
 			"guest_phone":     guestPhone,
+			"customer_name":   customerName,
+			"customer_phone":  customerPhone,
+			"customer_email":  customerEmail,
 			"created_at":      createdAt,
 		})
 	}
@@ -1044,6 +1053,13 @@ RETURNING id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_ur
 
 // --- Orders ---
 
+// Snapshot contact wins; historical orders fall back to existing contact data.
+// All consumers use orders o LEFT JOIN users u and scope access by o.shop_id.
+const orderCustomerColumns = `
+COALESCE(NULLIF(o.contact_name, ''), NULLIF(o.shipping_address->>'name', ''), NULLIF(o.guest_name, ''), u.name, '') AS customer_name,
+COALESCE(NULLIF(o.contact_phone, ''), NULLIF(o.shipping_address->>'phone', ''), NULLIF(o.guest_phone, ''), u.phone, '') AS customer_phone,
+COALESCE(u.email, '') AS customer_email`
+
 func (s *Server) AdminListOrders(c *gin.Context) {
 	shopID, ok := middleware.ShopID(c)
 	if !ok {
@@ -1059,7 +1075,7 @@ func (s *Server) AdminListOrders(c *gin.Context) {
 	startDate := strings.TrimSpace(c.Query("start_date"))
 	endDate := strings.TrimSpace(c.Query("end_date"))
 
-	where := []string{"shop_id = $1"}
+	where := []string{"o.shop_id = $1"}
 	args := []interface{}{shopID}
 
 	if status != "" && status != "all" {
@@ -1068,7 +1084,7 @@ func (s *Server) AdminListOrders(c *gin.Context) {
 			return
 		}
 		args = append(args, status)
-		where = append(where, fmt.Sprintf("status = $%d", len(args)))
+		where = append(where, fmt.Sprintf("o.status = $%d", len(args)))
 	}
 
 	if startDate != "" {
@@ -1077,7 +1093,7 @@ func (s *Server) AdminListOrders(c *gin.Context) {
 			return
 		}
 		args = append(args, startDate)
-		where = append(where, fmt.Sprintf("created_at >= $%d::date", len(args)))
+		where = append(where, fmt.Sprintf("o.created_at >= $%d::date", len(args)))
 	}
 
 	if endDate != "" {
@@ -1086,13 +1102,13 @@ func (s *Server) AdminListOrders(c *gin.Context) {
 			return
 		}
 		args = append(args, endDate)
-		where = append(where, fmt.Sprintf("created_at < ($%d::date + INTERVAL '1 day')", len(args)))
+		where = append(where, fmt.Sprintf("o.created_at < ($%d::date + INTERVAL '1 day')", len(args)))
 	}
 
 	whereSQL := strings.Join(where, " AND ")
 
 	var total int
-	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM orders WHERE %s", whereSQL)
+	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM orders o WHERE %s", whereSQL)
 	if err := s.deps.DB.QueryRowContext(c.Request.Context(), countQuery, args...).Scan(&total); err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to count orders", map[string]interface{}{"error": err.Error()})
 		return
@@ -1102,11 +1118,13 @@ func (s *Server) AdminListOrders(c *gin.Context) {
 	limitPlaceholder := fmt.Sprintf("$%d", len(queryArgs)-1)
 	offsetPlaceholder := fmt.Sprintf("$%d", len(queryArgs))
 	query := fmt.Sprintf(`
-SELECT id::text, order_number, status, total, payment_method, payment_status, delivery_method,
-       COALESCE(guest_name, ''), COALESCE(guest_phone, ''), created_at::text
-FROM orders
+SELECT o.id::text, o.order_number, o.status, o.total, o.payment_method, o.payment_status, o.delivery_method,
+       COALESCE(o.guest_name, ''), COALESCE(o.guest_phone, ''), o.created_at::text,
+       `+orderCustomerColumns+`
+FROM orders o
+LEFT JOIN users u ON u.id = o.user_id
 WHERE %s
-ORDER BY created_at DESC
+ORDER BY o.created_at DESC
 LIMIT %s OFFSET %s
 `, whereSQL, limitPlaceholder, offsetPlaceholder)
 
@@ -1127,15 +1145,21 @@ LIMIT %s OFFSET %s
 		DeliveryMethod string `json:"delivery_method"`
 		GuestName      string `json:"guest_name,omitempty"`
 		GuestPhone     string `json:"guest_phone,omitempty"`
+		CustomerName   string `json:"customer_name"`
+		CustomerPhone  string `json:"customer_phone"`
+		CustomerEmail  string `json:"customer_email"`
 		CreatedAt      string `json:"created_at"`
 	}
 
 	out := make([]order, 0)
 	for rows.Next() {
 		var o order
-		if err := rows.Scan(&o.ID, &o.OrderNumber, &o.Status, &o.Total, &o.PaymentMethod, &o.PaymentStatus, &o.DeliveryMethod, &o.GuestName, &o.GuestPhone, &o.CreatedAt); err != nil {
+		if err := rows.Scan(&o.ID, &o.OrderNumber, &o.Status, &o.Total, &o.PaymentMethod, &o.PaymentStatus, &o.DeliveryMethod, &o.GuestName, &o.GuestPhone, &o.CreatedAt, &o.CustomerName, &o.CustomerPhone, &o.CustomerEmail); err != nil {
 			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan order", map[string]interface{}{"error": err.Error()})
 			return
+		}
+		if normalized, ok := normalizeIndianMobile10(o.CustomerPhone); ok {
+			o.CustomerPhone = normalized
 		}
 		out = append(out, o)
 	}
@@ -1183,8 +1207,10 @@ SELECT
   o.payment_method, o.payment_status, o.delivery_method,
   COALESCE(o.shipping_address::text, ''), COALESCE(o.notes, ''),
   COALESCE(o.guest_name, ''), COALESCE(o.guest_phone, ''),
-  o.created_at::text
+  o.created_at::text,
+  `+orderCustomerColumns+`
 FROM orders o
+LEFT JOIN users u ON u.id = o.user_id
 WHERE o.id = $1 AND o.shop_id = $2
 LIMIT 1
 `, orderID, shopID)
@@ -1193,14 +1219,18 @@ LIMIT 1
 		orderNumber, status, paymentMethod, paymentStatus, deliveryMethod string
 		subtotal, discount, deliveryCharge, total                         int
 		shippingAddressText, notes, guestName, guestPhone, createdAt      string
+		customerName, customerPhone, customerEmail                        string
 	)
-	if err := row.Scan(&orderID, &orderNumber, &status, &subtotal, &discount, &deliveryCharge, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &shippingAddressText, &notes, &guestName, &guestPhone, &createdAt); err != nil {
+	if err := row.Scan(&orderID, &orderNumber, &status, &subtotal, &discount, &deliveryCharge, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &shippingAddressText, &notes, &guestName, &guestPhone, &createdAt, &customerName, &customerPhone, &customerEmail); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			httpapi.Fail(c, http.StatusNotFound, "ORDER_NOT_FOUND", "order not found", nil)
 			return
 		}
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load order", map[string]interface{}{"error": err.Error()})
 		return
+	}
+	if normalized, ok := normalizeIndianMobile10(customerPhone); ok {
+		customerPhone = normalized
 	}
 
 	shippingAddress := map[string]interface{}{}
@@ -1229,6 +1259,9 @@ LIMIT 1
 		"notes":            notes,
 		"guest_name":       guestName,
 		"guest_phone":      guestPhone,
+		"customer_name":    customerName,
+		"customer_phone":   customerPhone,
+		"customer_email":   customerEmail,
 		"items":            items,
 		"created_at":       createdAt,
 	})

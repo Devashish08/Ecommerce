@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -444,6 +445,8 @@ type orderCreateRequest struct {
 	Notes           string                 `json:"notes"`
 	GuestName       string                 `json:"guest_name"`
 	GuestPhone      string                 `json:"guest_phone"`
+	ContactName     string                 `json:"contact_name"`
+	ContactPhone    string                 `json:"contact_phone"`
 }
 
 func (s *Server) CreateOrder(c *gin.Context) {
@@ -529,6 +532,23 @@ func (s *Server) CreateOrder(c *gin.Context) {
 		}
 		req.ShippingAddress = normalizedShippingAddress
 	}
+
+	name, phone := req.GuestName, req.GuestPhone
+	if hasUser {
+		name, phone = strings.TrimSpace(user.Name), user.Phone
+	}
+	req.ContactName = cmp.Or(strings.TrimSpace(req.ContactName), stringMapValue(normalizedShippingAddress, "name"), name)
+	req.ContactPhone = cmp.Or(strings.TrimSpace(req.ContactPhone), stringMapValue(normalizedShippingAddress, "phone"), phone)
+	if req.ContactName == "" || len([]rune(req.ContactName)) > maxOrderNameChars {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "contact_name is required and must be at most 120 characters", nil)
+		return
+	}
+	contactPhone, validPhone := normalizeIndianMobile10(req.ContactPhone)
+	if !validPhone {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "contact_phone must be a valid Indian mobile number", nil)
+		return
+	}
+	req.ContactPhone = contactPhone
 
 	guestAccessToken := ""
 	guestAccessTokenHash := ""
@@ -641,6 +661,7 @@ INSERT INTO orders (
   payment_method, payment_status,
   delivery_method, shipping_address, notes,
   guest_name, guest_phone, guest_access_token_hash,
+  contact_name, contact_phone,
   created_at, updated_at
 )
 VALUES (
@@ -649,10 +670,11 @@ VALUES (
   $8, 'pending',
   $9, $10::jsonb, NULLIF($11, ''),
   NULLIF($12, ''), NULLIF($13, ''), NULLIF($14, ''),
+  $15, $16,
   NOW(), NOW()
 )
 RETURNING id::text
-`, shop.ID, userID, orderNumber, subtotal, discount, deliveryCharge, total, req.PaymentMethod, req.DeliveryMethod, string(shippingAddressJSON), req.Notes, req.GuestName, req.GuestPhone, guestAccessTokenHash)
+`, shop.ID, userID, orderNumber, subtotal, discount, deliveryCharge, total, req.PaymentMethod, req.DeliveryMethod, string(shippingAddressJSON), req.Notes, req.GuestName, req.GuestPhone, guestAccessTokenHash, req.ContactName, req.ContactPhone)
 	if err := row.Scan(&orderID); err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create order", map[string]interface{}{"error": err.Error()})
 		return

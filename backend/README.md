@@ -132,6 +132,49 @@ See [Gin's proxy documentation](https://gin-gonic.com/en/docs/server-config/trus
 
 ## Checkout review
 
+### Order contact details
+
+Apply migration `009_order_contact.sql` before running this API version. It adds
+nullable `orders.contact_name` and `orders.contact_phone`; historical orders
+are left unchanged, and older API versions may still insert NULL snapshots.
+
+Order creation accepts `contact_name` and `contact_phone`. Each field uses the
+first nonempty value from explicit contact input, the normalized delivery
+address, then the guest details or signed-in profile. Every new order requires
+a name of at most 120 Unicode characters and a valid Indian mobile number.
+Phone input accepts the same local, leading-zero and +91 forms as other checkout
+fields; storage uses ten digits. Missing or invalid contact returns 400
+`VALIDATION_ERROR` before an order, stock change, or cart clear.
+
+This tightens compatibility: an authenticated pickup request that previously
+succeeded with an incomplete profile must now send the missing contact details.
+The checkout UI must collect them, including for Google sign-in. Guest clients
+must continue sending `guest_name` and `guest_phone`; these retain their access
+semantics. A different `contact_phone` is a fulfillment contact, not an order
+access credential, and does not change the user's login phone.
+
+`GET /api/admin/orders`, `GET /api/admin/orders/:id` and dashboard `recent_orders`
+add `customer_name`, `customer_phone` and `customer_email` (empty strings when
+unavailable), retaining existing guest fields. Name/phone use the order snapshot,
+then historical delivery/guest data, then the current user profile. New snapshots
+survive profile edits and user deletion. Email comes from the current user via
+a LEFT JOIN, and is empty for unlinked guests or deleted users. Valid legacy
+mobile numbers are normalized to ten digits; other legacy values are preserved.
+All reads remain shop-scoped. Frontend display/collection changes follow this
+backend contract.
+
+Run the contact regressions from the repository root against disposable local
+PostgreSQL with all migrations, `seed_dev.sh` and development auth:
+
+```sh
+API_BASE_URL=http://localhost:18119/api DATABASE_URL='postgres://postgres:postgres@localhost:55499/ecommerce?sslmode=disable' python3 backend/scripts/test_order_contact_api.py
+```
+
+The credentials above are only the local Compose test defaults. The test refuses
+remote API/database hosts and creates synthetic users, products and orders.
+
+### Cart snapshot
+
 Order creation accepts optional `expected_cart` with `items` containing
 `product_id`, `quantity`, and `unit_price` (paise), plus the displayed `total`
 (paise, including delivery). The web checkout supplies it after refreshing its

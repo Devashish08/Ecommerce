@@ -70,7 +70,7 @@ func TestCreateOrderRejectsChangedCart(t *testing.T) {
 					AddRow("item-1", productID, 2, "Widget", 1000, 10, true, shopID))
 			mock.ExpectRollback()
 			router, err := NewRouter(RouterDeps{Config: config.Config{CORSAllowOrigins: []string{"*"}}, DB: db,
-				AuthService: fakeRouterAuthService{result: auth.VerifyTokenResult{User: auth.User{ID: userID, Role: "customer"}}}})
+				AuthService: fakeRouterAuthService{result: auth.VerifyTokenResult{User: auth.User{ID: userID, Role: "customer", Name: "Customer", Phone: "+919876543210"}}}})
 			if err != nil {
 				t.Fatal(err)
 			}
