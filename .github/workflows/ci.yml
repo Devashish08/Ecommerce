@@ -13,15 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check deployment manifests
         run: bash scripts/check_deployment_manifests.sh
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
-          go-version: "1.25.10"
+          go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
       - name: Test backend
@@ -54,12 +54,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "25"
+          node-version-file: frontend/package.json
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -70,6 +70,9 @@ jobs:
       - name: Test hosted frontend env guard
         run: bash scripts/test_frontend_hosted_env_guard.sh
 
+      - name: Test dependency workflow guards
+        run: bash scripts/test_dependency_workflow.sh
+
       - name: Lint frontend
         working-directory: frontend
         run: npm run lint
@@ -77,6 +80,10 @@ jobs:
       - name: Test frontend
         working-directory: frontend
         run: npm test
+
+      - name: Type-check frontend and tests
+        working-directory: frontend
+        run: npm run typecheck
 
       - name: Build frontend
         working-directory: frontend
@@ -87,23 +94,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
-          go-version: "1.25.10"
+          go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "25"
+          node-version-file: frontend/package.json
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
-      - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
 
       - name: Run dependency vulnerability checks
         run: ./scripts/check_dependency_vulnerabilities.sh

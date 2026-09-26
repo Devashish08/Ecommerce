@@ -15,8 +15,9 @@ vercel_file="${ROOT_DIR}/frontend/vercel.json"
 next_config="${ROOT_DIR}/frontend/next.config.ts"
 dockerfile="${ROOT_DIR}/backend/Dockerfile"
 dockerignore="${ROOT_DIR}/.dockerignore"
+go_mod="${ROOT_DIR}/backend/go.mod"
 
-for file in "$railway_file" "$vercel_file" "$next_config" "$dockerfile" "$dockerignore"; do
+for file in "$railway_file" "$vercel_file" "$next_config" "$dockerfile" "$dockerignore" "$go_mod"; do
   if [[ ! -f "$file" ]]; then
     echo "required deployment file is missing: ${file}" >&2
     exit 1
@@ -39,7 +40,11 @@ jq -e '
   and .devCommand == "npm run dev"
 ' "$vercel_file" >/dev/null
 
-grep -Eq '^FROM golang:1\.25\.10-bookworm AS build$' "$dockerfile"
+toolchain="$(sed -nE 's/^toolchain go([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' "$go_mod")"
+if [[ -z "$toolchain" ]] || ! grep -Fxq "FROM golang:${toolchain}-bookworm AS build" "$dockerfile"; then
+  echo "backend Docker builder must match the go.mod toolchain" >&2
+  exit 1
+fi
 grep -Fxq 'RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/ecommerce-api ./cmd/server' "$dockerfile"
 grep -Fxq 'FROM gcr.io/distroless/static-debian12:nonroot' "$dockerfile"
 grep -Fxq 'USER nonroot:nonroot' "$dockerfile"

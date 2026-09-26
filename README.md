@@ -148,16 +148,29 @@ Open `http://localhost:3000`.
 docker compose up -d
 ./backend/scripts/migrate_psql.sh
 ./backend/scripts/seed_dev.sh
-cd backend && go test ./...
+go -C backend vet ./...
+go -C backend test ./...
 docker build -f backend/Dockerfile -t ecommerce-api:local .
-cd frontend && npm run lint
-cd frontend && npm run build
-./scripts/check_dependency_vulnerabilities.sh
+npm --prefix frontend ci
+npm --prefix frontend run lint
+npm --prefix frontend test
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+bash scripts/test_dependency_workflow.sh
+bash scripts/test_frontend_hosted_env_guard.sh
+bash scripts/check_deployment_manifests.sh
+bash scripts/check_dependency_vulnerabilities.sh
 ```
 
 The GitHub Actions workflow in `.github/workflows/ci.yml` runs backend tests,
 backend container build, frontend lint/tests/build, and dependency
 vulnerability checks for pushes and pull requests.
+
+Use the Go toolchain specified in `backend/go.mod` and Node 24 LTS, as specified
+in `frontend/package.json`. The vulnerability check uses an installed
+`govulncheck` or downloads its pinned version through `go run`; network access
+is required for advisory data and dependency installation. The workflow guard
+tests use Python 3, Git, jq, Bash, and the installed frontend dependencies.
 
 Authenticated local MVP API smoke, with the backend already running in
 development mode with `DEV_AUTH_ENABLED=true`:

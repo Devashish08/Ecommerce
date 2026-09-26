@@ -1,13 +1,7 @@
-# Top-level scope
-/*/
-!/backend/
-!/frontend/
-
 # Local env
 .env
-backend/.env
-frontend/.env*
-!frontend/.env*.example
+.env.*
+!.env*.example
 
 # Agent planning files
 .agents/
@@ -29,6 +23,9 @@ backend/bin/
 # Node/Next.js
 frontend/node_modules/
 frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+*.tsbuildinfo
 
 # Logs
 *.log
