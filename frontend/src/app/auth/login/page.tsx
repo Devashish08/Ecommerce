@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,26 +10,27 @@ import { GoogleAuth } from '@/components/auth/GoogleAuth';
 import { useAuthStore } from '@/store/authStore';
 import { safeRedirectPath } from '@/lib/redirect';
 import { LogIn } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { isAuthenticated, isLoading, syncUser } = useAuthStore();
+  const { isAuthenticated, isLoading, syncUser, error, firebaseUser } = useAuthStore();
+  const [isVerifying, setIsVerifying] = useState(false);
 
   const redirectUrl = safeRedirectPath(searchParams.get('redirect'));
 
   // Redirect if already authenticated
   useEffect(() => {
-    if (!isLoading && isAuthenticated) {
+    if (!isLoading && !isVerifying && isAuthenticated && !error) {
       router.replace(redirectUrl);
     }
-  }, [isAuthenticated, isLoading, router, redirectUrl]);
+  }, [isAuthenticated, isLoading, isVerifying, error, router, redirectUrl]);
 
   const handleAuthSuccess = async () => {
-    // Sync user with backend
+    setIsVerifying(true);
     await syncUser();
-    // Redirect to the intended page
-    router.replace(redirectUrl);
+    setIsVerifying(false);
   };
 
   const handleAuthError = (error: string) => {
@@ -49,7 +50,7 @@ function LoginContent() {
   }
 
   // Don't render if authenticated (will redirect)
-  if (isAuthenticated) {
+  if (isAuthenticated && !isVerifying && !error) {
     return null;
   }
 
@@ -68,6 +69,12 @@ function LoginContent() {
       </CardHeader>
 
       <CardContent className="space-y-6">
+        {error && (
+          <div className="space-y-2">
+            <p role="alert" className="text-sm text-destructive">{error}</p>
+            {firebaseUser && <Button onClick={handleAuthSuccess} disabled={isVerifying}>Retry sign-in verification</Button>}
+          </div>
+        )}
         {/* Phone OTP Authentication */}
         <PhoneOTPAuth
           onSuccess={handleAuthSuccess}

@@ -1,9 +1,11 @@
 import { create } from 'zustand';
-import type { User, AdminShop, VerifyTokenResponse } from '@/types';
+import type { User, AdminShop } from '@/types';
 import { FirebaseUser, onAuthChange, logOut as firebaseLogout } from '@/lib/firebase';
 import { userApi } from '@/lib/api';
 
 let authUnsubscribe: (() => void) | null = null;
+let verification: { user: FirebaseUser; promise: Promise<boolean> } | null = null;
+let authGeneration = 0;
 
 interface AuthState {
   user: User | null;
@@ -12,10 +14,11 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+  errorCode: string | null;
 
   // Actions
   initAuth: () => () => void;
-  syncUser: () => Promise<void>;
+  syncUser: () => Promise<boolean>;
   logout: () => Promise<void>;
   setLoading: (loading: boolean) => void;
   setUser: (user: User) => void;
@@ -28,6 +31,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   isAuthenticated: false,
   isLoading: true,
   error: null,
+  errorCode: null,
 
   setLoading: (isLoading) => set({ isLoading }),
 
@@ -36,12 +40,16 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   logout: async () => {
     try {
       await firebaseLogout();
+      authGeneration++;
+      verification = null;
       set({
         user: null,
         firebaseUser: null,
         adminShops: [],
         isAuthenticated: false,
         error: null,
+        errorCode: null,
+        isLoading: false,
       });
     } catch (error) {
       console.error('Logout failed:', error);
@@ -52,38 +60,47 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   syncUser: async () => {
     const { firebaseUser } = get();
     if (!firebaseUser) {
-      set({ user: null, adminShops: [], isAuthenticated: false });
-      return;
+      set({ user: null, adminShops: [], isAuthenticated: false, error: null, errorCode: null });
+      return false;
     }
-
-    try {
-      // Call POST /api/auth/verify-token to get/create user in backend
-      const response = await userApi.verifyToken();
-
-      if (response.success && response.data) {
-        const data = response.data as VerifyTokenResponse;
-        set({
-          user: data.user,
-          adminShops: data.admin_shops || [],
-          isAuthenticated: true,
-          error: null,
-        });
-      } else {
-        set({
-          user: null,
-          adminShops: [],
-          isAuthenticated: false,
-          error: response.error?.message || 'Failed to verify token',
-        });
+    if (verification?.user === firebaseUser) return verification.promise;
+    const generation = authGeneration;
+    const isCurrentSession = () => generation === authGeneration && get().firebaseUser === firebaseUser;
+    if (get().user?.firebase_uid !== firebaseUser.uid) {
+      set({ user: null, adminShops: [], isAuthenticated: false });
+    }
+    set({ error: null, errorCode: null });
+    const fail = (message: string, code: string) => {
+      if (!isCurrentSession()) return false;
+      if (code === 'UNAUTHORIZED') {
+        set({ user: null, adminShops: [], isAuthenticated: false });
       }
-    } catch (error) {
-      console.error('Failed to sync user:', error);
-      set({
-        user: null,
-        adminShops: [],
-        isAuthenticated: false,
-        error: error instanceof Error ? error.message : 'Failed to sync user',
-      });
+      set({ error: message, errorCode: code });
+      return false;
+    };
+    const promise = (async () => {
+      try {
+        const response = await userApi.verifyToken();
+        if (!isCurrentSession()) return false;
+        if (response.success && response.data) {
+          set({ user: response.data.user, adminShops: response.data.admin_shops || [],
+            isAuthenticated: true, error: null, errorCode: null });
+          return true;
+        }
+        return fail(response.error?.message || 'Could not verify sign-in. Please retry.',
+          response.error?.code || 'REQUEST_FAILED');
+      } catch (error) {
+        const code = error && typeof error === 'object' && 'code' in error ? error.code : '';
+        const invalidToken = ['auth/user-token-expired', 'auth/invalid-user-token', 'auth/user-disabled', 'auth/user-not-found'].includes(String(code));
+        return fail(invalidToken ? 'Your session expired. Please sign in again.' : 'Could not verify sign-in. Please retry.',
+          invalidToken ? 'UNAUTHORIZED' : 'NETWORK_ERROR');
+      }
+    })();
+    verification = { user: firebaseUser, promise };
+    try {
+      return await promise;
+    } finally {
+      if (verification?.promise === promise) verification = null;
     }
   },
 
@@ -93,7 +110,15 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
 
     const unsubscribe = onAuthChange(async (firebaseUser) => {
-      set({ firebaseUser, isLoading: true, error: null });
+      if (get().firebaseUser !== firebaseUser) {
+        authGeneration++;
+        verification = null;
+      }
+      const generation = authGeneration;
+      if (get().firebaseUser?.uid !== firebaseUser?.uid) {
+        set({ user: null, adminShops: [], isAuthenticated: false });
+      }
+      set({ firebaseUser, isLoading: true, error: null, errorCode: null });
 
       if (firebaseUser) {
         // Sync with backend to get user data and admin shops
@@ -102,7 +127,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         set({ user: null, adminShops: [], isAuthenticated: false });
       }
 
-      set({ isLoading: false });
+      if (generation === authGeneration && get().firebaseUser === firebaseUser) set({ isLoading: false });
     });
 
     authUnsubscribe = unsubscribe;

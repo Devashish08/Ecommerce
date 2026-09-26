@@ -20,7 +20,7 @@ type RegistrationStep = 'auth' | 'details' | 'complete';
 function RegisterContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { isAuthenticated, isLoading, syncUser, setLoading } = useAuthStore();
+  const { user, isAuthenticated, isLoading, syncUser, error: authError, firebaseUser } = useAuthStore();
 
   const [step, setStep] = useState<RegistrationStep>('auth');
   const [name, setName] = useState('');
@@ -31,78 +31,26 @@ function RegisterContent() {
 
   // Check if user is already authenticated on mount
   useEffect(() => {
-    if (!isLoading && isAuthenticated) {
+    if (!isLoading && !isSubmitting && isAuthenticated && user?.name?.trim() && step === 'auth' && !authError) {
       // User already has an account, redirect
       router.replace(redirectUrl);
     }
-  }, [isAuthenticated, isLoading, router, redirectUrl]);
+  }, [isAuthenticated, isLoading, isSubmitting, user, step, authError, router, redirectUrl]);
+
+  useEffect(() => {
+    if (step !== 'complete') return;
+    const timer = setTimeout(() => router.replace(redirectUrl), 1500);
+    return () => clearTimeout(timer);
+  }, [step, router, redirectUrl]);
 
   // Handle Firebase auth success - check if user needs additional info
   const handleAuthSuccess = async () => {
-    setLoading(true);
-    try {
-      // Try to verify token with backend (creates user if not exists)
-      const response = await userApi.verifyToken();
-
-      if (response.success && response.data) {
-        // User exists in backend
-        await syncUser();
-
-        // Check if user has name set
-        if (!response.data.user.name || response.data.user.name === '') {
-          // Need to collect name
-          setStep('details');
-        } else {
-          // User is complete, redirect
-          setStep('complete');
-          setTimeout(() => {
-            router.replace(redirectUrl);
-          }, 1500);
-        }
-      } else {
-        // Backend user creation failed
-        setError(response.error?.message || 'Failed to create account. Please try again.');
-        setStep('auth');
-      }
-    } catch (err) {
-      console.error('Error verifying token:', err);
-      setError('Failed to create account. Please try again.');
-      setStep('auth');
-    } finally {
-      setLoading(false);
+    setIsSubmitting(true);
+    setError(null);
+    if (await syncUser()) {
+      setStep(useAuthStore.getState().user?.name?.trim() ? 'complete' : 'details');
     }
-  };
-
-  const handleGoogleAuthSuccess = async () => {
-    setLoading(true);
-    try {
-      // Try to verify token with backend
-      const response = await userApi.verifyToken();
-
-      if (response.success && response.data) {
-        await syncUser();
-
-        // Google users usually have name from their profile
-        // Check if we need to ask for name
-        if (!response.data.user.name || response.data.user.name === '') {
-          setStep('details');
-        } else {
-          setStep('complete');
-          setTimeout(() => {
-            router.replace(redirectUrl);
-          }, 1500);
-        }
-      } else {
-        setError(response.error?.message || 'Failed to create account. Please try again.');
-        setStep('auth');
-      }
-    } catch (err) {
-      console.error('Error verifying token:', err);
-      setError('Failed to create account. Please try again.');
-      setStep('auth');
-    } finally {
-      setLoading(false);
-    }
+    setIsSubmitting(false);
   };
 
   const handleAuthError = (errorMessage: string) => {
@@ -125,11 +73,8 @@ function RegisterContent() {
       const response = await userApi.updateProfile({ name: name.trim() });
 
       if (response.success) {
-        await syncUser();
-        setStep('complete');
-        setTimeout(() => {
-          router.replace(redirectUrl);
-        }, 1500);
+        // Stay on the name step if refreshing the saved profile fails.
+        if (await syncUser()) setStep('complete');
       } else {
         setError(response.error?.message || 'Failed to update profile. Please try again.');
       }
@@ -156,7 +101,7 @@ function RegisterContent() {
   }
 
   // Don't render if already authenticated (will redirect)
-  if (isAuthenticated && step === 'auth') {
+  if (!isSubmitting && isAuthenticated && user?.name?.trim() && step === 'auth' && !authError) {
     return null;
   }
 
@@ -178,7 +123,7 @@ function RegisterContent() {
   }
 
   // Details step - collect additional info
-  if (step === 'details') {
+  if (step === 'details' || (isAuthenticated && !user?.name?.trim())) {
     return (
       <Card>
         <CardHeader className="text-center">
@@ -211,8 +156,8 @@ function RegisterContent() {
               />
             </div>
 
-            {error && (
-              <p className="text-sm text-destructive">{error}</p>
+            {(error || authError) && (
+              <p role="alert" className="text-sm text-destructive">{error || authError}</p>
             )}
 
             <Button
@@ -251,9 +196,10 @@ function RegisterContent() {
       </CardHeader>
 
       <CardContent className="space-y-6">
-        {error && (
+        {(error || authError) && (
           <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md">
-            <p className="text-sm text-destructive">{error}</p>
+            <p role="alert" className="text-sm text-destructive">{error || authError}</p>
+            {authError && firebaseUser && <Button onClick={handleAuthSuccess} disabled={isSubmitting}>Retry sign-in verification</Button>}
           </div>
         )}
 
@@ -277,7 +223,7 @@ function RegisterContent() {
 
         {/* Google Authentication */}
         <GoogleAuth
-          onSuccess={handleGoogleAuthSuccess}
+          onSuccess={handleAuthSuccess}
           onError={handleAuthError}
         />
 

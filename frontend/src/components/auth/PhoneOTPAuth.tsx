@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { ConfirmationResult, RecaptchaVerifier } from 'firebase/auth';
 import { setupRecaptcha, sendOTP } from '@/lib/firebase';
+import { normalizeIndianMobile10 } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,22 +44,15 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
     }
   }, [resendTimer]);
 
-  const formatPhoneNumber = (value: string): string => {
-    // Remove all non-digits
-    const digits = value.replace(/\D/g, '');
-    // Limit to 10 digits
-    return digits.slice(0, 10);
-  };
-
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const formatted = formatPhoneNumber(e.target.value);
-    setPhoneNumber(formatted);
+    setPhoneNumber(e.target.value);
     setError(null);
   };
 
   const handleSendOTP = async () => {
-    if (phoneNumber.length !== 10) {
-      setError('Please enter a valid 10-digit phone number');
+    const normalizedPhone = normalizeIndianMobile10(phoneNumber);
+    if (!normalizedPhone) {
+      setError('Please enter a valid Indian mobile number');
       return;
     }
 
@@ -71,9 +65,10 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
         recaptchaVerifierRef.current = setupRecaptcha('recaptcha-container');
       }
 
-      const fullPhoneNumber = `+91${phoneNumber}`;
+      const fullPhoneNumber = `+91${normalizedPhone}`;
       const result = await sendOTP(fullPhoneNumber, recaptchaVerifierRef.current);
       setConfirmationResult(result);
+      setPhoneNumber(normalizedPhone);
       setStep('otp');
       setResendTimer(30);
       // Focus first OTP input
@@ -83,11 +78,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to send OTP. Please try again.';
       setError(errorMessage);
       onError?.(errorMessage);
-      // Reset reCAPTCHA on error
-      if (recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current.clear();
-        recaptchaVerifierRef.current = null;
-      }
+      // Firebase resets the challenge after each send; reuse its rendered verifier.
     } finally {
       setIsLoading(false);
     }
@@ -164,12 +155,6 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
   const handleResendOTP = async () => {
     if (resendTimer > 0) return;
 
-    // Reset reCAPTCHA
-    if (recaptchaVerifierRef.current) {
-      recaptchaVerifierRef.current.clear();
-      recaptchaVerifierRef.current = null;
-    }
-
     setOtp(['', '', '', '', '', '']);
     await handleSendOTP();
   };
@@ -179,10 +164,6 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
     setOtp(['', '', '', '', '', '']);
     setConfirmationResult(null);
     setError(null);
-    if (recaptchaVerifierRef.current) {
-      recaptchaVerifierRef.current.clear();
-      recaptchaVerifierRef.current = null;
-    }
   };
 
   return (
@@ -206,7 +187,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
                 onChange={handlePhoneChange}
                 disabled={isLoading}
                 className="flex-1"
-                maxLength={10}
+                autoComplete="tel-national"
               />
             </div>
             <p className="text-xs text-muted-foreground">
@@ -220,7 +201,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
 
           <Button
             onClick={handleSendOTP}
-            disabled={isLoading || phoneNumber.length !== 10}
+            disabled={isLoading || !normalizeIndianMobile10(phoneNumber)}
             className="w-full"
           >
             {isLoading ? (
@@ -245,6 +226,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
               <button
                 type="button"
                 onClick={handleChangeNumber}
+                disabled={isLoading}
                 className="text-sm text-primary hover:underline"
               >
                 Change number
@@ -261,6 +243,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
                   ref={(el) => { otpInputRefs.current[index] = el; }}
                   type="text"
                   inputMode="numeric"
+                  aria-label={`OTP digit ${index + 1}`}
                   value={digit}
                   onChange={(e) => handleOtpChange(index, e.target.value)}
                   onKeyDown={(e) => handleOtpKeyDown(index, e)}

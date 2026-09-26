@@ -30,9 +30,101 @@ beforeEach(() => {
 });
 
 describe('auth store', () => {
+  const user = {
+    id: 'user-1', firebase_uid: 'firebase-1', role: 'shop_admin' as const,
+    preferred_language: 'en', created_at: '', updated_at: '',
+  };
+
+  it.each(['NETWORK_ERROR', 'AUTH_UNAVAILABLE', 'REQUEST_FAILED', 'RATE_LIMITED'])(
+    'keeps the verified session on transient %s and reports failure', async (code) => {
+      useAuthStore.setState({ user, firebaseUser: { uid: 'firebase-1' } as never,
+        isAuthenticated: true, adminShops: [{ id: 'shop-1', slug: 'main', name: 'Main Shop' }] });
+      vi.mocked(userApi.verifyToken).mockResolvedValue({ success: false, data: null,
+        error: { code, message: 'Please retry verification' } });
+      expect(await useAuthStore.getState().syncUser()).toBe(false);
+      expect(useAuthStore.getState().user).toEqual(user);
+      expect(useAuthStore.getState().isAuthenticated).toBe(true);
+      expect(useAuthStore.getState().adminShops).toHaveLength(1);
+      expect(useAuthStore.getState().error).toBe('Please retry verification');
+    }
+  );
+
+  it('clears a definitively invalid session', async () => {
+    useAuthStore.setState({ user, firebaseUser: { uid: 'firebase-1' } as never, isAuthenticated: true });
+    vi.mocked(userApi.verifyToken).mockResolvedValue({ success: false, data: null,
+      error: { code: 'UNAUTHORIZED', message: 'Sign in again' } });
+    expect(await useAuthStore.getState().syncUser()).toBe(false);
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+
+  it('does not restore an old user after sign-out during verification', async () => {
+    let resolve!: (value: Awaited<ReturnType<typeof userApi.verifyToken>>) => void;
+    vi.mocked(userApi.verifyToken).mockReturnValue(new Promise((done) => { resolve = done; }));
+    useAuthStore.setState({ firebaseUser: { uid: 'firebase-1' } as never });
+    const pending = useAuthStore.getState().syncUser();
+    useAuthStore.setState({ firebaseUser: null });
+    resolve({ success: true, data: { user, admin_shops: [] }, error: null });
+    await pending;
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+
+  it('does not preserve another user on a failed verification', async () => {
+    useAuthStore.setState({ user, firebaseUser: { uid: 'firebase-2' } as never, isAuthenticated: true });
+    vi.mocked(userApi.verifyToken).mockResolvedValue({ success: false, data: null,
+      error: { code: 'NETWORK_ERROR', message: 'Offline' } });
+    await useAuthStore.getState().syncUser();
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+
+  it('coalesces concurrent verification for the same Firebase session', async () => {
+    vi.mocked(userApi.verifyToken).mockResolvedValue({ success: true, data: { user, admin_shops: [] }, error: null });
+    useAuthStore.setState({ firebaseUser: { uid: 'firebase-1' } as never });
+    const results = await Promise.all([useAuthStore.getState().syncUser(), useAuthStore.getState().syncUser()]);
+    expect(results).toEqual([true, true]);
+    expect(userApi.verifyToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('verifies a new sign-in even when Firebase reuses a user object, and ignores the earlier result', async () => {
+    let callback!: (user: unknown) => Promise<void>;
+    vi.mocked(onAuthChange).mockImplementation((next) => { callback = next as typeof callback; return vi.fn(); });
+    const responses: ((value: Awaited<ReturnType<typeof userApi.verifyToken>>) => void)[] = [];
+    vi.mocked(userApi.verifyToken).mockImplementation(() => new Promise((resolve) => { responses.push(resolve); }));
+    const cleanup = useAuthStore.getState().initAuth();
+    const firebaseUser = { uid: 'firebase-1' };
+    const first = callback(firebaseUser);
+    await callback(null);
+    const second = callback(firebaseUser);
+    const calls = responses.length;
+    responses[0]({ success: true, data: { user, admin_shops: [] }, error: null });
+    await first;
+    const staleUser = useAuthStore.getState().user;
+    responses[1]?.({ success: true, data: { user: { ...user, role: 'customer' }, admin_shops: [] }, error: null });
+    await second;
+    cleanup();
+    expect(calls).toBe(2);
+    expect(staleUser).toBeNull();
+    expect(useAuthStore.getState().user?.role).toBe('customer');
+  });
+
+  it('shares one auth listener and releases it on cleanup', () => {
+    const unsubscribe = vi.fn();
+    vi.mocked(onAuthChange).mockReturnValue(unsubscribe);
+    const first = useAuthStore.getState().initAuth();
+    const second = useAuthStore.getState().initAuth();
+    second();
+    expect(unsubscribe).not.toHaveBeenCalled();
+    first();
+    expect(onAuthChange).toHaveBeenCalledTimes(1);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
   it('clears local user state when no Firebase user exists', async () => {
     useAuthStore.setState({
       ...emptyAuthState,
+      error: 'Old verification error',
+      errorCode: 'AUTH_UNAVAILABLE',
       user: {
         id: 'user-1',
         firebase_uid: 'firebase-1',
@@ -48,6 +140,8 @@ describe('auth store', () => {
 
     expect(useAuthStore.getState().user).toBeNull();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().error).toBeNull();
+    expect(useAuthStore.getState().errorCode).toBeNull();
   });
 
   it('syncs Firebase user to backend user and admin shops', async () => {
