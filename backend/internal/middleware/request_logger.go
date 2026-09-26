@@ -32,11 +32,15 @@ func StructuredRequestLogger() gin.HandlerFunc {
 		}
 
 		if len(c.Errors) > 0 {
-			attrs = append(attrs, "errors", c.Errors.String())
+			attrs = append(attrs, "errors", httpapi.SafeErrorCause(c.Errors.String()))
 		}
 
 		if alertKind := backendAlertKind(c.FullPath(), c.Request.Method, c.Writer.Status(), httpapi.ErrorCode(c)); alertKind != "" {
-			slog.Error("backend_alert", append(attrs, "alert_kind", alertKind, "severity", "page")...)
+			if c.Writer.Status() >= 500 {
+				slog.Error("backend_alert", append(attrs, "alert_kind", alertKind, "severity", "page")...)
+			} else {
+				slog.Warn("backend_alert", append(attrs, "alert_kind", alertKind, "severity", "warning")...)
+			}
 		}
 
 		status := c.Writer.Status()
@@ -52,7 +56,10 @@ func StructuredRequestLogger() gin.HandlerFunc {
 }
 
 func backendAlertKind(path, method string, status int, errorCode string) string {
-	if status < 500 && status != 429 {
+	if status == 429 {
+		return "rate_limited"
+	}
+	if status < 500 {
 		if method == "POST" && path == "/api/shops/:slug/orders" && status >= 400 {
 			return "order_creation_failure"
 		}

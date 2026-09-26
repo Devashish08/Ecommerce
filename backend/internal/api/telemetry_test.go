@@ -1,6 +1,9 @@
 package api
 
 import (
+	"bytes"
+	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +15,31 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/gin-gonic/gin"
 )
+
+func TestTelemetryRedactsBeforeTruncatingAllFields(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	router, err := NewRouter(RouterDeps{Config: config.Config{CORSAllowOrigins: []string{"*"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := json.Marshal(frontendErrorPayload{Type: "runtime_error", Message: strings.Repeat("x", 460) + ` shipping_address="PrivateStreet` + strings.Repeat("y", 100) + `"`, UserAgent: `shipping_address="PrivateStreet"`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("POST", "/api/telemetry/frontend-error", bytes.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+	if res.Code != 200 {
+		t.Fatalf("status %d", res.Code)
+	}
+	if strings.Contains(logs.String(), "PrivateStreet") {
+		t.Fatal("sensitive value leaked through truncation or user agent")
+	}
+}
 
 func TestReportFrontendErrorRecordsMetric(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -111,5 +139,19 @@ func TestTelemetryPathRedactionDropsQueryAndFragment(t *testing.T) {
 	path := redactTelemetryPath("/orders/123?guest_token=secret#section")
 	if path != "/orders/123" {
 		t.Fatalf("redactTelemetryPath() = %q", path)
+	}
+}
+
+func TestTelemetryRedactsQuotedKeysAndSpacedPhones(t *testing.T) {
+	for _, raw := range []string{
+		`{"shipping_address":"Private street","phone":"+91 98765 43210","Authorization":"Bearer secret-token","X-Guest-Order-Token":"guest-secret"}`,
+		`checkout failed for +91 98765 43210 and 98765 43210`,
+	} {
+		got := redactTelemetryField(raw)
+		for _, secret := range []string{"Private street", "98765", "secret-token", "guest-secret"} {
+			if strings.Contains(got, secret) {
+				t.Errorf("telemetry leaked %q in %q", secret, got)
+			}
+		}
 	}
 }

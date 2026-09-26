@@ -3,10 +3,32 @@ package middleware
 import (
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 )
+
+func TestRequestIDRejectsUnsafeInput(t *testing.T) {
+	for _, value := range []string{"", "line\nbreak", "space value", "hello@example.test", strings.Repeat("a", 65), "valid-ID-123", strings.Repeat("b", 64)} {
+		router := gin.New()
+		router.Use(RequestID())
+		router.GET("/", func(c *gin.Context) { c.String(200, RequestIDFromContext(c)) })
+		req := httptest.NewRequest("GET", "/", nil)
+		req.Header.Set("X-Request-Id", value)
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, req)
+		got := res.Header().Get("X-Request-Id")
+		valid := regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+		if !valid.MatchString(got) || got != res.Body.String() {
+			t.Fatalf("unsafe or inconsistent request ID: %q", got)
+		}
+		if valid.MatchString(value) && got != value {
+			t.Fatalf("valid request ID changed: %q", value)
+		}
+	}
+}
 
 func TestOperationalMetricsRecordsCriticalFailures(t *testing.T) {
 	gin.SetMode(gin.TestMode)

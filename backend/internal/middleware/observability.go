@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"math"
 	"net/http"
+	"regexp"
 	"sync"
 	"time"
 
@@ -138,10 +139,12 @@ func RecordOperationalMetrics(metrics *OperationalMetrics) gin.HandlerFunc {
 	}
 }
 
+var safeRequestID = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+
 func RequestID() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		requestID := c.GetHeader(requestIDHeader)
-		if requestID == "" {
+		if !safeRequestID.MatchString(requestID) {
 			requestID = randomRequestID()
 		}
 

@@ -1,6 +1,10 @@
 package httpapi
 
-import "github.com/gin-gonic/gin"
+import (
+	"errors"
+
+	"github.com/gin-gonic/gin"
+)
 
 // ExposeErrorDetails controls whether error `details` are returned to clients.
 // Set this at startup (recommended: true in development, false in production).
@@ -29,6 +33,11 @@ func OK(c *gin.Context, data interface{}) {
 }
 
 func Fail(c *gin.Context, status int, code, message string, details map[string]interface{}) {
+	if status >= 500 {
+		if cause, ok := details["error"].(string); ok && cause != "" {
+			_ = c.Error(errors.New(SafeErrorCause(cause)))
+		}
+	}
 	if !ExposeErrorDetails {
 		details = nil
 	}
