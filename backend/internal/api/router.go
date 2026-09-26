@@ -84,6 +84,7 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 		// Cart (guest via X-Session-Id, or logged-in via Firebase)
 		api.GET("/shops/:slug/cart", middleware.RateLimit(cartLimiter), middleware.OptionalAuth(deps.AuthService), srv.GetCart)
 		api.POST("/shops/:slug/cart", middleware.RateLimit(cartLimiter), middleware.OptionalAuth(deps.AuthService), srv.AddToCart)
+		api.POST("/shops/:slug/cart/merge", middleware.RateLimit(cartLimiter), middleware.RequireAuth(deps.AuthService), srv.MergeCart)
 		api.PUT("/shops/:slug/cart/:itemId", middleware.RateLimit(cartLimiter), middleware.OptionalAuth(deps.AuthService), srv.UpdateCartItem)
 		api.DELETE("/shops/:slug/cart/:itemId", middleware.RateLimit(cartLimiter), middleware.OptionalAuth(deps.AuthService), srv.RemoveCartItem)
 		api.DELETE("/shops/:slug/cart", middleware.RateLimit(cartLimiter), middleware.OptionalAuth(deps.AuthService), srv.ClearCart)

@@ -120,6 +120,39 @@ See [Gin's proxy documentation](https://gin-gonic.com/en/docs/server-config/trus
 
 ## Guest sessions (important)
 - Guest cart/order requests must include `X-Session-Id` (a UUID you generate once and store in localStorage).
+- After sign-in, send `POST /api/shops/:slug/cart/merge` with both the Firebase
+  bearer token and the existing `X-Session-Id`. The transaction combines this
+  shop's guest and user carts, caps each combined quantity at stock and 99,
+  removes unavailable guest items, and consumes the guest cart. Retrying the
+  request does not add those items again. The response is the current user cart;
+  `merge_adjusted: true` means quantities or availability need customer review.
+- Keep the guest session ID for other shops. Load the appropriate server cart
+  after every auth change and when entering cart or checkout. Browser product
+  snapshots are not authoritative cart data.
+
+## Checkout review
+
+Order creation accepts optional `expected_cart` with `items` containing
+`product_id`, `quantity`, and `unit_price` (paise), plus the displayed `total`
+(paise, including delivery). The web checkout supplies it after refreshing its
+cart and shop settings. A changed product, quantity, unit price or total returns
+409 `CART_CHANGED` before creating an order or deducting stock. Refresh and ask
+the customer to review; do not automatically retry the order. Existing clients
+that omit this field retain their previous behavior.
+
+The order transaction clears its cart. Clients must not send a second cart
+DELETE after successful checkout, because that could remove newly added items.
+
+Cart integration regressions require a disposable local PostgreSQL database,
+all migrations, `seed_dev.sh`, and an API with development auth enabled:
+
+```sh
+API_BASE_URL=http://localhost:18119/api python3 backend/scripts/test_cart_api.py
+```
+
+Run from the repository root. The suite creates synthetic products, users,
+carts and orders; dispose of the test database afterward. It refuses remote
+API hosts and does not call Firebase. Integration CI remains separate work.
 
 ## Guest orders access
 - Guest order creation returns `guest_access_token`.

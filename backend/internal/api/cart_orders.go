@@ -437,6 +437,7 @@ func (s *Server) ClearCart(c *gin.Context) {
 }
 
 type orderCreateRequest struct {
+	ExpectedCart    *expectedCart          `json:"expected_cart"`
 	DeliveryMethod  string                 `json:"delivery_method"` // pickup | delivery
 	PaymentMethod   string                 `json:"payment_method"`  // cod | pay_at_store
 	ShippingAddress map[string]interface{} `json:"shipping_address"`
@@ -605,6 +606,10 @@ func (s *Server) CreateOrder(c *gin.Context) {
 	discount := 0
 	deliveryCharge := calculateDeliveryCharge(shop, subtotal, req.DeliveryMethod)
 	total := subtotal - discount + deliveryCharge
+	if !req.ExpectedCart.matches(items, total) {
+		httpapi.Fail(c, http.StatusConflict, "CART_CHANGED", "Your cart or total changed. Review your cart before placing the order.", nil)
+		return
+	}
 
 	orderSeq, err := nextOrderNumberTx(ctx, tx, shop.ID)
 	if err != nil {
@@ -1198,10 +1203,13 @@ func (s *Server) getOrCreateCartIDTx(ctx context.Context, tx *sql.Tx, shopID str
 
 	if ident.UserID != "" {
 		var cartID string
-		row := tx.QueryRowContext(ctx, `INSERT INTO carts (shop_id, user_id) VALUES ($1, $2) RETURNING id::text`, shopID, ident.UserID)
+		row := tx.QueryRowContext(ctx, `INSERT INTO carts (shop_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING id::text`, shopID, ident.UserID)
 		scanErr := row.Scan(&cartID)
 		if scanErr == nil {
 			return cartID, nil
+		}
+		if !errors.Is(scanErr, sql.ErrNoRows) {
+			return "", scanErr
 		}
 		if cartID, found, err := findCartIDByUserTx(ctx, tx, shopID, ident.UserID); err != nil {
 			return "", err
@@ -1215,10 +1223,13 @@ func (s *Server) getOrCreateCartIDTx(ctx context.Context, tx *sql.Tx, shopID str
 	}
 
 	var cartID string
-	row := tx.QueryRowContext(ctx, `INSERT INTO carts (shop_id, session_id) VALUES ($1, $2) RETURNING id::text`, shopID, ident.SessionID)
+	row := tx.QueryRowContext(ctx, `INSERT INTO carts (shop_id, session_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING id::text`, shopID, ident.SessionID)
 	scanErr := row.Scan(&cartID)
 	if scanErr == nil {
 		return cartID, nil
+	}
+	if !errors.Is(scanErr, sql.ErrNoRows) {
+		return "", scanErr
 	}
 	if cartID, found, err := findCartIDBySessionTx(ctx, tx, shopID, ident.SessionID); err != nil {
 		return "", err
