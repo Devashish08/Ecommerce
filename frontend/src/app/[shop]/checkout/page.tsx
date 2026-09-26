@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useState, useEffect, use } from 'react';
+import { useState, useEffect, useRef, use } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -21,6 +21,7 @@ import { Separator } from '@/components/ui/separator';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import {
   Truck,
   Store,
@@ -57,7 +58,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   // Store hooks
   const cartItems = useCartItems();
   const cartSubtotal = useCartSubtotal();
-  const { clearCart } = useCartStore();
+  const { initCart, resetCart, isLoading: cartLoading, isSyncing, error: cartError, notice } = useCartStore();
   const { isAuthenticated, isLoading: authLoading } = useAuthStore();
   const { currentShop } = useShopStore();
 
@@ -77,6 +78,9 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState<CheckoutFormErrors>({});
   const [isLoadingAddresses, setIsLoadingAddresses] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
+  const submitting = useRef(false);
 
   // Shop settings
   const pickupEnabled = currentShop?.settings?.pickup_enabled ?? true;
@@ -127,17 +131,16 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   }, [isAuthenticated]);
 
   // Calculate delivery fee
-  const calculateDeliveryFee = (): number => {
+  const calculateDeliveryFee = (subtotal = cartSubtotal, settings = currentShop?.settings): number => {
     if (orderType === 'pickup') return 0;
 
-    const settings = currentShop?.settings;
     if (!settings) return 0;
 
     const deliveryCharge = settings.delivery_charge || 0;
     const freeDeliveryAbove = settings.free_delivery_above;
 
     // Free delivery if above threshold
-    if (freeDeliveryAbove && cartSubtotal >= freeDeliveryAbove) {
+    if (freeDeliveryAbove && subtotal >= freeDeliveryAbove) {
       return 0;
     }
 
@@ -203,6 +206,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
 
   // Handle form submission
   const handlePlaceOrder = async () => {
+    if (submitting.current || cartLoading || isSyncing || cartError) return;
     if (!validateForm()) {
       toast.error('Please fill in all required fields correctly');
       return;
@@ -218,13 +222,34 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
       return;
     }
 
+    submitting.current = true;
     setIsSubmitting(true);
+    setSubmitError(null);
+    setItemErrors({});
+    const owner = useAuthStore.getState().firebaseUser?.uid;
+    const reviewedItems = cartItems.map(item => ({ product_id: item.product.id,
+      quantity: item.quantity, unit_price: item.product.price })).sort((a, b) => a.product_id.localeCompare(b.product_id));
 
     try {
+      if (!await initCart(shopSlug)) return;
+      if (owner !== useAuthStore.getState().firebaseUser?.uid || useCartStore.getState().shopSlug !== shopSlug) return;
+      const freshShop = await useShopStore.getState().fetchShop(shopSlug);
+      if (!freshShop) { setSubmitError('Could not refresh shop settings. Please retry.'); return; }
+      if (owner !== useAuthStore.getState().firebaseUser?.uid || useCartStore.getState().shopSlug !== shopSlug) return;
+      const freshCart = useCartStore.getState();
+      const freshItems = freshCart.items.map(item => ({ product_id: item.product.id,
+        quantity: item.quantity, unit_price: item.product.price })).sort((a, b) => a.product_id.localeCompare(b.product_id));
+      const freshTotal = freshCart.subtotal + calculateDeliveryFee(freshCart.subtotal, freshShop.settings);
+      if (JSON.stringify(reviewedItems) !== JSON.stringify(freshItems) || freshTotal !== orderTotal) {
+        setSubmitError('Your cart changed. Review the updated items and total before placing your order.');
+        setTermsAccepted(false);
+        return;
+      }
       const orderData: CreateOrderInput = {
         delivery_method: orderType,
         payment_method: paymentMethod,
         notes: orderNotes || undefined,
+        expected_cart: { items: reviewedItems, total: orderTotal },
       };
 
       // Add shipping address for delivery orders
@@ -247,31 +272,55 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
       }
 
       const response = await orderApi.createOrder(shopSlug, orderData);
+      if (owner !== useAuthStore.getState().firebaseUser?.uid) return;
 
       if (response.success && response.data) {
-        await clearCart();
+        // The order transaction already consumed the cart. Never DELETE a later cart.
+        resetCart();
         toast.success('Order placed successfully!');
         router.push(`/${shopSlug}/orders/${response.data.id}`);
       } else {
-        toast.error(response.error?.message || 'Failed to place order. Please try again.');
+        const message = response.error?.message || 'Failed to place order. Please try again.';
+        setSubmitError(message);
+        toast.error(message);
+        const details = response.error?.details as { items?: { product_id: string; reason: string; available_stock?: number }[] } | undefined;
+        const errors: Record<string, string> = {};
+        for (const item of details?.items || []) {
+          errors[item.product_id] = item.reason === 'insufficient_stock'
+            ? `Only ${item.available_stock ?? 0} available. Update this item in your cart.`
+            : 'This item is no longer available. Remove it from your cart.';
+        }
+        setItemErrors(errors);
+        if (['CART_CHANGED', 'CART_INVALID', 'INSUFFICIENT_STOCK'].includes(response.error?.code || '')) {
+          setTermsAccepted(false);
+          await initCart(shopSlug);
+          await useShopStore.getState().fetchShop(shopSlug);
+        }
       }
     } catch (error) {
       console.error('Order placement error:', error);
       toast.error('Something went wrong. Please try again.');
+      setSubmitError('Something went wrong. Please try again.');
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
 
   // Loading state
-  if (authLoading || !currentShop) {
+  if (authLoading || cartLoading || !currentShop) {
     return <PageLoader />;
+  }
+
+  if (cartError) {
+    return <ErrorDisplay title="Could not refresh cart" message={cartError} onRetry={() => { void initCart(shopSlug); }} />;
   }
 
   // Empty cart state
   if (cartItems.length === 0) {
     return (
       <div className="container mx-auto px-4 py-8">
+        {notice && <p role="status" className="mb-4">{notice}</p>}
         <EmptyState
           icon={<ShoppingBag className="h-12 w-12" />}
           title="Your cart is empty"
@@ -359,6 +408,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
       </Button>
 
       <h1 className="text-2xl md:text-3xl font-bold mb-8">Checkout</h1>
+      {notice && <p role="status" className="mb-4">{notice}</p>}
 
       <div className="grid lg:grid-cols-3 gap-8">
         {/* Main Form */}
@@ -779,7 +829,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
               {/* Cart Items */}
               <div className="space-y-3 max-h-64 overflow-y-auto">
                 {cartItems.map((item) => (
-                  <div key={item.product.id} className="flex gap-3">
+                  <div key={item.product.id} data-cart-item={item.product.id} className="flex gap-3">
                     <div className="w-16 h-16 rounded-md overflow-hidden bg-muted shrink-0">
                       <img
                         src={safeImageUrl(item.product.images?.[0], 'https://placehold.co/100x100/e2e8f0/64748b?text=No+Image')}
@@ -793,8 +843,9 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                         Qty: {item.quantity}
                       </p>
                       <p className="text-sm font-medium">
-                        {formatPrice(item.product.price * item.quantity)}
+                        {formatPrice(item.line_total)}
                       </p>
+                      {itemErrors[item.product.id] && <p role="alert" className="text-sm text-destructive">{itemErrors[item.product.id]}</p>}
                     </div>
                   </div>
                 ))}
@@ -832,6 +883,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                 )}
             </CardContent>
             <CardFooter className="flex-col gap-3">
+              {submitError && <p role="alert" className="text-sm text-destructive">{submitError} <Link href={`/${shopSlug}/cart`} className="underline">Review cart</Link></p>}
               <div className="flex items-start gap-3 rounded-md border p-3">
                 <Checkbox
                   id="termsAccepted"
@@ -855,7 +907,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                 className="w-full"
                 size="lg"
                 onClick={handlePlaceOrder}
-                disabled={isSubmitting || checkoutUnavailable || !termsAccepted}
+                disabled={isSubmitting || isSyncing || cartLoading || checkoutUnavailable || !termsAccepted}
               >
                 {isSubmitting ? (
                   <>

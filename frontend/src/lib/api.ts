@@ -153,8 +153,8 @@ class ApiClient {
       }
     }
 
-    // Add session ID for guest cart operations (only if not authenticated)
-    if (sessionId && !requestHeaders['Authorization']) {
+    // The explicit merge endpoint needs the guest identity alongside authentication.
+    if (sessionId) {
       requestHeaders['X-Session-Id'] = sessionId;
     }
 
@@ -417,6 +417,10 @@ export const shopApi = {
 
 // Cart API endpoints - uses OptionalAuth with session ID for guests
 export const cartApi = {
+  mergeCart: (shopSlug: string) =>
+    api.requestWithGuestSupport<Cart>(`/shops/${shopSlug}/cart/merge`, {
+      method: 'POST', requiresAuth: true, includeSessionId: true,
+    }),
   getCart: (shopSlug: string) =>
     api.requestWithGuestSupport<Cart>(`/shops/${shopSlug}/cart`, {
       method: 'GET',
@@ -440,7 +444,7 @@ export const cartApi = {
       includeSessionId: true,
     }),
   clearCart: (shopSlug: string) =>
-    api.requestWithGuestSupport<void>(`/shops/${shopSlug}/cart`, {
+    api.requestWithGuestSupport<Cart>(`/shops/${shopSlug}/cart`, {
       method: 'DELETE',
       includeSessionId: true,
     }),

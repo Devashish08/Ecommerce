@@ -1,0 +1,98 @@
+import { Suspense } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import CheckoutPage from './page';
+import { useAuthStore, useCartStore, useShopStore } from '@/store';
+import type { Cart, Shop } from '@/types';
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, back: vi.fn() }) }));
+vi.mock('@/lib/firebase', () => ({ getIdToken: async () => 'test-token', onAuthChange: vi.fn(), logOut: vi.fn() }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const shop: Shop = { id: 'shop-1', name: 'Test Shop', slug: 'main', is_active: true,
+  settings: { pickup_enabled: true, delivery_enabled: false }, created_at: '', updated_at: '' };
+const cart: Cart = { id: 'cart-1', subtotal: 1000, items: [{ id: 'item-1', quantity: 1, line_total: 1000,
+  product: { id: 'product-1', name: 'Widget', slug: 'widget', price: 1000, images: [], stock: 10 } }] };
+const ok = (data: unknown) => ({ ok: true, status: 200, json: async () => ({ success: true, data, error: null }) });
+
+beforeEach(() => {
+  useAuthStore.setState({ firebaseUser: { uid: 'customer' } as never, isAuthenticated: true, isLoading: false });
+  useShopStore.setState({ currentShop: shop, isLoading: false, error: null });
+  useCartStore.setState({ shopSlug: 'main', isLoading: false, isSyncing: false, error: null });
+  useCartStore.getState()._syncFromBackend(cart);
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+
+async function openCheckout() {
+  await act(async () => { render(<Suspense fallback={null}><CheckoutPage params={Promise.resolve({ shop: 'main' })} /></Suspense>); });
+  fireEvent.click(await screen.findByRole('checkbox'));
+}
+
+it('explains when merging removed every unavailable guest item', async () => {
+  useCartStore.getState()._syncFromBackend({ items: [], subtotal: 0, merge_adjusted: true });
+  vi.stubGlobal('fetch', vi.fn(async () => ok({ addresses: [] })));
+  await act(async () => { render(<Suspense fallback={null}><CheckoutPage params={Promise.resolve({ shop: 'main' })} /></Suspense>); });
+  expect(screen.getByRole('status').textContent).toMatch(/unavailable items removed/);
+  expect(screen.getByText('Your cart is empty')).toBeTruthy();
+});
+
+it('requires review of a refreshed price, then sends the displayed cart without deleting a later cart', async () => {
+  const updated = { ...cart, subtotal: 2000, items: [{ ...cart.items[0], line_total: 2000,
+    product: { ...cart.items[0].product, price: 2000 } }] };
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.endsWith('/addresses')) return ok({ addresses: [] });
+    if (url.endsWith('/cart/merge')) return ok(updated);
+    if (url.endsWith('/shops/main')) return ok(shop);
+    return ok({ id: 'order-1' });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  await openCheckout();
+  fireEvent.click(screen.getByRole('button', { name: /Place Order/ }));
+  expect(await screen.findByText(/Your cart changed\. Review/)).toBeTruthy();
+  expect(fetchMock.mock.calls.some(([url]) => url.endsWith('/orders'))).toBe(false);
+  expect(push).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('button', { name: /Place Order/ }));
+  await waitFor(() => expect(push).toHaveBeenCalledWith('/main/orders/order-1'));
+  const orderCall = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith('/orders'))!;
+  expect(JSON.parse(String(orderCall[1]?.body)).expected_cart).toEqual({ total: 2000,
+    items: [{ product_id: 'product-1', quantity: 1, unit_price: 2000 }] });
+  expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
+});
+
+it('shows stock failures next to the affected item and does not report success', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('/addresses')) return ok({ addresses: [] });
+    if (url.endsWith('/cart/merge')) return ok(cart);
+    if (url.endsWith('/shops/main')) return ok(shop);
+    return { ok: false, status: 400, json: async () => ({ success: false, data: null,
+      error: { code: 'INSUFFICIENT_STOCK', message: 'insufficient stock', details: {
+        items: [{ product_id: 'product-1', reason: 'insufficient_stock', available_stock: 0 }] } } }) };
+  }));
+  await openCheckout();
+  fireEvent.click(screen.getByRole('button', { name: /Place Order/ }));
+  expect(await screen.findByText('Only 0 available. Update this item in your cart.')).toBeTruthy();
+  expect(screen.getByText('Only 0 available. Update this item in your cart.').closest('[data-cart-item]')?.textContent).toContain('Widget');
+  expect(push).not.toHaveBeenCalled();
+});
+
+it('does not submit when identity changes during the final settings refresh', async () => {
+  let finish!: (response: ReturnType<typeof ok>) => void;
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.endsWith('/addresses')) return ok({ addresses: [] });
+    if (url.endsWith('/cart/merge')) return ok(cart);
+    if (url.endsWith('/shops/main')) return new Promise<ReturnType<typeof ok>>(resolve => { finish = resolve; });
+    return ok({ id: 'wrong-owner-order' });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  await openCheckout();
+  fireEvent.click(screen.getByRole('button', { name: /Place Order/ }));
+  await waitFor(() => expect(finish).toBeTypeOf('function'));
+  await act(async () => {
+    useAuthStore.setState({ firebaseUser: { uid: 'another-customer' } as never });
+    useCartStore.getState()._syncFromBackend(cart);
+    finish(ok(shop));
+  });
+  expect(fetchMock.mock.calls.some(([url]) => url.endsWith('/orders'))).toBe(false);
+  expect(push).not.toHaveBeenCalled();
+});

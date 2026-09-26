@@ -107,6 +107,7 @@ export const getIdToken = async (): Promise<string | null> => {
     return null;
   }
   const firebaseAuth = getFirebaseAuth();
+  await firebaseAuth.authStateReady();
   const user = firebaseAuth.currentUser;
   if (!user) return null;
   return user.getIdToken();

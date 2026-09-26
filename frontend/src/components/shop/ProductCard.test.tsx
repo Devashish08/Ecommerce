@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 let authenticated = false;
 let userId = 0;
 const push = vi.fn();
+const addItem = vi.fn();
 let pathname = '/green-grocery';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), usePathname: () => pathname }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -19,7 +20,7 @@ vi.mock('@/store', () => {
     currentShop: { slug: 'green-grocery' },
   }),
   useCartStore: () => ({
-    addItem: vi.fn(),
+    addItem,
   }),
   useAuthStore: Object.assign(authState, { getState: authState }),
   };
@@ -54,6 +55,17 @@ const product: Product = {
 
 describe('ProductCard', () => {
   afterEach(() => { cleanup(); authenticated = false; userId++; pathname = '/green-grocery'; vi.clearAllMocks(); });
+
+  it('reports a failed add after the server responds', async () => {
+    let finish!: (value: boolean) => void;
+    addItem.mockReturnValue(new Promise<boolean>(resolve => { finish = resolve; }));
+    render(<ProductCard product={product} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(toast.error).not.toHaveBeenCalled();
+    await act(async () => finish(false));
+    expect(toast.error).toHaveBeenCalledWith('Failed to add to cart');
+    expect(toast.success).not.toHaveBeenCalled();
+  });
 
   it.each(['/green-grocery', '//unsafe.example'])('sends guests to login with a safe return path from %s', (path) => {
     pathname = path;

@@ -15,6 +15,8 @@ import {
 import { QuantitySelector } from '@/components/common/QuantitySelector';
 import { PriceDisplay } from '@/components/common/PriceDisplay';
 import { EmptyState } from '@/components/common/EmptyState';
+import { PageLoader } from '@/components/common/LoadingSpinner';
+import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -32,7 +34,10 @@ export default function CartPage({ params }: CartPageProps) {
   const subtotal = useCartSubtotal();
   const itemCount = useCartItemCount();
   const cartShopSlug = useCartShopSlug();
-  const { updateQuantity, removeItem, clearCart, isSyncing } = useCartStore();
+  const { updateQuantity, removeItem, clearCart, initCart, isLoading, isSyncing, error, notice } = useCartStore();
+
+  if (isLoading) return <PageLoader />;
+  if (error) return <ErrorDisplay title="Could not update cart" message={error} onRetry={() => { void initCart(shop); }} />;
 
   // Check if cart belongs to a different shop
   const isDifferentShop = cartShopSlug && cartShopSlug !== shop && cartItems.length > 0;
@@ -80,6 +85,7 @@ export default function CartPage({ params }: CartPageProps) {
   if (cartItems.length === 0) {
     return (
       <div className="container mx-auto px-4 py-8">
+        {notice && <p role="status" className="mb-4">{notice}</p>}
         <EmptyState
           icon={<ShoppingCart className="h-16 w-16" />}
           title="Your cart is empty"
@@ -119,10 +125,11 @@ export default function CartPage({ params }: CartPageProps) {
       </div>
 
       <div className="grid lg:grid-cols-3 gap-8">
+        {notice && <p role="status" className="lg:col-span-3">{notice}</p>}
         {/* Cart Items Section */}
         <div className="lg:col-span-2 space-y-4">
           {cartItems.map((item) => {
-            const lineTotal = item.product.price * item.quantity;
+            const lineTotal = item.line_total;
             const productImage = safeImageUrl(item.product.images?.[0]);
 
             return (
@@ -185,13 +192,15 @@ export default function CartPage({ params }: CartPageProps) {
                               updateQuantity(item.id, newQuantity)
                             }
                             min={1}
-                            max={item.product.stock}
+                            max={Math.min(item.product.stock, 99)}
+                            disabled={isSyncing}
                           />
                           <div className="flex items-center justify-between sm:justify-end gap-4">
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => removeItem(item.id)}
+                              disabled={isSyncing}
                               className="text-destructive hover:text-destructive hover:bg-destructive/10"
                             >
                               <Trash2 className="h-4 w-4 mr-1" />
@@ -241,7 +250,7 @@ export default function CartPage({ params }: CartPageProps) {
             </CardContent>
             <CardFooter className="flex flex-col gap-3">
               <Button asChild className="w-full" size="lg">
-                <Link href={`/${shop}/checkout`}>
+                <Link href={`/${shop}/checkout`} aria-disabled={isSyncing} onClick={event => { if (isSyncing) event.preventDefault(); }}>
                   <ShoppingBag className="h-4 w-4 mr-2" />
                   Proceed to Checkout
                 </Link>

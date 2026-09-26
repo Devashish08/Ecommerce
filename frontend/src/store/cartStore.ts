@@ -1,353 +1,147 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import type { Cart, CartItem, Product } from '@/types';
+import type { ApiResponse, Cart, CartItem, Product } from '@/types';
 import { cartApi } from '@/lib/api';
+import { useAuthStore } from './authStore';
 
-// Local cart item type for optimistic updates (includes full product for display)
 export interface LocalCartItem {
-  id: string; // Backend cart item ID (empty for optimistic items)
+  id: string;
   product: Product;
   quantity: number;
+  line_total: number;
   attributes: Record<string, string>;
 }
 
 interface CartState {
   items: LocalCartItem[];
+  subtotal: number;
   shopSlug: string | null;
+  owner: string | null | undefined;
   isLoading: boolean;
   isSyncing: boolean;
   error: string | null;
-
-  // Actions
-  initCart: (shopSlug: string) => Promise<void>;
-  addItem: (product: Product, shopSlug: string, quantity?: number, attributes?: Record<string, string>) => Promise<void>;
+  notice: string | null;
+  initCart: (shopSlug: string) => Promise<boolean>;
+  addItem: (product: Product, shopSlug: string, quantity?: number, attributes?: Record<string, string>) => Promise<boolean>;
   removeItem: (itemId: string) => Promise<void>;
   updateQuantity: (itemId: string, quantity: number) => Promise<void>;
   clearCart: () => Promise<void>;
+  resetCart: () => void;
   getItem: (productId: string) => LocalCartItem | undefined;
   setShopSlug: (slug: string) => void;
-
-  // Internal helpers
   _syncFromBackend: (cart: Cart) => void;
   _setError: (error: string | null) => void;
 }
 
-/**
- * Convert backend CartItem to LocalCartItem
- * The backend cart item has a nested product with limited fields,
- * but we store a full Product for local display
- */
 function backendToLocalItem(item: CartItem): LocalCartItem {
-  return {
-    id: item.id,
-    product: {
-      id: item.product.id,
-      name: item.product.name,
-      slug: item.product.slug,
-      price: item.product.price,
-      compare_price: item.product.compare_price,
-      images: item.product.images,
-      stock: item.product.stock,
-      // Fill in required Product fields with defaults
-      category_id: undefined,
-      description: undefined,
-      low_stock_threshold: 5,
-      sku: undefined,
-      is_active: true,
-      hide_when_out_of_stock: false,
-      attributes: {},
-      created_at: '',
-      updated_at: '',
-    },
-    quantity: item.quantity,
-    attributes: {},
-  };
+  return { id: item.id, quantity: item.quantity, line_total: item.line_total, attributes: {},
+    product: { ...item.product, low_stock_threshold: 5, is_active: true,
+      hide_when_out_of_stock: false, attributes: {}, created_at: '', updated_at: '' } };
 }
 
-export const useCartStore = create<CartState>()(
-  persist(
-    (set, get) => ({
-      items: [],
-      shopSlug: null,
-      isLoading: false,
-      isSyncing: false,
-      error: null,
+const currentOwner = () => useAuthStore.getState().firebaseUser?.uid ?? null;
+async function waitForAuth() {
+  if (!useAuthStore.getState().isLoading) return;
+  await new Promise<void>(resolve => {
+    const unsubscribe = useAuthStore.subscribe(state => {
+      if (!state.isLoading) { unsubscribe(); resolve(); }
+    });
+  });
+}
 
-      _setError: (error) => set({ error }),
+let generation = 0;
+let queue: Promise<unknown> = Promise.resolve();
 
-      _syncFromBackend: (cart) => {
-        const localItems = cart.items.map(backendToLocalItem);
-        set({ items: localItems, isSyncing: false, error: null });
-      },
-
-      setShopSlug: (slug) => {
-        const currentSlug = get().shopSlug;
-        // Clear cart if switching shops
-        if (currentSlug && currentSlug !== slug) {
-          set({ items: [], shopSlug: slug, error: null });
-        } else {
-          set({ shopSlug: slug });
+export const useCartStore = create<CartState>()((set, get) => {
+  // Serialize reads and writes; discard completions for a previous shop/user.
+  const run = (request: () => Promise<ApiResponse<Cart>>, loading: boolean, fallback: string) => {
+    const version = generation;
+    const owner = currentOwner();
+    const pending = queue.then(async () => {
+      if (version !== generation) return false;
+      if (!loading && get().owner !== owner) {
+        set({ error: 'Please refresh your cart before changing it.' });
+        return false;
+      }
+      set(loading ? { isLoading: true, items: [], subtotal: 0, error: null }
+        : { isSyncing: true, error: null });
+      try {
+        const response = await request();
+        if (version !== generation || owner !== currentOwner()) return false;
+        if (!response.success || !response.data) {
+          set({ error: response.error?.message || fallback });
+          return false;
         }
-      },
+        get()._syncFromBackend(response.data);
+        if (!loading) set({ notice: null });
+        set({ owner });
+        return true;
+      } catch {
+        if (version === generation) set({ error: fallback });
+        return false;
+      } finally {
+        if (version === generation) set({ isLoading: false, isSyncing: false });
+      }
+    });
+    queue = pending;
+    return pending;
+  };
 
-      initCart: async (shopSlug) => {
-        const currentSlug = get().shopSlug;
+  return {
+    items: [], subtotal: 0, shopSlug: null, owner: undefined,
+    isLoading: false, isSyncing: false, error: null, notice: null,
+    _setError: error => set({ error }),
+    _syncFromBackend: cart => set({ items: cart.items.map(backendToLocalItem),
+      subtotal: cart.subtotal, error: null,
+      ...(cart.merge_adjusted ? { notice: 'Some quantities were reduced or unavailable items removed while combining your carts. Please review your cart.' } : {}) }),
+    resetCart: () => {
+      generation++;
+      queue = Promise.resolve();
+      set({ items: [], subtotal: 0, owner: undefined, isLoading: false, isSyncing: false, error: null, notice: null });
+    },
+    setShopSlug: shopSlug => {
+      if (get().shopSlug !== shopSlug) get().resetCart();
+      set({ shopSlug });
+    },
+    initCart: async shopSlug => {
+      await waitForAuth();
+      get().setShopSlug(shopSlug);
+      return run(() => currentOwner() ? cartApi.mergeCart(shopSlug) : cartApi.getCart(shopSlug),
+        true, 'Failed to load cart');
+    },
+    addItem: async (product, shopSlug, quantity = 1, attributes = {}) => {
+      await waitForAuth();
+      get().setShopSlug(shopSlug);
+      if (get().owner !== currentOwner() && !await get().initCart(shopSlug)) return false;
+      return run(() => cartApi.addToCart(shopSlug, product.id, quantity, attributes), false, 'Failed to add item to cart');
+    },
+    removeItem: async itemId => {
+      const { shopSlug } = get();
+      if (!shopSlug) return;
+      await run(() => cartApi.removeFromCart(shopSlug, itemId), false, 'Failed to remove item');
+    },
+    updateQuantity: async (itemId, quantity) => {
+      const { shopSlug } = get();
+      if (!shopSlug) return;
+      if (quantity <= 0) return get().removeItem(itemId);
+      await run(() => cartApi.updateCartItem(shopSlug, itemId, quantity), false, 'Failed to update quantity');
+    },
+    clearCart: async () => {
+      const { shopSlug } = get();
+      if (!shopSlug) return;
+      await run(() => cartApi.clearCart(shopSlug), false, 'Failed to clear cart');
+    },
+    getItem: productId => get().items.find(item => item.product.id === productId),
+  };
+});
 
-        // If switching shops, clear local cart first
-        if (currentSlug && currentSlug !== shopSlug) {
-          set({ items: [], shopSlug, isLoading: true, error: null });
-        } else {
-          set({ shopSlug, isLoading: true, error: null });
-        }
+useAuthStore.subscribe((state, previous) => {
+  if (state.firebaseUser?.uid !== previous.firebaseUser?.uid) useCartStore.getState().resetCart();
+});
 
-        try {
-          const response = await cartApi.getCart(shopSlug);
-          if (response.success && response.data) {
-            get()._syncFromBackend(response.data);
-          }
-        } catch (error) {
-          console.error('Failed to load cart:', error);
-          set({ error: 'Failed to load cart' });
-        } finally {
-          set({ isLoading: false });
-        }
-      },
-
-      addItem: async (product, shopSlug, quantity = 1, attributes = {}) => {
-        const { items, shopSlug: currentShopSlug } = get();
-
-        // If cart belongs to a different shop, we need to handle it
-        if (currentShopSlug && currentShopSlug !== shopSlug) {
-          // Clear local state and set new shop
-          set({ items: [], shopSlug, isSyncing: true, error: null });
-        } else {
-          set({ shopSlug, isSyncing: true, error: null });
-        }
-
-        // Optimistic update - find existing item or add new
-        const existingIndex = items.findIndex(
-          (item) => item.product.id === product.id
-        );
-
-        if (existingIndex >= 0) {
-          // Update quantity optimistically
-          const newItems = [...items];
-          const newQuantity = Math.min(
-            newItems[existingIndex].quantity + quantity,
-            product.stock
-          );
-          newItems[existingIndex] = {
-            ...newItems[existingIndex],
-            quantity: newQuantity,
-          };
-          set({ items: newItems });
-        } else {
-          // Add new item optimistically
-          const optimisticItem: LocalCartItem = {
-            id: '', // Will be set after backend response
-            product,
-            quantity: Math.min(quantity, product.stock),
-            attributes,
-          };
-          set({ items: [...get().items, optimisticItem] });
-        }
-
-        // Sync with backend
-        try {
-          const response = await cartApi.addToCart(
-            shopSlug,
-            product.id,
-            quantity,
-            attributes
-          );
-
-          if (response.success && response.data) {
-            get()._syncFromBackend(response.data);
-          } else {
-            // Revert optimistic update on failure
-            set({
-              items,
-              error: response.error?.message || 'Failed to add item to cart'
-            });
-          }
-        } catch (error) {
-          console.error('Failed to add to cart:', error);
-          // Revert optimistic update
-          set({
-            items,
-            error: 'Failed to add item to cart'
-          });
-        } finally {
-          set({ isSyncing: false });
-        }
-      },
-
-      removeItem: async (itemId) => {
-        const { items, shopSlug } = get();
-        if (!shopSlug) return;
-
-        // Find the item to remove
-        const itemIndex = items.findIndex((item) => item.id === itemId);
-        if (itemIndex < 0) return;
-
-        // Optimistic update
-        const newItems = items.filter((item) => item.id !== itemId);
-        set({
-          items: newItems,
-          shopSlug: newItems.length === 0 ? null : shopSlug,
-          isSyncing: true,
-          error: null,
-        });
-
-        // Sync with backend
-        try {
-          const response = await cartApi.removeFromCart(shopSlug, itemId);
-          if (response.success && response.data) {
-            get()._syncFromBackend(response.data);
-          } else if (!response.success) {
-            // Revert on failure
-            set({
-              items,
-              shopSlug,
-              error: response.error?.message || 'Failed to remove item'
-            });
-          }
-        } catch (error) {
-          console.error('Failed to remove from cart:', error);
-          // Revert optimistic update
-          set({
-            items,
-            shopSlug,
-            error: 'Failed to remove item from cart'
-          });
-        } finally {
-          set({ isSyncing: false });
-        }
-      },
-
-      updateQuantity: async (itemId, quantity) => {
-        const { items, shopSlug } = get();
-        if (!shopSlug) return;
-
-        const index = items.findIndex((item) => item.id === itemId);
-        if (index < 0) return;
-
-        // If quantity is 0 or less, remove the item
-        if (quantity <= 0) {
-          await get().removeItem(itemId);
-          return;
-        }
-
-        // Optimistic update
-        const originalItems = [...items];
-        const newItems = [...items];
-        newItems[index] = {
-          ...newItems[index],
-          quantity: Math.min(quantity, newItems[index].product.stock),
-        };
-        set({ items: newItems, isSyncing: true, error: null });
-
-        // Sync with backend
-        try {
-          const response = await cartApi.updateCartItem(shopSlug, itemId, quantity);
-          if (response.success && response.data) {
-            get()._syncFromBackend(response.data);
-          } else {
-            // Revert on failure
-            set({
-              items: originalItems,
-              error: response.error?.message || 'Failed to update quantity'
-            });
-          }
-        } catch (error) {
-          console.error('Failed to update cart:', error);
-          // Revert optimistic update
-          set({
-            items: originalItems,
-            error: 'Failed to update cart'
-          });
-        } finally {
-          set({ isSyncing: false });
-        }
-      },
-
-      clearCart: async () => {
-        const { items, shopSlug } = get();
-        if (!shopSlug) return;
-
-        // Optimistic update
-        set({ items: [], shopSlug, isSyncing: true, error: null });
-
-        // Sync with backend
-        try {
-          const response = await cartApi.clearCart(shopSlug);
-          if (!response.success) {
-            // Revert on failure
-            set({
-              items,
-              shopSlug,
-              error: response.error?.message || 'Failed to clear cart'
-            });
-          }
-        } catch (error) {
-          console.error('Failed to clear cart:', error);
-          // Revert optimistic update
-          set({
-            items,
-            shopSlug,
-            error: 'Failed to clear cart'
-          });
-        } finally {
-          set({ isSyncing: false });
-        }
-      },
-
-      getItem: (productId) => {
-        return get().items.find((item) => item.product.id === productId);
-      },
-    }),
-    {
-      name: 'cart-storage',
-      partialize: (state) => ({
-        items: state.items,
-        shopSlug: state.shopSlug,
-      }),
-    }
-  )
-);
-
-// Selector hooks for computed values
-export const useCartItemCount = () => {
-  const items = useCartStore((state) => state.items);
-  return items.reduce((sum, item) => sum + item.quantity, 0);
-};
-
-export const useCartSubtotal = () => {
-  const items = useCartStore((state) => state.items);
-  return items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-};
-
-// Get all cart items
-export const useCartItems = () => {
-  return useCartStore((state) => state.items);
-};
-
-// Get current shop slug
-export const useCartShopSlug = () => {
-  return useCartStore((state) => state.shopSlug);
-};
-
-// Get loading state
-export const useCartLoading = () => {
-  return useCartStore((state) => state.isLoading);
-};
-
-// Get syncing state
-export const useCartSyncing = () => {
-  return useCartStore((state) => state.isSyncing);
-};
-
-// Get error state
-export const useCartError = () => {
-  return useCartStore((state) => state.error);
-};
+export const useCartItemCount = () => useCartStore(state => state.items.reduce((sum, item) => sum + item.quantity, 0));
+export const useCartSubtotal = () => useCartStore(state => state.subtotal);
+export const useCartItems = () => useCartStore(state => state.items);
+export const useCartShopSlug = () => useCartStore(state => state.shopSlug);
+export const useCartLoading = () => useCartStore(state => state.isLoading);
+export const useCartSyncing = () => useCartStore(state => state.isSyncing);
+export const useCartError = () => useCartStore(state => state.error);

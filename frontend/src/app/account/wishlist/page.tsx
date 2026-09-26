@@ -130,8 +130,9 @@ export default function WishlistPage() {
         created_at: '',
         updated_at: '',
       };
-      addItem(product, itemShopSlug, 1);
-      toast.success('Added to cart');
+      const added = await addItem(product, itemShopSlug, 1);
+      if (added) toast.success('Added to cart');
+      else toast.error('Failed to add to cart');
     } catch (err) {
       console.error('Error adding to cart:', err);
       toast.error('Failed to add to cart');

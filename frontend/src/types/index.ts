@@ -119,6 +119,7 @@ export interface Cart {
   id?: string;
   items: CartItem[];
   subtotal: number;
+  merge_adjusted?: boolean;
 }
 
 // Address types
@@ -294,6 +295,10 @@ export interface CreateOrderInput {
   notes?: string;
   guest_name?: string;
   guest_phone?: string;
+  expected_cart?: {
+    items: { product_id: string; quantity: number; unit_price: number }[];
+    total: number;
+  };
 }
 
 export interface CreateProductInput {

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, ReactNode } from 'react';
-import { useShopStore, useCartStore } from '@/store';
+import { usePathname } from 'next/navigation';
+import { useShopStore, useCartStore, useAuthStore } from '@/store';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 
@@ -12,13 +13,19 @@ interface ShopProviderProps {
 
 export function ShopProvider({ shopSlug, children }: ShopProviderProps) {
   const { fetchShop, fetchCategories, currentShop, isLoading, error } = useShopStore();
-  const { setShopSlug } = useCartStore();
+  const { initCart, shopSlug: cartShop, owner, error: cartError } = useCartStore();
+  const { firebaseUser, isLoading: authLoading } = useAuthStore();
+  const pathname = usePathname();
+  const reviewPath = pathname === `/${shopSlug}/cart` || pathname === `/${shopSlug}/checkout` ? pathname : null;
 
   useEffect(() => {
     fetchShop(shopSlug);
     fetchCategories(shopSlug);
-    setShopSlug(shopSlug);
-  }, [shopSlug, fetchShop, fetchCategories, setShopSlug]);
+  }, [shopSlug, fetchShop, fetchCategories]);
+
+  useEffect(() => {
+    if (!authLoading) void initCart(shopSlug);
+  }, [shopSlug, firebaseUser?.uid, authLoading, reviewPath, initCart]);
 
   if (isLoading && !currentShop) {
     return <PageLoader />;
@@ -33,6 +40,13 @@ export function ShopProvider({ shopSlug, children }: ShopProviderProps) {
         />
       </div>
     );
+  }
+
+  if (reviewPath && cartError && owner === undefined) {
+    return <ErrorDisplay title="Could not load cart" message={cartError} onRetry={() => { void initCart(shopSlug); }} />;
+  }
+  if (reviewPath && (authLoading || cartShop !== shopSlug || owner !== (firebaseUser?.uid ?? null))) {
+    return <PageLoader />;
   }
 
   return <>{children}</>;

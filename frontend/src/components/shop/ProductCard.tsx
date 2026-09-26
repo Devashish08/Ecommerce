@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { PriceDisplay } from '@/components/common/PriceDisplay';
@@ -22,11 +23,11 @@ export function ProductCard({ product, className }: ProductCardProps) {
   const { addItem } = useCartStore();
   const shopSlug = currentShop?.slug || '';
 
-  const handleAddToCart = (e: React.MouseEvent) => {
+  const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (product.stock > 0) {
-      addItem(product, shopSlug, 1);
+      if (!await addItem(product, shopSlug, 1)) toast.error('Failed to add to cart');
     }
   };
 

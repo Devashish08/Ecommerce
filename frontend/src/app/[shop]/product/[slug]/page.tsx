@@ -91,9 +91,13 @@ export default function ProductPage({ params }: ProductPageProps) {
     if (!product || product.stock <= 0) return;
 
     setIsAddingToCart(true);
-    addItem(product, shopSlug, quantity);
-    setIsAddingToCart(false);
-    toast.success('Added to cart');
+    try {
+      const added = await addItem(product, shopSlug, quantity);
+      if (added) toast.success('Added to cart');
+      else toast.error('Failed to add to cart');
+    } finally {
+      setIsAddingToCart(false);
+    }
   };
 
   const handleAddToWishlist = async () => {

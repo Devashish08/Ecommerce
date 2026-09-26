@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CartPage from './page';
 import { useCartStore } from '@/store';
@@ -11,7 +11,16 @@ vi.mock('next/navigation', () => ({
 }));
 
 describe('shop cart page', () => {
+  it('explains when merging removed every unavailable guest item', async () => {
+    useCartStore.setState({ items: [], shopSlug: 'main', isLoading: false, error: null,
+      notice: 'Unavailable items were removed while combining your carts.' });
+    await act(async () => { render(<Suspense fallback={null}><CartPage params={Promise.resolve({ shop: 'main' })} /></Suspense>); });
+    expect(screen.getByRole('status').textContent).toContain('Unavailable items were removed');
+    expect(screen.getByText('Your cart is empty')).toBeTruthy();
+  });
+
   afterEach(() => {
+    cleanup();
     vi.clearAllMocks();
     useCartStore.setState({
       items: [],
@@ -19,6 +28,7 @@ describe('shop cart page', () => {
       isLoading: false,
       isSyncing: false,
       error: null,
+      notice: null,
     });
   });
 

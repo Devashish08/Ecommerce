@@ -1,11 +1,13 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WishlistPage from './page';
 import { wishlistApi } from '@/lib/api';
-import { useAuthStore, useShopStore } from '@/store';
+import { useAuthStore, useCartStore, useShopStore } from '@/store';
+import { toast } from 'sonner';
 import type { Shop, User, WishlistItem } from '@/types';
 
 const push = vi.fn();
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
@@ -53,7 +55,28 @@ const wishlistItem: WishlistItem = {
 };
 
 describe('account wishlist', () => {
+  it.each([true, false])('awaits add confirmation before reporting the result %s', async accepted => {
+    useAuthStore.setState({ user, isAuthenticated: true, isLoading: false });
+    useShopStore.setState({ currentShop: shop });
+    vi.mocked(wishlistApi.getWishlist).mockResolvedValue({ success: true, data: [wishlistItem], error: null });
+    let finish!: (value: boolean) => void;
+    const original = useCartStore.getState().addItem;
+    useCartStore.setState({ addItem: vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; })) });
+    try {
+      render(<WishlistPage />);
+      fireEvent.click(await screen.findByRole('button', { name: /Add to Cart/i }));
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+      await act(async () => finish(accepted));
+      expect(accepted ? toast.success : toast.error).toHaveBeenCalledWith(accepted ? 'Added to cart' : 'Failed to add to cart');
+      expect(accepted ? toast.error : toast.success).not.toHaveBeenCalled();
+    } finally {
+      useCartStore.setState({ addItem: original });
+    }
+  });
+
   afterEach(() => {
+    cleanup();
     vi.clearAllMocks();
     useAuthStore.setState({
       user: null,

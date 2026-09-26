@@ -3,10 +3,12 @@ import { Suspense } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ProductPage from './page';
 import { shopApi } from '@/lib/api';
-import { useShopStore } from '@/store';
+import { useCartStore, useShopStore } from '@/store';
+import { toast } from 'sonner';
 import type { Product } from '@/types';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/api', () => ({ shopApi: { getProduct: vi.fn(), getProducts: vi.fn() }, wishlistApi: { addToWishlist: vi.fn() } }));
 vi.mock('@/components/shop/ProductCard', () => ({ ProductCard: ({ product }: { product: Product }) => <div data-testid="related-product">{product.name}</div> }));
 
@@ -27,6 +29,23 @@ async function renderProduct(items: Product[] = []) {
 
 describe('product information', () => {
   afterEach(() => { cleanup(); useShopStore.setState({ currentShop: null }); vi.resetAllMocks(); });
+
+  it.each([true, false])('awaits add confirmation before reporting the result %s', async accepted => {
+    let finish!: (value: boolean) => void;
+    const original = useCartStore.getState().addItem;
+    useCartStore.setState({ addItem: vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; })) });
+    try {
+      await renderProduct();
+      fireEvent.click(screen.getByRole('button', { name: 'Add to Cart' }));
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+      await act(async () => finish(accepted));
+      expect(accepted ? toast.success : toast.error).toHaveBeenCalledWith(accepted ? 'Added to cart' : 'Failed to add to cart');
+      expect(accepted ? toast.error : toast.success).not.toHaveBeenCalled();
+    } finally {
+      useCartStore.setState({ addItem: original });
+    }
+  });
 
   it('links to the shop refund policy without promising unconfigured return terms', async () => {
     await renderProduct();

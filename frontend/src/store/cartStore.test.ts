@@ -14,6 +14,7 @@ vi.mock('@/lib/api', () => ({
 const emptyState = {
   items: [],
   shopSlug: null,
+  owner: null,
   isLoading: false,
   isSyncing: false,
   error: null,
@@ -87,6 +88,7 @@ describe('cart store', () => {
         {
           id: 'item-1',
           quantity: 1,
+          line_total: 1000,
           attributes: {},
           product,
         },
@@ -103,7 +105,7 @@ describe('cart store', () => {
     useCartStore.setState({
       ...emptyState,
       shopSlug: 'main-shop',
-      items: [{ id: 'item-1', quantity: 1, attributes: {}, product }],
+      items: [{ id: 'item-1', quantity: 1, line_total: 1000, attributes: {}, product }],
     });
     mockCartApi.updateCartItem.mockResolvedValue({
       success: false,
@@ -121,7 +123,7 @@ describe('cart store', () => {
     useCartStore.setState({
       ...emptyState,
       shopSlug: 'main-shop',
-      items: [{ id: 'item-1', quantity: 1, attributes: {}, product }],
+      items: [{ id: 'item-1', quantity: 1, line_total: 1000, attributes: {}, product }],
     });
     mockCartApi.clearCart.mockResolvedValue({
       success: false,
