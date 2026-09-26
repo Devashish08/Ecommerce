@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import {
@@ -24,6 +24,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { OrderStatusSelect } from '@/components/admin/OrderStatusSelect';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import { adminApi } from '@/lib/api';
 import { formatPrice } from '@/lib/utils';
 import type { Order, OrderStatus, Pagination } from '@/types';
@@ -32,10 +33,7 @@ import {
   ChevronRight,
   Eye,
   Package,
-  CheckCircle,
-  XCircle,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 
 const statusFilterOptions: { value: string; label: string }[] = [
@@ -59,9 +57,14 @@ export default function AdminOrdersPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
 
   const fetchOrders = useCallback(async () => {
+    requestId.current += 1;
+    const id = requestId.current;
     setIsLoading(true);
+    setError(null);
     try {
       const params = new URLSearchParams();
       params.set('page', currentPage.toString());
@@ -78,22 +81,24 @@ export default function AdminOrdersPage() {
       }
 
       const response = await adminApi.getOrders(params);
+      if (id !== requestId.current) return;
 
       if (response.success && response.data) {
         setOrders(response.data.items);
         setPagination(response.data.pagination);
       } else {
-        toast.error(response.error?.message || 'Failed to fetch orders');
+        setError(response.error?.message || 'Failed to fetch orders');
       }
     } catch {
-      toast.error('An error occurred while fetching orders');
+      if (id === requestId.current) setError('An error occurred while fetching orders');
     } finally {
-      setIsLoading(false);
+      if (id === requestId.current) setIsLoading(false);
     }
   }, [currentPage, statusFilter, startDate, endDate]);
 
   useEffect(() => {
     fetchOrders();
+    return () => { requestId.current += 1; };
   }, [fetchOrders]);
 
   const handleStatusChange = (orderId: string, newStatus: OrderStatus) => {
@@ -102,19 +107,6 @@ export default function AdminOrdersPage() {
         order.id === orderId ? { ...order, status: newStatus } : order
       )
     );
-  };
-
-  const handleQuickStatusUpdate = async (
-    orderId: string,
-    newStatus: OrderStatus
-  ) => {
-    const response = await adminApi.updateOrderStatus(orderId, newStatus);
-    if (response.success) {
-      handleStatusChange(orderId, newStatus);
-      toast.success('Order status updated');
-    } else {
-      toast.error(response.error?.message || 'Failed to update status');
-    }
   };
 
   const handleRowClick = (orderId: string) => {
@@ -128,10 +120,6 @@ export default function AdminOrdersPage() {
 
   const getItemCount = (order: Order) => {
     return order.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
-  };
-
-  const canCancel = (order: Order) => {
-    return ['pending', 'confirmed', 'processing'].includes(order.status);
   };
 
   if (isLoading && orders.length === 0) {
@@ -152,8 +140,8 @@ export default function AdminOrdersPage() {
         <CardContent>
           <div className="flex flex-wrap gap-4">
             <div className="w-[200px]">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger>
+              <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setCurrentPage(1); }}>
+                <SelectTrigger aria-label="Filter order status">
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -169,8 +157,9 @@ export default function AdminOrdersPage() {
               <span className="text-sm text-muted-foreground">From:</span>
               <Input
                 type="date"
+                aria-label="Orders from date"
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={(e) => { setStartDate(e.target.value); setCurrentPage(1); }}
                 className="w-[160px]"
               />
             </div>
@@ -178,8 +167,9 @@ export default function AdminOrdersPage() {
               <span className="text-sm text-muted-foreground">To:</span>
               <Input
                 type="date"
+                aria-label="Orders to date"
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                onChange={(e) => { setEndDate(e.target.value); setCurrentPage(1); }}
                 className="w-[160px]"
               />
             </div>
@@ -199,7 +189,9 @@ export default function AdminOrdersPage() {
       </Card>
 
       {/* Orders Table */}
-      {orders.length === 0 ? (
+      {error ? (
+        <ErrorDisplay title="Unable to load orders" message={error} onRetry={fetchOrders} />
+      ) : orders.length === 0 ? (
         <EmptyState
           icon={<Package className="h-10 w-10" />}
           title="No orders found"
@@ -257,6 +249,7 @@ export default function AdminOrdersPage() {
                         orderId={order.id}
                         currentStatus={order.status}
                         deliveryMethod={order.delivery_method}
+                        disabled={isLoading}
                         onStatusChange={(newStatus) =>
                           handleStatusChange(order.id, newStatus)
                         }
@@ -286,32 +279,6 @@ export default function AdminOrdersPage() {
                         >
                           <Eye className="h-4 w-4" />
                         </Button>
-                        {order.status === 'pending' && (
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() =>
-                              handleQuickStatusUpdate(order.id, 'confirmed')
-                            }
-                            title="Confirm order"
-                            className="text-green-600 hover:text-green-700"
-                          >
-                            <CheckCircle className="h-4 w-4" />
-                          </Button>
-                        )}
-                        {canCancel(order) && (
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              onClick={() =>
-                                handleQuickStatusUpdate(order.id, 'cancelled')
-                              }
-                              title="Cancel order"
-                              className="text-red-600 hover:text-red-700"
-                            >
-                              <XCircle className="h-4 w-4" />
-                            </Button>
-                          )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -323,7 +290,7 @@ export default function AdminOrdersPage() {
       )}
 
       {/* Pagination */}
-      {pagination && pagination.total_pages > 1 && (
+      {!error && pagination && pagination.total_pages > 1 && (
         <div className="flex items-center justify-between">
           <p className="text-sm text-muted-foreground">
             Showing {(pagination.page - 1) * pagination.limit + 1} to{' '}
@@ -335,7 +302,7 @@ export default function AdminOrdersPage() {
               variant="outline"
               size="sm"
               onClick={() => setCurrentPage((prev) => prev - 1)}
-              disabled={currentPage === 1}
+              disabled={currentPage === 1 || isLoading}
             >
               <ChevronLeft className="h-4 w-4" />
               Previous
@@ -347,7 +314,7 @@ export default function AdminOrdersPage() {
               variant="outline"
               size="sm"
               onClick={() => setCurrentPage((prev) => prev + 1)}
-              disabled={currentPage === pagination.total_pages}
+              disabled={currentPage === pagination.total_pages || isLoading}
             >
               Next
               <ChevronRight className="h-4 w-4" />
