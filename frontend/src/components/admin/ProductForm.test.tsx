@@ -39,6 +39,59 @@ const product: Product = {
 describe('ProductForm', () => {
   afterEach(() => vi.clearAllMocks());
 
+  it('keeps the product slug stable and submits the loaded stock version on edit', async () => {
+    vi.mocked(adminApi.getCategories).mockResolvedValue({ success: true, data: [], error: null });
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<ProductForm initialData={product} onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Renamed Tea' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update Product' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
+      name: 'Renamed Tea',
+      slug: 'tea',
+      description: undefined,
+      category_id: undefined,
+      price: 10000,
+      compare_price: undefined,
+      images: [],
+      stock: 5,
+      expected_stock: 5,
+      low_stock_threshold: 2,
+      sku: undefined,
+      is_active: true,
+      hide_when_out_of_stock: false,
+      attributes: { warranty: '1 year', year: 2026, featured: true },
+    }));
+  });
+
+  it('allows the backend to assign a safe slug for a Hindi-only product name', async () => {
+    vi.mocked(adminApi.getCategories).mockResolvedValue({ success: true, data: [], error: null });
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<ProductForm onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'आटा' } });
+    fireEvent.change(screen.getByLabelText(/^Price/), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText(/^Stock/), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Product' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
+      name: 'आटा',
+      slug: undefined,
+      description: undefined,
+      category_id: undefined,
+      price: 10000,
+      compare_price: undefined,
+      images: [],
+      stock: 5,
+      low_stock_threshold: 5,
+      sku: undefined,
+      is_active: true,
+      hide_when_out_of_stock: false,
+      attributes: {},
+    }));
+  });
+
   it('shows save errors beside the submit controls', () => {
     vi.mocked(adminApi.getCategories).mockResolvedValue({ success: true, data: [], error: null });
     render(<ProductForm initialData={product} onSubmit={vi.fn()} submitError="Price was rejected" />);

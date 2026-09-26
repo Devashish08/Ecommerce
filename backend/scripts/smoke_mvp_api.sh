@@ -239,6 +239,7 @@ run_shop_smoke() {
     compare_price: 15000,
     images: ["https://res.cloudinary.com/demo/image/upload/smoke-updated.png"],
     stock: 4,
+    expected_stock: 3,
     low_stock_threshold: 1,
     sku: "SMOKE-002",
     is_active: true,

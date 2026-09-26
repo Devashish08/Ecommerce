@@ -60,7 +60,9 @@ class CartContracts(unittest.TestCase):
         self.product = request("POST", "/admin/products", self.product_body, token=ADMIN)["id"]
 
     def edit_product(self, **changes):
+        expected_stock = self.product_body["stock"]
         self.product_body.update(changes)
+        self.product_body["expected_stock"] = expected_stock
         return request("PUT", "/admin/products/" + self.product, self.product_body, token=ADMIN)
 
     def tearDown(self):

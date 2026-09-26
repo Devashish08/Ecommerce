@@ -21,10 +21,13 @@ import { Loader2, Plus, Trash2 } from 'lucide-react';
 
 interface ProductFormProps {
   initialData?: Product;
-  onSubmit: (data: CreateProductInput | UpdateProductInput) => Promise<void>;
+  onSubmit: (data: ProductFormSubmitData) => Promise<void>;
   isLoading?: boolean;
   submitError?: string | null;
 }
+
+export type ProductFormSubmitData = CreateProductInput &
+  Pick<UpdateProductInput, 'expected_stock'>;
 
 export interface ProductFormData {
   name: string;
@@ -125,9 +128,7 @@ export function validateProductFormData(formData: ProductFormData): ProductFormE
     errors.name = 'Name is required';
   }
 
-  if (!formData.slug.trim()) {
-    errors.slug = 'Slug is required';
-  } else if (!/^[a-z0-9-]+$/.test(formData.slug)) {
+  if (formData.slug.trim() && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(formData.slug)) {
     errors.slug = 'Slug can only contain lowercase letters, numbers, and hyphens';
   }
 
@@ -186,7 +187,7 @@ export function ProductForm({
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const [errors, setErrors] = useState<ProductFormErrors>({});
-  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(Boolean(initialData));
   const [isUploading, setIsUploading] = useState(false);
   const [attributeRows, setAttributeRows] = useState<AttributeRow[]>(
     () => makeAttributeRows(initialData?.attributes)
@@ -307,8 +308,9 @@ export function ProductForm({
       return;
     }
 
-    const submitData: CreateProductInput | UpdateProductInput = {
+    const submitData: ProductFormSubmitData = {
       name: formData.name.trim(),
+      slug: formData.slug.trim() || undefined,
       description: formData.description.trim() || undefined,
       category_id: formData.category_id || undefined,
       price: rupeesToPaise(parseFloat(formData.price)),
@@ -322,6 +324,7 @@ export function ProductForm({
       is_active: formData.is_active,
       hide_when_out_of_stock: formData.hide_when_out_of_stock,
       attributes: attributesFromRows(attributeRows),
+      ...(initialData ? { expected_stock: initialData.stock } : {}),
     };
 
     await onSubmit(submitData);
@@ -353,9 +356,7 @@ export function ProductForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="slug">
-              Slug <span className="text-destructive">*</span>
-            </Label>
+            <Label htmlFor="slug">Product URL (optional)</Label>
             <Input
               id="slug"
               name="slug"
@@ -369,7 +370,9 @@ export function ProductForm({
               <p className="text-sm text-destructive">{errors.slug}</p>
             )}
             <p className="text-xs text-muted-foreground">
-              Auto-generated from name. Edit to customize.
+              {initialData
+                ? 'Kept stable when the name changes. Leave blank to keep the current URL.'
+                : 'Generated from the name when possible. Leave blank to assign a safe URL automatically.'}
             </p>
           </div>
         </div>

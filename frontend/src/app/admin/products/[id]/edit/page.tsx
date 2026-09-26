@@ -5,9 +5,9 @@ import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ProductForm } from '@/components/admin/ProductForm';
+import { ProductForm, type ProductFormSubmitData } from '@/components/admin/ProductForm';
 import { adminApi } from '@/lib/api';
-import type { Product, CreateProductInput, UpdateProductInput } from '@/types';
+import type { Product } from '@/types';
 
 export default function EditProductPage() {
   const router = useRouter();
@@ -45,12 +45,12 @@ export default function EditProductPage() {
     }
   }, [productId]);
 
-  const handleSubmit = async (data: CreateProductInput | UpdateProductInput) => {
+  const handleSubmit = async (data: ProductFormSubmitData) => {
     setIsSaving(true);
     setError(null);
 
     try {
-      const response = await adminApi.updateProduct(productId, data as UpdateProductInput);
+      const response = await adminApi.updateProduct(productId, data);
 
       if (response.success && response.data) {
         router.push('/admin/products');

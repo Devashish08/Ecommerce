@@ -2,7 +2,9 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +19,7 @@ import (
 	"ecommerce/backend/internal/middleware"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func (s *Server) AdminDashboard(c *gin.Context) {
@@ -215,6 +218,7 @@ type adminProductPayload struct {
 	ComparePrice       int                    `json:"compare_price"`
 	Images             []string               `json:"images"`
 	Stock              int                    `json:"stock"`
+	ExpectedStock      *int                   `json:"expected_stock"`
 	LowStockThreshold  int                    `json:"low_stock_threshold"`
 	SKU                string                 `json:"sku"`
 	IsActive           *bool                  `json:"is_active"`
@@ -443,6 +447,14 @@ func (s *Server) AdminCreateProduct(c *gin.Context) {
 	}
 	if req.Slug == "" {
 		req.Slug = slugify(req.Name)
+		if req.Slug == "" {
+			var err error
+			req.Slug, err = generatedProductSlug()
+			if err != nil {
+				httpapi.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "failed to generate product slug", map[string]interface{}{"error": err.Error()})
+				return
+			}
+		}
 	}
 	if req.Slug == "" || !isValidSlug(req.Slug) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
@@ -515,6 +527,10 @@ VALUES (
 RETURNING id::text
 `, shopID, req.CategoryID, req.Name, req.Slug, req.Description, req.Price, req.ComparePrice, string(imagesJSON), req.Stock, req.LowStockThreshold, req.SKU, isActive, hideWhenOutOfStock, string(attributesJSON))
 	if err := row.Scan(&id); err != nil {
+		if isProductSlugConflict(err) {
+			httpapi.Fail(c, http.StatusConflict, "PRODUCT_SLUG_EXISTS", "product slug already exists in this shop", nil)
+			return
+		}
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create product", map[string]interface{}{"error": err.Error()})
 		return
 	}
@@ -564,10 +580,7 @@ func (s *Server) AdminUpdateProduct(c *gin.Context) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "price must be > 0", nil)
 		return
 	}
-	if req.Slug == "" {
-		req.Slug = slugify(req.Name)
-	}
-	if req.Slug == "" || !isValidSlug(req.Slug) {
+	if req.Slug != "" && !isValidSlug(req.Slug) {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid slug", nil)
 		return
 	}
@@ -599,6 +612,14 @@ SELECT EXISTS (
 	if req.Stock < 0 {
 		req.Stock = 0
 	}
+	expectedStock := req.Stock
+	if req.ExpectedStock != nil {
+		if *req.ExpectedStock < 0 {
+			httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "expected_stock must be non-negative", nil)
+			return
+		}
+		expectedStock = *req.ExpectedStock
+	}
 	if req.LowStockThreshold <= 0 {
 		req.LowStockThreshold = 5
 	}
@@ -626,7 +647,7 @@ UPDATE products
 SET
   category_id = NULLIF($1, '')::uuid,
   name = $2,
-  slug = $3,
+  slug = COALESCE(NULLIF($3, ''), slug),
   description = NULLIF($4, ''),
   price = $5,
   compare_price = NULLIF($6, 0),
@@ -638,15 +659,30 @@ SET
   hide_when_out_of_stock = $12,
   attributes = $13::jsonb,
   updated_at = NOW()
-WHERE id = $14 AND shop_id = $15
-`, req.CategoryID, req.Name, req.Slug, req.Description, req.Price, req.ComparePrice, string(imagesJSON), req.Stock, req.LowStockThreshold, req.SKU, isActive, hideWhenOutOfStock, string(attributesJSON), productID, shopID)
+WHERE id = $14 AND shop_id = $15 AND stock = $16
+`, req.CategoryID, req.Name, req.Slug, req.Description, req.Price, req.ComparePrice, string(imagesJSON), req.Stock, req.LowStockThreshold, req.SKU, isActive, hideWhenOutOfStock, string(attributesJSON), productID, shopID, expectedStock)
 	if err != nil {
+		if isProductSlugConflict(err) {
+			httpapi.Fail(c, http.StatusConflict, "PRODUCT_SLUG_EXISTS", "product slug already exists in this shop", nil)
+			return
+		}
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update product", map[string]interface{}{"error": err.Error()})
 		return
 	}
 	affected, _ := res.RowsAffected()
 	if affected == 0 {
-		httpapi.Fail(c, http.StatusNotFound, "PRODUCT_NOT_FOUND", "product not found", nil)
+		var exists bool
+		if err := s.deps.DB.QueryRowContext(c.Request.Context(), `
+SELECT EXISTS (SELECT 1 FROM products WHERE id = $1 AND shop_id = $2)
+`, productID, shopID).Scan(&exists); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to verify product stock", map[string]interface{}{"error": err.Error()})
+			return
+		}
+		if !exists {
+			httpapi.Fail(c, http.StatusNotFound, "PRODUCT_NOT_FOUND", "product not found", nil)
+			return
+		}
+		httpapi.Fail(c, http.StatusConflict, "PRODUCT_STOCK_CHANGED", "stock changed while this product was open; reload the product and try again", nil)
 		return
 	}
 	if err := s.audit(c, shopID, "admin.product.update", "product", productID, map[string]interface{}{
@@ -2273,4 +2309,17 @@ func slugify(s string) string {
 	s = slugCleanupRe.ReplaceAllString(s, "-")
 	s = strings.Trim(s, "-")
 	return s
+}
+
+func generatedProductSlug() (string, error) {
+	var suffix [4]byte
+	if _, err := rand.Read(suffix[:]); err != nil {
+		return "", err
+	}
+	return "p-" + hex.EncodeToString(suffix[:]), nil
+}
+
+func isProductSlugConflict(err error) bool {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pgErr.Code == "23505" && pgErr.ConstraintName == "products_shop_id_slug_key"
 }

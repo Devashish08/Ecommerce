@@ -303,6 +303,7 @@ export interface CreateOrderInput {
 
 export interface CreateProductInput {
   name: string;
+  slug?: string;
   description?: string;
   category_id?: string;
   price: number;
@@ -316,7 +317,9 @@ export interface CreateProductInput {
   attributes?: Record<string, unknown>;
 }
 
-export type UpdateProductInput = Partial<CreateProductInput>;
+export interface UpdateProductInput extends Partial<CreateProductInput> {
+  expected_stock?: number;
+}
 
 export interface CreateCategoryInput {
   name: string;

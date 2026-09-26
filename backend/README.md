@@ -203,6 +203,21 @@ Run from the repository root. The suite creates synthetic products, users,
 carts and orders; dispose of the test database afterward. It refuses remote
 API hosts and does not call Firebase. Integration CI remains separate work.
 
+## Product editing
+
+Product creation accepts an optional `slug`. Without it, the API derives one
+from the name or generates a `p-<random>` slug when no ASCII slug can be derived.
+Product updates preserve the current URL when `slug` is omitted or empty.
+A duplicate slug within the shop returns 409 `PRODUCT_SLUG_EXISTS`, including
+when an inactive product owns that slug.
+
+Stock edits must send `expected_stock` with the stock value originally loaded.
+The update is atomic: a different current value returns 409
+`PRODUCT_STOCK_CHANGED` without saving any product fields. Reload and review
+before retrying. For older clients that omit this field, the submitted `stock`
+is used as the expected value; unchanged-stock edits remain compatible, but
+intentional stock changes require `expected_stock`.
+
 ## Guest orders access
 - Guest order creation returns `guest_access_token`.
 - To view/cancel a guest order later, send `X-Guest-Order-Token: <guest_access_token>` (or `?guest_token=...`).
