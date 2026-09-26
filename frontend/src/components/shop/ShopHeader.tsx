@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Search, ShoppingCart, Menu, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,13 +12,14 @@ import { useShopStore, useCartItemCount, useAuthStore } from '@/store';
 export function ShopHeader() {
   const router = useRouter();
   const pathname = usePathname();
+  const { shop } = useParams<{ shop: string }>();
   const { currentShop, categories } = useShopStore();
   const cartItemCount = useCartItemCount();
   const { isAuthenticated } = useAuthStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const shopSlug = currentShop?.slug || '';
+  const shopSlug = shop || currentShop?.slug || '';
   const loginHref = `/auth/login?redirect=${encodeURIComponent(pathname || `/${shopSlug}`)}`;
 
   const handleSearch = (e: React.FormEvent) => {
@@ -44,6 +45,7 @@ export function ShopHeader() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 type="search"
+                aria-label="Search products"
                 placeholder="Search products..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -55,36 +57,36 @@ export function ShopHeader() {
           {/* Actions */}
           <div className="flex items-center gap-2">
             {/* Cart */}
-            <Link href={`/${shopSlug}/cart`}>
-              <Button variant="ghost" size="icon" className="relative">
+            <Button asChild variant="ghost" size="icon" className="relative">
+              <Link href={`/${shopSlug}/cart`} aria-label="Cart">
                 <ShoppingCart className="h-5 w-5" />
                 {cartItemCount > 0 && (
                   <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
                     {cartItemCount > 99 ? '99+' : cartItemCount}
                   </span>
                 )}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
 
             {/* Account */}
             {isAuthenticated ? (
-              <Link href="/account">
-                <Button variant="ghost" size="icon">
+              <Button asChild variant="ghost" size="icon">
+                <Link href="/account" aria-label="My account">
                   <User className="h-5 w-5" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             ) : (
-              <Link href={loginHref}>
-                <Button variant="ghost" size="sm" className="hidden sm:flex">
+              <Button asChild variant="ghost" size="sm" className="hidden sm:flex">
+                <Link href={loginHref}>
                   Login
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             )}
 
             {/* Mobile Menu */}
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild className="md:hidden">
-                <Button variant="ghost" size="icon">
+                <Button variant="ghost" size="icon" aria-label="Open shop menu">
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
@@ -100,6 +102,7 @@ export function ShopHeader() {
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input
                         type="search"
+                        aria-label="Search products"
                         placeholder="Search products..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
@@ -147,9 +150,9 @@ export function ShopHeader() {
                         </li>
                       </ul>
                     ) : (
-                      <Link href={loginHref} onClick={() => setMobileMenuOpen(false)}>
-                        <Button className="w-full">Login / Sign Up</Button>
-                      </Link>
+                      <Button asChild className="w-full">
+                        <Link href={loginHref} onClick={() => setMobileMenuOpen(false)}>Login / Sign Up</Link>
+                      </Button>
                     )}
                   </div>
                 </nav>

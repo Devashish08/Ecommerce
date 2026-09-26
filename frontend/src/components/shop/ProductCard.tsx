@@ -3,13 +3,12 @@
 /* eslint-disable @next/next/no-img-element */
 
 import Link from 'next/link';
-import { Heart } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { PriceDisplay } from '@/components/common/PriceDisplay';
 import { StockBadge } from '@/components/common/StockBadge';
-import { useShopStore, useCartStore, useAuthStore } from '@/store';
-import { wishlistApi } from '@/lib/api';
+import { useShopStore, useCartStore } from '@/store';
+import { WishlistButton } from '@/components/wishlist';
 import { cn, safeImageUrl } from '@/lib/utils';
 import type { Product } from '@/types';
 
@@ -21,7 +20,6 @@ interface ProductCardProps {
 export function ProductCard({ product, className }: ProductCardProps) {
   const { currentShop } = useShopStore();
   const { addItem } = useCartStore();
-  const { isAuthenticated } = useAuthStore();
   const shopSlug = currentShop?.slug || '';
 
   const handleAddToCart = (e: React.MouseEvent) => {
@@ -32,35 +30,21 @@ export function ProductCard({ product, className }: ProductCardProps) {
     }
   };
 
-  const handleAddToWishlist = async (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (isAuthenticated) {
-      await wishlistApi.addToWishlist(product.id);
-    }
-  };
-
   const primaryImage = safeImageUrl(product.images?.[0]);
 
   return (
-    <Link href={`/${shopSlug}/product/${product.slug}`}>
       <Card className={cn('group overflow-hidden hover:shadow-lg transition-shadow', className)}>
         <div className="relative aspect-square overflow-hidden bg-muted">
+          <Link href={`/${shopSlug}/product/${product.slug}`}>
           <img
             src={primaryImage}
             alt={product.name}
             className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
           />
+          </Link>
 
           {/* Wishlist Button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute top-2 right-2 bg-white/80 hover:bg-white"
-            onClick={handleAddToWishlist}
-          >
-            <Heart className="h-4 w-4" />
-          </Button>
+          <WishlistButton productId={product.id} className="absolute top-2 right-2" />
 
           {/* Stock Badge */}
           {product.stock <= 5 && (
@@ -71,7 +55,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
         </div>
 
         <CardContent className="p-4">
-          <h3 className="font-medium truncate mb-2">{product.name}</h3>
+          <h3 className="font-medium truncate mb-2"><Link href={`/${shopSlug}/product/${product.slug}`}>{product.name}</Link></h3>
 
           <div className="flex items-center justify-between gap-2">
             <PriceDisplay
@@ -90,6 +74,5 @@ export function ProductCard({ product, className }: ProductCardProps) {
           </div>
         </CardContent>
       </Card>
-    </Link>
   );
 }

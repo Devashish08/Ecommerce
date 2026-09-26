@@ -5,6 +5,7 @@ import { useAuthStore, useShopStore } from '@/store';
 import type { Shop } from '@/types';
 
 vi.mock('next/navigation', () => ({
+  useParams: () => ({ shop: 'green-grocery' }),
   usePathname: () => '/green-grocery/product/apples',
   useRouter: () => ({
     push: vi.fn(),
@@ -46,5 +47,16 @@ describe('ShopHeader', () => {
     expect(screen.getByRole('link', { name: 'Login' }).getAttribute('href')).toBe(
       '/auth/login?redirect=%2Fgreen-grocery%2Fproduct%2Fapples'
     );
+  });
+
+  it('uses the route slug before loading and names icon controls without nested buttons', () => {
+    useShopStore.setState({ currentShop: null, categories: [] });
+    useAuthStore.setState({ isAuthenticated: true });
+    const { container } = render(<ShopHeader />);
+    expect(screen.getByRole('link', { name: 'Cart' }).getAttribute('href')).toBe('/green-grocery/cart');
+    expect(screen.getByRole('link', { name: 'My account' }).getAttribute('href')).toBe('/account');
+    expect(screen.getByRole('button', { name: 'Open shop menu' })).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Search products' })).toBeTruthy();
+    expect(container.querySelector('a button')).toBeNull();
   });
 });
