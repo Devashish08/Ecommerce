@@ -1,21 +1,19 @@
 'use client';
 
-import { useEffect, useMemo, useState, use } from 'react';
+import { useEffect, useId, useMemo, useState, use } from 'react';
 import { useShopStore } from '@/store';
-import { shopApi } from '@/lib/api';
-import { ProductGrid } from '@/components/shop/ProductGrid';
+import { rupeesToPaise } from '@/lib/utils';
+import { PaginatedProductGrid } from '@/components/shop/ProductGrid';
 import { Breadcrumb } from '@/components/common/Breadcrumb';
 import { PageLoader } from '@/components/common/LoadingSpinner';
-import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { SlidersHorizontal } from 'lucide-react';
-import type { Product, Category, Pagination } from '@/types';
+import type { Category } from '@/types';
 
 interface CategoryPageProps {
   params: Promise<{ shop: string; slug: string }>;
@@ -33,6 +31,7 @@ type FilterControlsProps = {
   inStockOnly: boolean;
   onInStockOnlyChange: (value: boolean) => void;
   onReset: () => void;
+  priceError: string | null;
 };
 
 function FilterControls({
@@ -45,14 +44,16 @@ function FilterControls({
   inStockOnly,
   onInStockOnlyChange,
   onReset,
+  priceError,
 }: FilterControlsProps) {
+  const stockId = useId();
   return (
     <div className="space-y-6">
       {/* Sort */}
       <div>
         <Label className="mb-2 block">Sort By</Label>
         <Select value={sortBy} onValueChange={(v) => onSortByChange(v as SortOption)}>
-          <SelectTrigger>
+          <SelectTrigger aria-label="Sort by">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -65,10 +66,14 @@ function FilterControls({
 
       {/* Price Range */}
       <div>
-        <Label className="mb-2 block">Price Range</Label>
+        <Label className="mb-2 block">Price Range (₹)</Label>
         <div className="flex gap-2">
           <Input
             type="number"
+            aria-label="Minimum price in rupees"
+            aria-invalid={Boolean(priceError)}
+            min="0"
+            step="0.01"
             placeholder="Min"
             value={minPrice}
             onChange={(e) => onMinPriceChange(e.target.value)}
@@ -76,22 +81,27 @@ function FilterControls({
           />
           <Input
             type="number"
+            aria-label="Maximum price in rupees"
+            aria-invalid={Boolean(priceError)}
+            min="0"
+            step="0.01"
             placeholder="Max"
             value={maxPrice}
             onChange={(e) => onMaxPriceChange(e.target.value)}
             className="w-full"
           />
         </div>
+        {priceError && <p role="alert" className="mt-2 text-sm text-destructive">{priceError}</p>}
       </div>
 
       {/* In Stock Only */}
       <div className="flex items-center space-x-2">
         <Checkbox
-          id="in-stock"
+          id={stockId}
           checked={inStockOnly}
           onCheckedChange={(checked) => onInStockOnlyChange(checked === true)}
         />
-        <Label htmlFor="in-stock">In Stock Only</Label>
+        <Label htmlFor={stockId}>In Stock Only</Label>
       </div>
 
       {/* Reset */}
@@ -110,17 +120,39 @@ export default function CategoryPage({ params }: CategoryPageProps) {
   const { shop: shopSlug, slug: categorySlug } = use(params);
 
   const { currentShop, categories } = useShopStore();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [retryKey, setRetryKey] = useState(0);
-  const [pagination, setPagination] = useState<Pagination | null>(null);
 
   // Filters
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [inStockOnly, setInStockOnly] = useState(false);
+  const [prices, setPrices] = useState<{ min?: number; max?: number }>({});
+
+  const min = minPrice === '' ? undefined : rupeesToPaise(Number(minPrice));
+  const max = maxPrice === '' ? undefined : rupeesToPaise(Number(maxPrice));
+  const priceError = Number(minPrice) < 0 || Number(maxPrice) < 0 || [min, max].some((value) => value !== undefined && (!Number.isSafeInteger(value) || value < 0))
+    ? 'Enter valid non-negative prices in rupees.'
+    : min !== undefined && max !== undefined && min > max
+      ? 'Minimum price must not exceed maximum price.' : null;
+
+  useEffect(() => {
+    if (priceError || (min === prices.min && max === prices.max)) return;
+    const timer = setTimeout(() => setPrices({ min, max }), 400);
+    return () => clearTimeout(timer);
+  }, [min, max, priceError, prices.min, prices.max]);
+
+  const resetFilters = () => {
+    setSortBy('newest');
+    setMinPrice('');
+    setMaxPrice('');
+    setPrices({});
+    setInStockOnly(false);
+  };
+  const query = new URLSearchParams({ sort: sortBy });
+  if (categorySlug !== 'all') query.set('category', categorySlug);
+  if (prices.min !== undefined) query.set('min_price', String(prices.min));
+  if (prices.max !== undefined) query.set('max_price', String(prices.max));
+  if (inStockOnly) query.set('in_stock', 'true');
 
   const category: Category | null = useMemo(() => {
     if (categorySlug === 'all') {
@@ -137,46 +169,6 @@ export default function CategoryPage({ params }: CategoryPageProps) {
 
     return categories.find((c) => c.slug === categorySlug) || null;
   }, [categorySlug, categories]);
-
-  // Load products
-  useEffect(() => {
-    async function loadProducts() {
-      if (!currentShop) return;
-
-      setIsLoading(true);
-      setError(null);
-      const params = new URLSearchParams();
-
-      if (categorySlug !== 'all') {
-        params.set('category', categorySlug);
-      }
-      params.set('sort', sortBy);
-      if (minPrice) params.set('min_price', minPrice);
-      if (maxPrice) params.set('max_price', maxPrice);
-      if (inStockOnly) params.set('in_stock', 'true');
-      params.set('limit', '20');
-
-      try {
-        const response = await shopApi.getProducts(currentShop.slug, params);
-        if (response.success && response.data) {
-          setProducts(response.data.items || []);
-          setPagination(response.data.pagination);
-        } else {
-          setProducts([]);
-          setPagination(null);
-          setError(response.error?.message || 'Failed to load category products');
-        }
-      } catch {
-        setProducts([]);
-        setPagination(null);
-        setError('Failed to load category products');
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    loadProducts();
-  }, [currentShop, categorySlug, sortBy, minPrice, maxPrice, inStockOnly, retryKey]);
 
   if (!currentShop) {
     return <PageLoader />;
@@ -197,11 +189,6 @@ export default function CategoryPage({ params }: CategoryPageProps) {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">{category?.name || 'Products'}</h1>
-          {pagination && (
-            <p className="text-muted-foreground mt-1">
-              {pagination.total} products found
-            </p>
-          )}
         </div>
 
         {/* Mobile Filter Button */}
@@ -213,7 +200,8 @@ export default function CategoryPage({ params }: CategoryPageProps) {
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="w-[300px]">
-            <h2 className="font-semibold mb-4">Filters</h2>
+            <SheetTitle>Filters</SheetTitle>
+            <SheetDescription>Sort products and filter by price or stock.</SheetDescription>
             <FilterControls
               sortBy={sortBy}
               onSortByChange={setSortBy}
@@ -223,12 +211,8 @@ export default function CategoryPage({ params }: CategoryPageProps) {
               onMaxPriceChange={setMaxPrice}
               inStockOnly={inStockOnly}
               onInStockOnlyChange={setInStockOnly}
-              onReset={() => {
-                setSortBy('newest');
-                setMinPrice('');
-                setMaxPrice('');
-                setInStockOnly(false);
-              }}
+              onReset={resetFilters}
+              priceError={priceError}
             />
           </SheetContent>
         </Sheet>
@@ -248,47 +232,20 @@ export default function CategoryPage({ params }: CategoryPageProps) {
               onMaxPriceChange={setMaxPrice}
               inStockOnly={inStockOnly}
               onInStockOnlyChange={setInStockOnly}
-              onReset={() => {
-                setSortBy('newest');
-                setMinPrice('');
-                setMaxPrice('');
-                setInStockOnly(false);
-              }}
+              onReset={resetFilters}
+              priceError={priceError}
             />
           </div>
         </aside>
 
         {/* Products Grid */}
         <div className="flex-1">
-          {isLoading ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {Array.from({ length: 9 }).map((_, i) => (
-                <div key={i} className="space-y-3">
-                  <Skeleton className="aspect-square w-full" />
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-4 w-1/2" />
-                </div>
-              ))}
-            </div>
-          ) : error ? (
-            <ErrorDisplay
-              title="Unable to load products"
-              message={error}
-              onRetry={() => setRetryKey((value) => value + 1)}
-            />
-          ) : (
-            <ProductGrid
-              products={products}
-              emptyMessage={`No products found${category ? ` in ${category.name}` : ''}`}
-            />
-          )}
-
-          {/* Load More */}
-          {pagination && pagination.page < pagination.total_pages && (
-            <div className="mt-8 text-center">
-              <Button variant="outline">Load More</Button>
-            </div>
-          )}
+          <PaginatedProductGrid
+            shopSlug={shopSlug}
+            query={query.toString()}
+            disabled={Boolean(priceError) || min !== prices.min || max !== prices.max}
+            emptyMessage={`No products found${category ? ` in ${category.name}` : ''}`}
+          />
         </div>
       </div>
     </div>
