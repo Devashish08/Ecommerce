@@ -28,6 +28,14 @@ async function openCheckout() {
   fireEvent.click(await screen.findByRole('checkbox'));
 }
 
+it('keeps checkout unavailable when neither fulfillment mode is configured', async () => {
+  useShopStore.setState({ currentShop: { ...shop, settings: {} } });
+  vi.stubGlobal('fetch', vi.fn(async () => ok({ addresses: [] })));
+  await act(async () => { render(<Suspense fallback={null}><CheckoutPage params={Promise.resolve({ shop: 'main' })} /></Suspense>); });
+  expect(screen.getByText('Checkout unavailable')).toBeTruthy();
+  expect((screen.getByRole('button', { name: /Place Order/ }) as HTMLButtonElement).disabled).toBe(true);
+});
+
 it('explains when merging removed every unavailable guest item', async () => {
   useCartStore.getState()._syncFromBackend({ items: [], subtotal: 0, merge_adjusted: true });
   vi.stubGlobal('fetch', vi.fn(async () => ok({ addresses: [] })));

@@ -83,8 +83,8 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const submitting = useRef(false);
 
   // Shop settings
-  const pickupEnabled = currentShop?.settings?.pickup_enabled ?? true;
-  const deliveryEnabled = currentShop?.settings?.delivery_enabled ?? true;
+  const pickupEnabled = currentShop?.settings?.pickup_enabled === true;
+  const deliveryEnabled = currentShop?.settings?.delivery_enabled === true;
   const checkoutUnavailable = !pickupEnabled && !deliveryEnabled;
 
   // Set default order type based on shop settings

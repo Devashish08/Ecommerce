@@ -166,6 +166,11 @@ export default function SettingsPage() {
         ? [...serviceablePincodes, normalizedPendingPincode]
         : serviceablePincodes;
 
+      if (deliveryEnabled && pincodesToSave.length === 0) {
+        setPincodeError('Add at least one serviceable pincode');
+        throw new Error('Add at least one serviceable pincode before enabling delivery');
+      }
+
       const settings: ShopSettings = {
         delivery_enabled: deliveryEnabled,
         pickup_enabled: pickupEnabled,
@@ -501,7 +506,7 @@ export default function SettingsPage() {
                     </Button>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Leave empty to deliver everywhere
+                    Add every pincode where this shop offers delivery
                   </p>
                   {pincodeError && (
                     <p id="serviceable-pincode-error" role="alert" className="text-sm text-destructive">

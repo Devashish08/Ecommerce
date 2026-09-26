@@ -224,6 +224,13 @@ intentional stock changes require `expected_stock`.
 `slug`, and optional `city`, sorted by name. Addresses, contact numbers and
 settings are omitted. The frontend root page uses this directory.
 
+New shops explicitly enable pickup and disable delivery. Existing shops with
+missing or malformed fulfillment flags cannot accept that fulfillment method;
+configure them before taking orders. Home delivery requires at least one valid
+six-digit `serviceable_pincodes` entry, and the customer's pincode must match.
+An empty list no longer means delivery everywhere. Both the settings API and
+checkout enforce this requirement.
+
 ## Guest orders access
 - Guest order creation returns `guest_access_token`.
 - To view/cancel a guest order later, send `X-Guest-Order-Token: <guest_access_token>` (or `?guest_token=...`).

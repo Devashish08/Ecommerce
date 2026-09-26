@@ -70,7 +70,7 @@ export function validateCheckoutForm(input: CheckoutValidationInput): CheckoutFo
       errors.pincode = 'Enter a valid 6-digit pincode';
     }
 
-    if (!errors.pincode && input.serviceablePincodes.length > 0 &&
+    if (!errors.pincode &&
         !input.serviceablePincodes.some((pincode) => normalizeIndianPincode6(pincode) === normalizeIndianPincode6(input.shippingAddress.pincode))) {
       errors.pincode = 'Delivery not available in this area';
     }

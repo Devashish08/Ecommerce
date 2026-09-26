@@ -562,7 +562,7 @@ func (s *Server) CreateOrder(c *gin.Context) {
 		guestAccessTokenHash = hash
 	}
 
-	// Basic shop settings checks (optional, permissive if not configured)
+	// Fulfillment must be explicitly enabled and delivery areas configured.
 	if err := s.validateShopFulfillment(shop, req.DeliveryMethod, req.ShippingAddress); err != nil {
 		httpapi.Fail(c, http.StatusBadRequest, "DELIVERY_NOT_AVAILABLE", err.Error(), nil)
 		return
@@ -1567,19 +1567,15 @@ func (s *Server) validateShopFulfillment(shop shopRow, deliveryMethod string, sh
 	}
 
 	if deliveryMethod == "pickup" {
-		if v, ok := settings["pickup_enabled"]; ok {
-			if b, ok := v.(bool); ok && !b {
-				return errors.New("pickup is not enabled for this shop")
-			}
+		if settings["pickup_enabled"] != true {
+			return errors.New("pickup is not enabled for this shop")
 		}
 		return nil
 	}
 
 	// delivery
-	if v, ok := settings["delivery_enabled"]; ok {
-		if b, ok := v.(bool); ok && !b {
-			return errors.New("delivery is not enabled for this shop")
-		}
+	if settings["delivery_enabled"] != true {
+		return errors.New("delivery is not enabled for this shop")
 	}
 
 	pincode, _ := shippingAddress["pincode"].(string)
@@ -1593,24 +1589,15 @@ func (s *Server) validateShopFulfillment(shop shopRow, deliveryMethod string, sh
 		return errors.New("shipping_address.pincode must be a 6 digit pincode")
 	}
 
-	if v, ok := settings["serviceable_pincodes"]; ok {
-		if arr, ok := v.([]interface{}); ok && len(arr) > 0 {
-			allowed := make(map[string]struct{}, len(arr))
-			for _, x := range arr {
-				if s, ok := x.(string); ok {
-					normalized, ok := normalizeIndianPincode6(strings.TrimSpace(s))
-					if ok {
-						allowed[normalized] = struct{}{}
-					}
-				}
-			}
-			if _, ok := allowed[pincode]; !ok {
-				return errors.New("pincode not serviceable by this shop")
+	areas, _ := settings["serviceable_pincodes"].([]any)
+	for _, area := range areas {
+		if text, ok := area.(string); ok {
+			if normalized, valid := normalizeIndianPincode6(text); valid && normalized == pincode {
+				return nil
 			}
 		}
 	}
-
-	return nil
+	return errors.New("pincode not serviceable by this shop")
 }
 
 func calculateDeliveryCharge(shop shopRow, subtotal int, deliveryMethod string) int {

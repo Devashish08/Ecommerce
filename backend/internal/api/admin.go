@@ -1617,6 +1617,12 @@ func normalizeAdminShopSettings(settings map[string]interface{}) error {
 		}
 		settings["serviceable_pincodes"] = normalized
 	}
+	if deliveryEnabled {
+		areas, _ := settings["serviceable_pincodes"].([]string)
+		if len(areas) == 0 {
+			return errors.New("serviceable_pincodes must contain at least one pincode when delivery is enabled")
+		}
+	}
 
 	return nil
 }
@@ -1857,15 +1863,20 @@ func (s *Server) SuperCreateShop(c *gin.Context) {
 		isActive = *req.IsActive
 	}
 
+	if req.Settings == nil {
+		req.Settings = map[string]interface{}{}
+	}
+	if _, configured := req.Settings["pickup_enabled"]; !configured {
+		req.Settings["pickup_enabled"] = true
+	}
+	if _, configured := req.Settings["delivery_enabled"]; !configured {
+		req.Settings["delivery_enabled"] = false
+	}
 	if err := normalizeAdminShopSettings(req.Settings); err != nil {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), nil)
 		return
 	}
-
-	settingsJSON := []byte("{}")
-	if req.Settings != nil {
-		settingsJSON, _ = json.Marshal(req.Settings)
-	}
+	settingsJSON, _ := json.Marshal(req.Settings)
 
 	var id string
 	row := s.deps.DB.QueryRowContext(c.Request.Context(), `

@@ -28,6 +28,17 @@ describe('admin settings', () => {
     vi.clearAllMocks();
   });
 
+  it('requires a delivery area before enabling home delivery', async () => {
+    vi.mocked(adminApi.getSettings).mockResolvedValue({ success: true, data: shop, error: null });
+    render(<SettingsPage />);
+    await screen.findByPlaceholderText('Enter 6-digit pincode');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save Changes' })[0]);
+    await waitFor(() => expect(document.getElementById('serviceable-pincode-error')?.textContent)
+      .toContain('Add at least one serviceable pincode'));
+    expect(adminApi.updateSettings).not.toHaveBeenCalled();
+    expect(screen.queryByText('Leave empty to deliver everywhere')).toBeNull();
+  });
+
   it('includes a valid pincode still typed in the field when saving', async () => {
     vi.mocked(adminApi.getSettings).mockResolvedValue({ success: true, data: shop, error: null });
     vi.mocked(adminApi.updateSettings).mockResolvedValue({ success: true, data: shop, error: null });
@@ -60,7 +71,8 @@ describe('admin settings', () => {
   });
 
   it('shows a successful save message beside the mobile save action', async () => {
-    vi.mocked(adminApi.getSettings).mockResolvedValue({ success: true, data: shop, error: null });
+    vi.mocked(adminApi.getSettings).mockResolvedValue({ success: true,
+      data: { ...shop, settings: { ...shop.settings, serviceable_pincodes: ['110017'] } }, error: null });
     vi.mocked(adminApi.updateSettings).mockResolvedValue({ success: true, data: shop, error: null });
 
     render(<SettingsPage />);
@@ -72,7 +84,8 @@ describe('admin settings', () => {
   });
 
   it('shows a failed save message beside the mobile save action', async () => {
-    vi.mocked(adminApi.getSettings).mockResolvedValue({ success: true, data: shop, error: null });
+    vi.mocked(adminApi.getSettings).mockResolvedValue({ success: true,
+      data: { ...shop, settings: { ...shop.settings, serviceable_pincodes: ['110017'] } }, error: null });
     vi.mocked(adminApi.updateSettings).mockResolvedValue({
       success: false,
       data: null,

@@ -52,4 +52,10 @@ describe('validateCheckoutForm', () => {
       pincode: 'Delivery not available in this area',
     }));
   });
+
+  it('rejects delivery when no serviceable areas are configured', () => {
+    expect(validateCheckoutForm({ ...validInput, serviceablePincodes: [] })).toEqual(
+      expect.objectContaining({ pincode: 'Delivery not available in this area' })
+    );
+  });
 });
