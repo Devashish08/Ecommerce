@@ -172,7 +172,7 @@ class DependencyWorkflowTests(unittest.TestCase):
         self.assertIn("PYTHONDONTWRITEBYTECODE", (ROOT / "backend/scripts/run_api_integration.py").read_text())
 
     def test_manifest_guard_accepts_aligned_upgrade_and_rejects_drift(self):
-        for name in ["scripts/check_deployment_manifests.sh", "railway.json", "frontend/vercel.json",
+        for name in ["scripts/check_deployment_manifests.sh", "netlify.toml", "deploy/cloud-run.yaml",
                      "frontend/next.config.ts", "backend/Dockerfile", "backend/go.mod", ".dockerignore"]:
             self.copy(name)
         mod = self.root / "backend/go.mod"
@@ -187,6 +187,23 @@ class DependencyWorkflowTests(unittest.TestCase):
         docker.write_text(docker.read_text().replace(f"golang:{version}", f"golang:{upgraded}"))
         aligned = subprocess.run(command, capture_output=True, text=True)
         self.assertEqual(aligned.returncode, 0, aligned.stderr)
+
+    def test_selected_hosting_manifests_are_explicit_and_credential_free(self):
+        netlify = (ROOT / "netlify.toml").read_text()
+        cloud_run = (ROOT / "deploy/cloud-run.yaml").read_text()
+        self.assertIn('base = "frontend"', netlify)
+        self.assertIn('command = "npm ci && npm run build"', netlify)
+        self.assertIn('REQUIRE_FRONTEND_HOSTED_ENV = "true"', netlify)
+        self.assertNotIn("@netlify/plugin-nextjs", netlify)
+        self.assertIn('run.googleapis.com/minScale: "0"', cloud_run)
+        self.assertIn('run.googleapis.com/maxScale: "1"', cloud_run)
+        self.assertIn('run.googleapis.com/cpu-throttling: "true"', cloud_run)
+        self.assertIn("REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/ecommerce-api:TAG", cloud_run)
+        self.assertIn("startupProbe:", cloud_run)
+        self.assertIn("path: /api/health", cloud_run)
+        self.assertIn("port: 8080", cloud_run)
+        self.assertNotIn("- name: PORT", cloud_run)
+        self.assertNotRegex(cloud_run, r"(?im)^\s*(?:DATABASE_URL|GOOGLE_APPLICATION_CREDENTIALS|.*SECRET)\s*[:=]")
 
     def test_scanner_fallback_and_failure_propagation(self):
         self.copy("scripts/check_dependency_vulnerabilities.sh")

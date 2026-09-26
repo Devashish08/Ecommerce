@@ -1,243 +1,128 @@
 # Launch Evidence Template
 
-Use this template for the final production launch review. Do not commit a filled
-copy if it contains secrets, Firebase ID tokens, private URLs, customer data,
-provider account details, screenshots with account data, or database connection
-strings.
+Fill this after approved provider setup. Do not record secret values, database URLs, ID tokens, API keys, or service-account material here.
 
-The launch checklist in `.agents/implementation.md` can be checked only when
-the evidence below exists and `backend/scripts/verify_launch_readiness.sh`
-passes against production.
+## Release identity
 
-## Launch Metadata
+- Date/time and operator:
+- Git commit:
+- Netlify deploy URL and deploy ID:
+- Cloud Run service, region, revision, and image digest:
+- Neon project/region and plan confirmed in console:
+- Firebase project and Authorized Domains confirmed:
 
-- Run date/time:
-- Operator:
-- Git commit SHA:
-- Production frontend URL:
-- Production backend URL:
-- Preview URL:
-- Firebase project ID:
-- Railway/service identifier:
-- Vercel/project identifier:
-- Production Postgres provider/resource ID:
+## Launch readiness command
 
-## Launch Readiness Command
+Run with fresh Firebase ID tokens through an approved secret mechanism. Do not paste them into this document.
 
-Run the command with fresh Firebase ID tokens supplied through environment
-variables. Do not paste token values into this document.
+```text
+CLOUD_RUN_SERVICE_CONFIGURED=true
+NEON_DATABASE_CONFIGURED=true
+NETLIFY_SITE_CONFIGURED=true
+FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED=true
+UPTIME_MONITOR_CONFIGURED=true
+BACKUPS_ENABLED_CONFIRMED=true
+BACKUP_RESTORE_DRILL_CONFIRMED=true
+```
 
-```bash
-RAILWAY_SERVICE_CONFIGURED=true \
-PRODUCTION_POSTGRES_CONFIGURED=true \
-FIREBASE_ADMIN_SECRET_CONFIGURED=true \
-VERCEL_PROJECT_CONFIGURED=true \
-FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED=true \
-UPTIME_MONITOR_CONFIGURED=true \
-BACKUPS_ENABLED_CONFIRMED=true \
-BACKUP_RESTORE_DRILL_CONFIRMED=true \
-DATABASE_URL="<production-postgres-url-with-sslmode-require-or-verify-full>" \
-FRONTEND_BASE_URL="https://<frontend-domain>" \
-BACKEND_BASE_URL="https://<backend-domain>" \
-PREVIEW_BASE_URL="https://<preview-domain>" \
-NEXT_PUBLIC_API_URL="https://<backend-domain>/api" \
-NEXT_PUBLIC_FIREBASE_API_KEY="<configured>" \
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="<configured>" \
-NEXT_PUBLIC_FIREBASE_PROJECT_ID="<configured>" \
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET="<configured>" \
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID="<configured>" \
-NEXT_PUBLIC_FIREBASE_APP_ID="<configured>" \
-SUPER_ADMIN_ID_TOKEN="<fresh-token>" \
-SHOP_ADMIN_ID_TOKENS="<fresh-token-per-active-shop>" \
-backend/scripts/verify_launch_readiness.sh
+The readiness verifier also requires these environment names. Supply values only
+through the approved secret mechanism; do not record values here.
+
+```text
+DATABASE_URL
+FRONTEND_BASE_URL
+BACKEND_BASE_URL
+PREVIEW_BASE_URL
+NEXT_PUBLIC_API_URL
+NEXT_PUBLIC_FIREBASE_API_KEY
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+NEXT_PUBLIC_FIREBASE_PROJECT_ID
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+NEXT_PUBLIC_FIREBASE_APP_ID
+SUPER_ADMIN_ID_TOKEN
+SHOP_ADMIN_ID_TOKENS
 ```
 
 - Command result:
-  - [ ] `backend/scripts/verify_launch_readiness.sh` passed.
-  - Output timestamp:
-  - Evidence location:
-  - Notes:
+- Output timestamp:
+- Evidence location:
+- Notes:
 
-## Backend Deployment
+## Selected provider confirmations
 
-### Railway Or Equivalent Service Configured
+- [ ] `NETLIFY_SITE_CONFIGURED=true`: Netlify production and preview contexts have frontend public configuration and `REQUIRE_FRONTEND_HOSTED_ENV=true`.
+- [ ] `CLOUD_RUN_SERVICE_CONFIGURED=true`: Cloud Run points at the reviewed image, has the reviewed environment/secrets, and exposes `/api/health`.
+- [ ] `NEON_DATABASE_CONFIGURED=true`: Neon is selected, its pooled TLS connection string is in Cloud Run secrets, and region/plan/pool limits were confirmed.
+- [ ] `FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED=true`: production and preview Netlify hosts are Authorized Domains.
+- [ ] `UPTIME_MONITOR_CONFIGURED=true`: monitor endpoint and cadence were approved with their expected database/cost effect.
+- [ ] `BACKUPS_ENABLED_CONFIRMED=true`: retention and backup mechanism are documented.
+- [ ] `BACKUP_RESTORE_DRILL_CONFIRMED=true`: a restore drill passed against a disposable target.
 
-- Provider:
-- Service/project name:
-- Production backend URL:
-- Runtime/build source and commit:
-- Health check path:
-- Evidence:
-  - [ ] Provider dashboard shows successful deploy for the target commit.
-  - [ ] Runtime command matches `railway.json` or documented equivalent.
-  - [ ] Required backend env var names are present as provider secrets.
-  - [ ] `GET /api/health` returns success from production.
+## Required environment shape
 
-### Production Postgres Configured
+Confirm `DATABASE_URL` uses `sslmode=require`, `verify-ca`, or `verify-full`, that frontend and preview origins differ, and all six Firebase public settings match the Firebase project. Pass the runtime admin tokens through an approved secret mechanism, never this document.
 
-- Provider:
-- Database/project name:
-- Connection mode:
-- SSL mode:
+## Checks and outcomes
+
+- Local manifest check: `bash scripts/check_deployment_manifests.sh`
+- Local guard checks: `bash backend/scripts/test_verify_launch_readiness_guards.sh`
+- Hosted frontend build guard: `bash scripts/test_frontend_hosted_env_guard.sh`
+- Live readiness command and UTC timestamp:
+- Result JSON saved outside the repository:
+- Active shop count checked by the verifier:
+- Product-image sample count checked by the verifier:
+- CORS origins checked:
+- Open issues, including Cloud Run trusted-proxy/IP configuration:
+
+## Deployment and domain evidence
+
+### Cloud Run API
+
+- Service/project/region:
+- Revision and image digest:
+- Health/startup probe evidence:
+- Required backend environment names present as secrets:
+- [ ] Cloud Run **Allow public access** is enabled and an unauthenticated `GET /api/health` reaches the application rather than Cloud Run IAM returning 403.
+- [ ] `GET /api/health` succeeded from production.
+- [ ] The runtime migration-before-listen contract was verified.
+
+### Neon database
+
+- Project/database/region:
+- Pooled connection selection and TLS mode:
 - Pool limits:
-- Evidence:
-  - [ ] `DATABASE_URL` is configured as a provider secret.
-  - [ ] `DATABASE_URL` is not local and not committed.
-  - [ ] `DATABASE_URL` explicitly uses `sslmode=require`, `sslmode=verify-ca`,
-        or `sslmode=verify-full`.
-  - [ ] Migrations completed against production.
-  - [ ] `verify_launch_readiness.sh` matched production migration versions and
-        checksums against `backend/migrations`.
-  - [ ] Production row checks passed in `verify_launch_readiness.sh`.
+- [ ] `DATABASE_URL` is a provider secret, not local or committed.
+- [ ] Production migration versions/checksums match `backend/migrations`.
+- [ ] Production row checks passed in the readiness verifier.
 
-### Firebase Admin Credentials Configured As Secret
+### Netlify frontend
 
-- Firebase project ID:
-- Backend secret mechanism:
-- Evidence:
-  - [ ] `FIREBASE_PROJECT_ID` is configured in backend production env.
-  - [ ] Firebase Admin credential is mounted or configured as a provider secret.
-  - [ ] Super-admin token verifies through production `/api/auth/verify-token`.
+- Site and deploy ID:
+- Production and preview URLs:
+- Build source/commit:
+- DNS target and TLS issuer/expiry:
+- [ ] Hosted build had `REQUIRE_FRONTEND_HOSTED_ENV=true`.
+- [ ] Production and preview `/health` succeeded and report expected API/Firebase config.
+- [ ] Preview URL differs from production and both domains are Firebase Authorized Domains.
+- [ ] Production domain serves valid HTTPS and every active storefront loads.
 
-## Frontend Deployment
+### Identity, observability, shops, and products
 
-### Vercel Or Equivalent Project Configured
+- Super-admin Firebase UID and verified role:
+- Shop-admin Firebase UIDs and shop coverage:
+- Monitor provider, frontend/backend URLs, cadence, threshold, and tested alert destination:
+- [ ] Super-admin can access `/api/super-admin/shops`.
+- [ ] Each active shop-admin token can access `/api/admin/settings`.
+- [ ] For each active shop: name, slug, contact/WhatsApp, address, pickup hours, delivery pincodes, and public/admin evidence are recorded.
+- [ ] Product samples have production descriptions/prices and reachable non-placeholder HTTPS images.
+- [ ] Backup mechanism, retention, restore target/date, and `verify_restore.sh` result are recorded.
 
-- Provider:
-- Project name:
-- Production frontend URL:
-- Build source and commit:
-- Evidence:
-  - [ ] Provider dashboard shows successful deploy for the target commit.
-  - [ ] Build command is `npm run build` or documented equivalent.
-  - [ ] Required frontend env var names are present in provider settings.
-  - [ ] `GET /health` returns success from production.
+## Migration evidence
 
-### API URL And Firebase Web Config
+- Embedded migration implementation commit/revision:
+- Proof migrations complete before the API listens:
+- Applied migration versions and checksums:
+- Failure/rollback decision, if any:
 
-- `NEXT_PUBLIC_API_URL`:
-- Firebase web project ID:
-- Evidence:
-  - [ ] `NEXT_PUBLIC_API_URL` equals `https://<api-domain>/api`.
-  - [ ] Firebase web env vars are configured in frontend production env.
-  - [ ] Production domain is authorized in Firebase Auth.
-  - [ ] Preview domain is authorized in Firebase Auth.
-  - [ ] Backend CORS preflight allows the production frontend origin.
-  - [ ] Backend CORS preflight allows the preview frontend origin.
-
-### Preview And Production Domain
-
-- Preview URL:
-- Production domain:
-- DNS target:
-- TLS issuer/expiry:
-- Evidence:
-  - [ ] Preview deployment builds and `/health` passes.
-  - [ ] Preview URL is distinct from production URL.
-  - [ ] Preview `/health` reports the expected backend API URL and Firebase
-        project.
-  - [ ] Production domain DNS points to the frontend provider.
-  - [ ] Production domain serves a valid HTTPS certificate.
-  - [ ] Production storefront loads each active shop page.
-
-## Observability
-
-### Uptime Monitor
-
-- Monitor provider:
-- Frontend monitor URL:
-- Backend monitor URL:
-- Alert destination:
-- Evidence:
-  - [ ] Monitor checks frontend `/health`.
-  - [ ] Monitor checks backend `/api/health`.
-  - [ ] Monitor asserts the expected frontend/backend health JSON payload.
-  - [ ] Monitor interval and failure threshold are documented.
-  - [ ] Alert destination has been tested or provider test notification passed.
-  - [ ] `backend/scripts/check_uptime.sh` passes for production URLs.
-
-## Launch Checklist
-
-### Admin Login
-
-- Super-admin Firebase UID:
-- Shop-admin Firebase UIDs:
-- Evidence:
-  - [ ] `SUPER_ADMIN_ID_TOKEN` verified as `super_admin`.
-  - [ ] Super-admin can access production `/api/super-admin/shops`.
-  - [ ] Super-admin shop bootstrap/assignment runbook path is available for
-        v1 operations.
-  - [ ] At least one shop-admin token is provided for every active production
-        shop.
-  - [ ] Shop-admin tokens can access production `/api/admin/settings`.
-  - [ ] Shop admins can load their production admin dashboard.
-
-### Shops
-
-For each active production shop:
-
-- Shop name:
-- Shop slug:
-- Contact/WhatsApp:
-- Address:
-- Pickup hours:
-- Delivery pincodes:
-- Evidence:
-  - [ ] Public API returns expected shop name and slug.
-  - [ ] Storefront `/<shop-slug>` loads on production domain.
-  - [ ] Admin settings match production business details.
-  - [ ] Shop has valid contact number, address, pickup hours, and six-digit
-        delivery pincodes.
-
-### Product Content
-
-For each active production shop:
-
-- Product count:
-- Sample product slugs/SKUs:
-- Evidence:
-  - [ ] Active products have production descriptions.
-  - [ ] Active products have valid pricing and compare-price values.
-  - [ ] Active products have non-placeholder HTTPS image URLs on public hosts.
-  - [ ] Every active product image URL is reachable without non-HTTPS
-        redirects.
-  - [ ] Storefront product cards render product images.
-
-### Backups
-
-- Backup provider/mechanism:
-- Retention:
-- Restore drill target:
-- Restore drill date:
-- Evidence:
-  - [ ] Daily automated backups are enabled.
-  - [ ] Backup retention is at least 14 days.
-  - [ ] Point-in-time restore setting is documented if provider supports it.
-  - [ ] Restore drill completed against a disposable or restored database.
-  - [ ] `backend/scripts/verify_restore.sh` passed during the restore drill.
-
-## Implementation Checklist Mapping
-
-- [ ] Railway or equivalent service configured:
-- [ ] Production Postgres configured:
-- [ ] Firebase Admin credentials configured as secret:
-- [ ] Vercel project configured:
-- [ ] `NEXT_PUBLIC_API_URL` points to production backend:
-- [ ] Firebase web config configured:
-- [ ] Preview environment works:
-- [ ] Production domain configured:
-- [ ] Uptime monitor for frontend and backend health:
-- [ ] First super-admin can login:
-- [ ] Shop admins can login:
-- [ ] Shops configured with real names, contacts, addresses, pickup hours, and
-      delivery pincodes:
-- [ ] Product images and descriptions are production quality:
-- [ ] Backups enabled:
-
-## Final Decision
-
-- [ ] All launch evidence above is complete.
-- [ ] `backend/scripts/verify_launch_readiness.sh` passed.
-- [ ] No production secrets or tokens are committed.
-- [ ] `.agents/implementation.md` live launch checkboxes have been updated only
-      after evidence was collected.
+Do not mark migration evidence passed until the implementation and its regression test are reviewed. An old binary can receive rollback traffic only after compatibility with the applied migration manifest/checksums is confirmed. Deployment remains unverified until provider evidence is collected.

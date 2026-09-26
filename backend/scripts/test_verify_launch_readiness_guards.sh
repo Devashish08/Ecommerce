@@ -40,10 +40,9 @@ base_env=(
   NEXT_PUBLIC_FIREBASE_APP_ID=1:1234567890:web:abcdef
   SUPER_ADMIN_ID_TOKEN=real-super-admin-token
   SHOP_ADMIN_ID_TOKENS=real-shop-admin-token
-  RAILWAY_SERVICE_CONFIGURED=true
-  PRODUCTION_POSTGRES_CONFIGURED=true
-  FIREBASE_ADMIN_SECRET_CONFIGURED=true
-  VERCEL_PROJECT_CONFIGURED=true
+  CLOUD_RUN_SERVICE_CONFIGURED=true
+  NEON_DATABASE_CONFIGURED=true
+  NETLIFY_SITE_CONFIGURED=true
   FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED=true
   UPTIME_MONITOR_CONFIGURED=true
   BACKUPS_ENABLED_CONFIRMED=true
@@ -104,8 +103,8 @@ assert_guard_failure \
 
 assert_guard_failure \
   "provider-confirmation-missing" \
-  "RAILWAY_SERVICE_CONFIGURED must be true" \
-  RAILWAY_SERVICE_CONFIGURED=false
+  "CLOUD_RUN_SERVICE_CONFIGURED must be true" \
+  CLOUD_RUN_SERVICE_CONFIGURED=false
 
 assert_guard_failure \
   "api-url-mismatch" \

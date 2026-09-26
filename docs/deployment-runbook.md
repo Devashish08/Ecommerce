@@ -1,252 +1,79 @@
 # Deployment Runbook
 
-Last updated: 2026-05-31
+Selected topology: Netlify serves `frontend/`; Cloud Run serves the Go API; Neon hosts PostgreSQL. This prepares deployment only. No provider project, region, image registry, domain, Firebase project, billing account, or secret has been provisioned or verified.
 
-This runbook is the production deployment checklist for the MVP architecture.
-Use Railway, Render, Fly.io, or another container-capable service for the Go
-API. Use Vercel or another Next.js-capable service for the frontend.
+## Repository configuration
 
-## Backend API
+- `netlify.toml` builds from the `frontend` base directory with `npm ci && npm run build`. Netlify supports Next.js App Router through its native OpenNext adapter, so no runtime adapter dependency is installed or pinned. See [Netlify's Next.js guide](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/).
+- `deploy/cloud-run.yaml` is an unprovisioned template. Its image is a placeholder and it contains no project ID, database URL, or secret value. Cloud Run injects the reserved `PORT` variable, so the template only declares `containerPort: 8080`.
+- `minScale: "0"`, `maxScale: "1"`, request-based CPU throttling, and the small database pool in `backend/.env.production.example` are initial cost and connection-safety proposals. Confirm them against actual traffic, region, Neon plan limits, and pooler settings before an approved deployment.
 
-Repo deployment manifest:
+Cloud Run scales to zero by default; minimum instances kept warm can incur charges. Request-based billing charges while requests are processed, starting, or shutting down. A maximum-instance cap can bound database connections but can briefly be exceeded during spikes. See Google's [minimum-instance](https://cloud.google.com/run/docs/configuring/services/min-instances), [maximum-instance](https://cloud.google.com/run/docs/configuring/services/max-instances), and [billing](https://cloud.google.com/run/docs/configuring/services/billing-settings) documentation.
 
-- `railway.json` builds `backend/Dockerfile`, starts `/ecommerce-api`, and uses
-  `/api/health` as the Railway health check.
-- The backend Dockerfile uses a patched Go 1.25.10 builder. Do not downgrade the
-  builder image without rerunning `./scripts/check_dependency_vulnerabilities.sh`.
+## Local checks
 
-Build the API container from the repo root:
+Run from the repository root:
 
 ```bash
-docker build -f backend/Dockerfile -t ecommerce-api:local .
+bash scripts/check_deployment_manifests.sh
+python3 scripts/test_dependency_workflow.py
+bash backend/scripts/test_verify_launch_readiness_guards.sh
+bash backend/scripts/test_verify_launch_readiness_success.sh
 ```
 
-The Docker build context is intentionally constrained by `.dockerignore`.
-Keep local env files, backup dumps, secret keys, browser automation artifacts,
-caches, and generated frontend output out of the API image context.
-
-Required production environment:
-
-```text
-ENV=production
-PORT=8080
-SERVER_READ_HEADER_TIMEOUT_SECONDS=10
-SERVER_READ_TIMEOUT_SECONDS=30
-SERVER_WRITE_TIMEOUT_SECONDS=30
-SERVER_IDLE_TIMEOUT_SECONDS=60
-DATABASE_URL=<production-postgres-url-with-sslmode-require-or-verify-full>
-DATABASE_MAX_OPEN_CONNS=25
-DATABASE_MAX_IDLE_CONNS=25
-DATABASE_CONN_MAX_LIFETIME_MINUTES=30
-FIREBASE_PROJECT_ID=<firebase-project-id>
-GOOGLE_APPLICATION_CREDENTIALS=<mounted-service-account-path>
-CORS_ALLOW_ORIGINS=https://<frontend-domain>,https://<preview-domain>
-CLOUDINARY_CLOUD_NAME=<cloud-name>
-CLOUDINARY_API_KEY=<api-key>
-CLOUDINARY_API_SECRET=<api-secret>
-CLOUDINARY_UPLOAD_FOLDER=ecommerce
-LOG_LEVEL=info
-```
-
-Use `backend/.env.production.example` as the provider-secret checklist. It is
-a template only; real values belong in the deployment provider, not in the
-repository.
-
-Service requirements:
-
-- Health check: `GET /api/health`.
-- Start command: `/ecommerce-api`.
-- Expose the configured `PORT`.
-- Store Firebase and Cloudinary values as provider secrets, not repository
-  files.
-- Mount the Firebase service account JSON as a secret file or use provider
-  workload identity if available.
-- Production API startup fails if the Firebase Admin verifier cannot initialize.
-- Keep `CORS_ALLOW_ORIGINS` as an explicit comma-separated allow-list in
-  production.
-- Run a single API instance until distributed rate limiting is configured.
-
-## Database
-
-Production PostgreSQL must be created before the API starts.
-Use an explicit TLS mode in `DATABASE_URL`; launch readiness refuses database
-URLs unless `sslmode` is `require`, `verify-ca`, or `verify-full`. The backend
-also refuses to boot in `ENV=production` without one of those TLS modes.
-
-Pre-deploy migration:
+Build the frontend with `REQUIRE_FRONTEND_HOSTED_ENV=true`; this is explicit because Netlify does not provide `VERCEL_ENV`:
 
 ```bash
-DATABASE_URL=<production-postgres-url-with-sslmode-require-or-verify-full> ./backend/scripts/migrate_psql.sh
+cd frontend
+REQUIRE_FRONTEND_HOSTED_ENV=true npm run build
 ```
 
-Migration rules:
+Do not add `@netlify/plugin-nextjs`. Netlify documents automatic Next.js adapter updates when the adapter is not pinned.
 
-- Run migrations before deploying a new API image.
-- Never set `MIGRATIONS_BASELINE_EXISTING=1` in production unless the schema was
-  manually audited against every file in `backend/migrations`.
-- If a migration fails, stop the deploy, keep the old API running, and restore
-  from backup only if the failed migration partially changed production data.
-- Do not edit an already-applied migration file. Add a new numbered migration.
+## Provider setup gates
 
-Bootstrap:
+These steps require an approved operator with provider access. Capture results in `docs/launch-evidence-template.md`; do not put credentials in this repository.
 
-```bash
-FIREBASE_UID=<owner-firebase-uid> \
-EMAIL=<owner-email> \
-NAME="<owner-name>" \
-./backend/scripts/promote_super_admin.sh
-```
+1. Create or select a Netlify site connected to this repository. Set the base directory to `frontend`, configure `frontend/.env.production.example` for production and preview contexts, and set `REQUIRE_FRONTEND_HOSTED_ENV=true` in every hosted context.
+2. Build and publish the API image from `backend/Dockerfile` to the approved Artifact Registry location. Replace only the placeholder image reference in `deploy/cloud-run.yaml` as part of the approved deployment change.
+3. Create a Cloud Run service from that image. Its HTTP startup probe calls `/api/health` on port 8080; its six 10-second attempts remain inside Cloud Run's 600-second startup-probe limit. Configure backend values from `backend/.env.production.example` in Cloud Run’s secret/environment settings. Keep `DATABASE_URL`, Cloudinary credentials, and admin tokens out of YAML, logs, and shell history. Do not set `PORT`: Cloud Run reserves and injects it. See [reserved variables](https://cloud.google.com/run/docs/configuring/services/environment-variables#reserved) and [container health checks](https://docs.cloud.google.com/run/docs/configuring/healthchecks).
+4. In the Cloud Run Security tab, select **Allow public access** by disabling the Invoker IAM check. Browser Firebase ID tokens authenticate with this application’s Gin middleware; they are not Cloud Run IAM credentials. Cloud Run enforces the Invoker check by default, so leaving it enabled would return 403 before requests reach Gin. Record an unauthenticated `GET /api/health` reaching the application as evidence. This is an approved setup requirement, not an IAM change made by this repository. See [Cloud Run public access](https://docs.cloud.google.com/run/docs/authenticating/public).
+5. Create the Neon database and copy its current pooled PostgreSQL connection string into Cloud Run’s secret store. Confirm the Neon region, current plan, restore capability, and pooler connection limit in the Neon console. Neon documents pooled connections through its connection-details UI; do not infer a pooler hostname. See [Neon endpoint guidance](https://neon.com/docs/manage/endpoints/).
+6. Configure Firebase Authorized Domains for the Netlify production and preview hosts. The backend verifier uses Firebase public signing keys with `option.WithoutAuthentication()` and only calls ID-token verification; it does not require ADC or a Firebase service-account secret. Revocation checks and authenticated Firebase Admin RPCs remain out of scope for this verifier.
+7. Set `CORS_ALLOW_ORIGINS` to the exact Netlify production and preview URLs. Do not use `*`. Cloud Run trusted-proxy/IP configuration remains open research; do not invent proxy CIDRs or set `TRUSTED_PROXIES` until the forwarding path and ranges are confirmed.
+8. Bootstrap the initial platform owner through `backend/scripts/promote_super_admin.sh`
+   using a verified Firebase UID and separately approved database command. The
+   `/super-admin` workspace then creates shops and assigns existing users as shop
+   admins. Never use development auth or the synthetic development seed in production.
 
-## Frontend
+## Migration contract
 
-Deploy `frontend/` as the Next.js project root.
-
-Repo deployment manifest:
-
-- `frontend/vercel.json` sets the Vercel framework, install, build, and dev
-  commands for the frontend project root.
-
-Build command:
-
-```bash
-npm run build
-```
-
-Required production environment:
-
-```text
-REQUIRE_FRONTEND_HOSTED_ENV=true
-NEXT_PUBLIC_API_URL=https://<api-domain>/api
-NEXT_PUBLIC_FIREBASE_API_KEY=<firebase-web-api-key>
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=<project>.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=<firebase-project-id>
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=<project>.appspot.com
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=<sender-id>
-NEXT_PUBLIC_FIREBASE_APP_ID=<app-id>
-```
-
-Use `frontend/.env.production.example` as the frontend provider environment
-checklist. Real production values must be configured in Vercel or the chosen
-hosting provider.
-Vercel preview and production builds validate these values automatically through
-`VERCEL_ENV`. Set `REQUIRE_FRONTEND_HOSTED_ENV=true` on non-Vercel hosts to make
-the Next.js build fail closed when required public config is missing,
-placeholder, or insecure. The API URL must use HTTPS, point to the backend
-`/api` base, and not use a local or private host.
-
-Frontend release checks:
-
-- Preview deployment builds successfully.
-- Preview deployment URL is distinct from the production frontend URL.
-- Frontend health check `GET /health` returns success.
-- Preview points to the intended API environment.
-- Firebase web config matches the backend Firebase project.
-- Production and preview domains are added to Firebase authorized domains.
-- Production and preview domains are included in backend
-  `CORS_ALLOW_ORIGINS`.
+The API runtime contract is to apply embedded migrations before `ListenAndServe`, retaining the migration checksum and advisory-lock safeguards. A migration failure must prevent the API from listening. The final runtime verification must prove this contract before a production deployment; this runbook does not itself verify a deployed image. An older binary may receive rollback traffic only after confirming it is compatible with the already-applied migration manifest and checksums; do not assume a later startup migration failure also rolls back schema state.
 
 ## Rollback
 
-Rollback order:
+1. Stop a new deployment when health or startup probes fail.
+2. Route traffic to the previously recorded Netlify deployment and Cloud Run revision.
+3. Before rolling back an API revision, decide whether it remains compatible with the applied schema.
+4. If schema recovery is required, restore into a new PostgreSQL database using `docs/production-operations.md`, verify it, and then update the API database secret.
+5. Verify `/api/health`, storefront browse, cart read/write, checkout, admin order list, and order status updates.
 
-1. Stop new deploy if health checks fail.
-2. Repoint traffic to the previous frontend deployment.
-3. Repoint traffic to the previous API image.
-4. If a migration was deployed, decide whether the old API is compatible with
-   the migrated schema before rolling the API back.
-5. If schema rollback is required, restore into a new PostgreSQL instance using
-   `docs/production-operations.md`, then point the API to the restored database.
-6. Verify `/api/health`, seeded shop browse, cart read/write, guest checkout,
-   admin order list, and order status update.
+Do not manually mutate production rows as a rollback shortcut unless the exact SQL is reviewed and recorded in incident notes.
 
-Do not manually mutate production rows as a rollback shortcut unless the exact
-SQL is reviewed and recorded in the incident notes.
+## Launch gate
 
-## Launch Gate
+Before launch, require the target-commit CI, container build, startup/API health, migration evidence, super-admin and shop-admin login, a test order for every live shop, order workflow verification, policy pages, dependency-vulnerability checks, backups/restore drill, uptime monitoring, and structured-log alerting. Record the evidence in `docs/launch-evidence-template.md`; keep a filled record outside the repository when it contains private URLs or account details.
 
-Before launch:
+## Launch verification
 
-- GitHub Actions CI passes for the target commit.
-- Backend container build passes for the target commit.
-- Backend health check passes.
-- Migrations have run against production.
-- Super-admin login works.
-- At least one shop admin login works.
-- At least one test order is placed for each live shop.
-- Admin can move orders through the expected pickup and delivery statuses.
-- Policy pages are visible from every storefront footer.
-- Daily PostgreSQL backups and restore drill are confirmed.
-- Backup and restore drill commands are documented in
-  `docs/production-operations.md`.
-- Uptime monitor is active for frontend and backend health.
-- Error tracking or structured log alerts are active.
-- Dependency vulnerability checks pass:
-  `./scripts/check_dependency_vulnerabilities.sh`.
-
-Run the fail-closed launch readiness verifier after production and preview are
-configured:
+After an approved production deployment, export the values listed in the launch evidence template and run:
 
 ```bash
-DATABASE_URL=<production-postgres-url-with-sslmode-require-or-verify-full> \
-FRONTEND_BASE_URL=https://<frontend-domain> \
-BACKEND_BASE_URL=https://<api-domain> \
-PREVIEW_BASE_URL=https://<preview-domain> \
-NEXT_PUBLIC_API_URL=https://<api-domain>/api \
-NEXT_PUBLIC_FIREBASE_API_KEY=<firebase-web-api-key> \
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=<project>.firebaseapp.com \
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=<firebase-project-id> \
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=<project>.appspot.com \
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=<sender-id> \
-NEXT_PUBLIC_FIREBASE_APP_ID=<app-id> \
-SUPER_ADMIN_ID_TOKEN=<fresh-super-admin-firebase-id-token> \
-SHOP_ADMIN_ID_TOKENS=<fresh-shop-admin-token-for-shop-1>,<fresh-shop-admin-token-for-shop-2> \
-RAILWAY_SERVICE_CONFIGURED=true \
-PRODUCTION_POSTGRES_CONFIGURED=true \
-FIREBASE_ADMIN_SECRET_CONFIGURED=true \
-VERCEL_PROJECT_CONFIGURED=true \
-FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED=true \
-UPTIME_MONITOR_CONFIGURED=true \
-BACKUPS_ENABLED_CONFIRMED=true \
-BACKUP_RESTORE_DRILL_CONFIRMED=true \
-./backend/scripts/verify_launch_readiness.sh
+backend/scripts/verify_launch_readiness.sh
 ```
 
-This script checks live frontend/backend/preview health, production database
-launch data, production `schema_migrations` versions and checksums against the
-repo, each active shop's public API and storefront page, every active product
-image URL for HTTPS reachability, API URL wiring, frontend and preview public
-Firebase config, required frontend security headers, distinct production and
-preview frontend URLs, live CORS from the production and preview frontend
-origins to the backend, live super-admin and shop-admin authentication, and
-explicit operator confirmations for provider resources, uptime monitoring, and
-backups.
-Do not check off the live launch items in `.agents/implementation.md` until
-this script passes against production and any remaining provider consoles have
-matching evidence.
+This performs live HTTP and database checks. It is intentionally not a local test and requires separate exact-command approval before use against a live service.
 
-Use fresh Firebase ID tokens for `SUPER_ADMIN_ID_TOKEN` and
-`SHOP_ADMIN_ID_TOKENS`. Provide at least one verified shop-admin token for
-every active production shop. Do not paste these tokens into shell history,
-tickets, logs, or committed files.
+## Uptime monitoring
 
-Record the final launch review using `docs/launch-evidence-template.md`. Keep
-the filled copy outside the repository if it contains provider details, private
-URLs, tokens, screenshots with account data, or other sensitive information.
-
-## Uptime Monitor Setup
-
-Configure an external uptime monitor, hosting-provider monitor, or cron runner
-to check both health endpoints every minute:
-
-```bash
-FRONTEND_HEALTH_URL=https://<frontend-domain>/health \
-BACKEND_HEALTH_URL=https://<api-domain>/api/health \
-./backend/scripts/check_uptime.sh
-```
-
-Alert on any non-200 response, timeout, invalid health JSON payload, or missing
-check result for more than three minutes. If the monitor supports response-body
-assertions, require frontend `status=ok` with `service=frontend` and backend
-`success=true` with `data.status=ok`. The script emits structured JSON lines
-for successful checks and `backend_alert` JSON lines with
-`alert_kind=uptime_failure` for failed checks.
+Configure a monitor only after approving its endpoint, cadence, and expected database/cost effect. It should check frontend `/health` and backend `/api/health`, assert the expected JSON payloads, and alert on non-200 responses, timeouts, invalid health JSON, or a missing result for more than three minutes. The helper emits structured success lines and `backend_alert` lines for uptime failures.

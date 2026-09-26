@@ -3,42 +3,57 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-for binary in jq grep; do
+for binary in grep; do
   if ! command -v "$binary" >/dev/null 2>&1; then
     echo "${binary} is required" >&2
     exit 1
   fi
 done
 
-railway_file="${ROOT_DIR}/railway.json"
-vercel_file="${ROOT_DIR}/frontend/vercel.json"
+netlify_file="${ROOT_DIR}/netlify.toml"
+cloud_run_file="${ROOT_DIR}/deploy/cloud-run.yaml"
 next_config="${ROOT_DIR}/frontend/next.config.ts"
 dockerfile="${ROOT_DIR}/backend/Dockerfile"
 dockerignore="${ROOT_DIR}/.dockerignore"
 go_mod="${ROOT_DIR}/backend/go.mod"
 
-for file in "$railway_file" "$vercel_file" "$next_config" "$dockerfile" "$dockerignore" "$go_mod"; do
+for file in "$netlify_file" "$cloud_run_file" "$next_config" "$dockerfile" "$dockerignore" "$go_mod"; do
   if [[ ! -f "$file" ]]; then
     echo "required deployment file is missing: ${file}" >&2
     exit 1
   fi
 done
 
-jq -e '
-  .build.builder == "DOCKERFILE"
-  and .build.dockerfilePath == "backend/Dockerfile"
-  and .deploy.startCommand == "/ecommerce-api"
-  and .deploy.healthcheckPath == "/api/health"
-  and (.deploy.healthcheckTimeout | tonumber) >= 60
-  and .deploy.restartPolicyType == "ON_FAILURE"
-' "$railway_file" >/dev/null
+grep -Fxq '  base = "frontend"' "$netlify_file"
+grep -Fxq '  command = "npm ci && npm run build"' "$netlify_file"
+grep -Fxq '  publish = ".next"' "$netlify_file"
+grep -Fxq '  NODE_VERSION = "24"' "$netlify_file"
+grep -Fxq '  REQUIRE_FRONTEND_HOSTED_ENV = "true"' "$netlify_file"
+if grep -Fq '@netlify/plugin-nextjs' "$netlify_file"; then
+  echo "netlify.toml must use Netlify's native Next.js adapter, not a pinned plugin" >&2
+  exit 1
+fi
 
-jq -e '
-  .framework == "nextjs"
-  and .installCommand == "npm ci"
-  and .buildCommand == "npm run build"
-  and .devCommand == "npm run dev"
-' "$vercel_file" >/dev/null
+grep -Fxq 'apiVersion: serving.knative.dev/v1' "$cloud_run_file"
+grep -Fxq 'kind: Service' "$cloud_run_file"
+grep -Fxq '    run.googleapis.com/minScale: "0"' "$cloud_run_file"
+grep -Fxq '    run.googleapis.com/maxScale: "1"' "$cloud_run_file"
+grep -Fxq '        run.googleapis.com/cpu-throttling: "true"' "$cloud_run_file"
+grep -Fxq '        - image: REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/ecommerce-api:TAG' "$cloud_run_file"
+grep -Fxq '            - containerPort: 8080' "$cloud_run_file"
+grep -Fxq '          startupProbe:' "$cloud_run_file"
+grep -Fxq '              path: /api/health' "$cloud_run_file"
+grep -Fxq '              port: 8080' "$cloud_run_file"
+grep -Fxq '            initialDelaySeconds: 0' "$cloud_run_file"
+grep -Fxq '            timeoutSeconds: 3' "$cloud_run_file"
+grep -Fxq '            periodSeconds: 10' "$cloud_run_file"
+grep -Fxq '            failureThreshold: 6' "$cloud_run_file"
+if grep -Fq '            - name: PORT' "$cloud_run_file"; then
+  echo "Cloud Run injects PORT; it must not be configured in deploy/cloud-run.yaml" >&2
+  exit 1
+fi
+grep -Fxq '            - name: ENV' "$cloud_run_file"
+grep -Fxq '              value: production' "$cloud_run_file"
 
 toolchain="$(sed -nE 's/^toolchain go([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' "$go_mod")"
 if [[ -z "$toolchain" ]] || ! grep -Fxq "FROM golang:${toolchain}-bookworm AS build" "$dockerfile"; then

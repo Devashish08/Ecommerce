@@ -1,0 +1,31 @@
+# Template only. Replace the image reference during an approved deployment; do
+# not put credentials, project IDs, or database URLs in this file.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ecommerce-api
+  annotations:
+    run.googleapis.com/minScale: "0"
+    run.googleapis.com/maxScale: "1"
+spec:
+  template:
+    metadata:
+      annotations:
+        # Request-based billing: CPU is allocated while requests are processed.
+        run.googleapis.com/cpu-throttling: "true"
+    spec:
+      containers:
+        - image: REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/ecommerce-api:TAG
+          ports:
+            - containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 0
+            timeoutSeconds: 3
+            periodSeconds: 10
+            failureThreshold: 6
+          env:
+            - name: ENV
+              value: production

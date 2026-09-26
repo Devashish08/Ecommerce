@@ -1,173 +1,87 @@
-# Production Operations Runbook
+# Production Operations
 
-Last updated: 2026-05-31
+The intended production path is Netlify frontend, Cloud Run API, and Neon PostgreSQL. No live provider account, endpoint, backup configuration, alert, or credential was inspected while writing this document.
 
-This runbook records MVP production policies that are not enforced fully by code
-yet but must be followed before and during launch.
+## Operating boundaries
 
-## Rate Limiting
+- Treat Neon PostgreSQL as the system of record. Keep a TLS-required pooled `DATABASE_URL` in Cloud Run secrets only.
+- The initial Cloud Run template proposes `minScale=0`, `maxScale=1`, and request-based billing. This trades first-request latency for lower idle cost and caps initial API fan-out. Revisit it after measured traffic and Neon connection limits are known.
+- Do not configure an aggressive database-pinging uptime monitor solely to keep the service warm. Use a monitor only after its cadence, endpoint, and cost are approved.
+- `TRUSTED_PROXIES` remains empty. Cloud Run proxy/IP trust is unresolved; a CIDR allow-list must come from confirmed provider documentation and the deployed forwarding path.
+- The Firebase verifier validates ID tokens with public signing keys. It has no ADC/service-account requirement, and it does not provide token-revocation checks. Do not add an ADC secret as a launch prerequisite for this verifier.
 
-Current backend rate limiting is in-memory per API process. This is acceptable
-for local development, preview deployments, and a single production API
-instance.
+## Routine release evidence
 
-Before running more than one API instance, replace or front this with a
-distributed limiter:
+For a planned release, an approved operator should record the Netlify deployment URL/build log; Cloud Run revision, configured instance bounds, billing mode, and image digest; Neon region, pooled endpoint selection, plan limits, and pool settings; Firebase Authorized Domains and exact CORS origins; backup retention; and a successful restore drill.
 
-- Preferred: managed edge or API gateway rate limiting in front of the Go API.
-- Acceptable: Redis-backed limiter such as Upstash Redis or managed Redis.
-- Required keys: client IP, route group, and where authenticated, user ID.
-- Required route groups: auth, checkout/order creation, inquiry creation, image
-  upload, and high-volume cart writes.
-- Required behavior: return HTTP 429 with `Retry-After`.
+Use `backend/scripts/verify_launch_readiness.sh` only with explicit production authorization. It checks configured frontend/preview health routes, API health/CORS, migration checksums, shop/admin access, storefront pages, and a bounded sample of product image URLs. Passing demonstrates only the values and rows supplied at that time; it is not a load, restart, disaster-recovery, proxy-trust, or billing verification.
 
-Do not scale API replicas horizontally until distributed rate limiting is
-configured and smoke-tested.
+## Rate limiting
 
-## Data Retention
+Current backend rate limiting is in-memory per API process. It is acceptable only for local development, preview, and the initial single API instance. Before adding replicas, use a distributed edge/gateway or Redis-backed limiter keyed by client IP, route group, and authenticated user where available. Cover auth, checkout/order creation, inquiries, image upload, and high-volume cart writes, and return HTTP 429 with `Retry-After`.
 
-Guest cart session IDs are browser-local identifiers only. They can be cleared
-by the customer or by browser storage cleanup.
+## Data retention
 
-Guest order access tokens are stored client-side in `localStorage` by order ID
-and sent only to guest order detail and guest cancellation endpoints. The
-backend stores only token hashes. Retention policy:
+Guest cart session IDs are browser-local. Guest order access tokens are stored client-side by order ID; the backend stores only their hashes. Retain delivered/cancelled guest token hashes for 90 days, abandoned carts for 30 days, orders for 7 years unless law requires longer, closed inquiries for 180 days unless disputed, and audit logs for at least 1 year.
 
-- Remove guest order access token hashes 90 days after an order reaches
-  `delivered` or `cancelled`.
-- Remove abandoned guest carts and cart items after 30 days of inactivity.
-- Keep order records for 7 years unless local law or accounting requirements
-  require a longer period.
-- Keep closed inquiries for 180 days unless they are attached to an unresolved
-  dispute or support case.
-- Keep audit logs for at least 1 year.
-
-Run the retention helper in dry-run mode first:
+Supply `DATABASE_URL` through the approved environment/secret mechanism. Run
+the retention helper in dry-run mode first:
 
 ```bash
-DATABASE_URL=<production-postgres-url> \
 ./backend/scripts/run_retention.sh
 ```
 
-Apply retention only after reviewing the dry-run counts:
+Apply only after reviewing counts:
 
 ```bash
-DATABASE_URL=<production-postgres-url> \
-APPLY_RETENTION=1 \
-./backend/scripts/run_retention.sh
+APPLY_RETENTION=1 ./backend/scripts/run_retention.sh
 ```
 
-The helper refuses retention windows shorter than the policy minimums unless
-`ALLOW_SHORT_RETENTION=1` is set for a deliberate non-production drill.
+The helper rejects retention windows below policy minimums unless `ALLOW_SHORT_RETENTION=1` is deliberately set for a non-production drill.
 
-## PostgreSQL Backups
+## Backups, exports, and restore
 
-Minimum production backup policy:
+Enable daily PostgreSQL backups, retain them for at least 14 days, enable point-in-time recovery when available, keep backup credentials separate from runtime credentials, and run a restore drill before launch and quarterly. Confirm a successful backup daily and alert when none succeeds in 24 hours.
 
-- Enable automated daily PostgreSQL backups.
-- Retain daily backups for at least 14 days.
-- Enable point-in-time recovery when the hosting provider supports it.
-- Store backup credentials separately from application runtime credentials.
-- Run a restore drill before launch and then once per quarter.
-
-Backup health checks:
-
-- Confirm the most recent backup completed successfully every day.
-- Alert if no successful backup exists for the previous 24 hours.
-- Record restore-drill date, backup timestamp, restore target, operator, and
-  verification result.
-
-Manual backup command for local drills or provider-initiated backup exports:
+For a local drill or provider-initiated export, supply `DATABASE_URL` through
+the approved environment/secret mechanism and choose a private directory
+outside the repository:
 
 ```bash
-DATABASE_URL=<source-postgres-url> \
-BACKUP_DIR=./backups \
-./backend/scripts/backup_postgres.sh
+BACKUP_DIR=/path/to/private/backups ./backend/scripts/backup_postgres.sh
 ```
 
-Restore drill command. Use only a disposable or newly restored target database:
+Restore only to a disposable or newly restored database. Supply its
+`RESTORE_DATABASE_URL` through the approved secret mechanism first:
 
 ```bash
-BACKUP_FILE=./backups/ecommerce-<timestamp>.dump \
-RESTORE_DATABASE_URL=<disposable-restore-postgres-url> \
-ALLOW_RESTORE_OVERWRITE=1 \
-./backend/scripts/verify_restore.sh
+BACKUP_FILE=/path/to/private/backups/ecommerce-TIMESTAMP.dump ALLOW_RESTORE_OVERWRITE=1 ./backend/scripts/verify_restore.sh
 ```
 
-The restore script refuses to run unless `ALLOW_RESTORE_OVERWRITE=1` is set and
-also refuses when `RESTORE_DATABASE_URL` equals `DATABASE_URL`.
+The restore helper requires `ALLOW_RESTORE_OVERWRITE=1` and refuses a target equal to `DATABASE_URL`. Backup files are owner-only artifacts and must remain outside the repository.
 
-The backup script creates the backup directory with owner-only access and writes
-dump and metadata files with owner-only read/write permissions. Keep generated
-backup files out of the repository and move them only through approved provider
-or operator storage.
+When restoring: pause writes, select a known-good backup or point-in-time target, restore to a new database, run migrations, verify row counts for shops/users/products/orders/items/carts/audit logs, run smoke checks, update `DATABASE_URL` only after verification, then keep the old database read-only until closure.
 
-## PostgreSQL Connection Pool
+## Connection pool
 
-The API reads database pool limits from environment variables:
+The API reads `DATABASE_MAX_OPEN_CONNS`, `DATABASE_MAX_IDLE_CONNS`, and `DATABASE_CONN_MAX_LIFETIME_MINUTES`. Set them below the managed database connection limit, reserving headroom for migrations, admin tooling, maintenance, and restore verification. Do not increase replicas without recalculating the total possible connections.
 
-- `DATABASE_MAX_OPEN_CONNS`
-- `DATABASE_MAX_IDLE_CONNS`
-- `DATABASE_CONN_MAX_LIFETIME_MINUTES`
+## Customer data and image cleanup
 
-Set these below the managed PostgreSQL plan's maximum connection count, leaving
-headroom for migrations, admin tools, provider maintenance connections, and
-restore verification. Do not increase API replicas without recalculating the
-total possible open connections across all replicas.
+Handle deletion/deactivation manually for MVP: verify the requester, check open orders/disputes/legal holds, defer when necessary, anonymize eligible profile/contact fields while preserving legally required order and audit records, and record the operator/action/timestamp outside the application database. Future work includes a super-admin workflow, scheduled retention after backup evidence, and export support.
 
-## Restore Procedure
+For image cleanup, compare `image_assets.secure_url` to product arrays, category image URLs, and shop branding before deleting only unreferenced provider assets. Record deleted public IDs, operator, and timestamp. Future work includes an orphan-image report and reviewed deletion workflow.
 
-1. Pause writes by putting the API in maintenance mode or stopping the API.
-2. Choose the newest known-good backup or point-in-time target.
-3. Restore into a new PostgreSQL instance, not over the existing production
-   database.
-4. Run migrations against the restored instance.
-5. Verify row counts for shops, users, products, orders, order items, carts, and
-   audit logs.
-6. Run backend smoke checks against the restored database.
-7. Update the API `DATABASE_URL` only after verification passes.
-8. Restart the API and verify health, storefront browse, cart read, and admin
-   order list.
-9. Keep the old database read-only until the incident is closed.
+## Incident response
 
-## Customer Data Deletion or Deactivation
+1. Preserve the Cloud Run revision, Netlify deploy, timestamp, request ID, and relevant logs before changing configuration.
+2. If a release is suspected, route traffic back only through the provider’s approved rollback mechanism after recording the current revision/deploy.
+3. If database integrity is at risk, stop writes according to the approved incident procedure, preserve evidence, and restore only from a known backup after an explicit recovery decision.
+4. Record the incident, affected shops, user-visible impact, and post-recovery verification in the launch evidence record.
 
-Customer data requests are handled manually for MVP.
+## References
 
-Process:
-
-1. Verify the requester controls the account phone/email or can provide matching
-   order details for guest records.
-2. Check for open orders, active disputes, refunds, or legal/accounting holds.
-3. If an open order exists, defer deletion until fulfillment/support is closed.
-4. For authenticated users with no hold, anonymize profile fields that are not
-   required for retained order records.
-5. For guest records with no hold, anonymize contact fields on inquiries and
-   purge guest token hashes after the retention window.
-6. Preserve order totals, item names, item prices, tax/accounting-relevant
-   records, and audit logs where legally required.
-7. Record the request, operator, action taken, and timestamp outside the
-   application database.
-
-Recommended future implementation:
-
-- Add a super-admin customer data workflow.
-- Schedule `backend/scripts/run_retention.sh` through the hosting provider or
-  operations runner after production backup and restore evidence exists.
-- Add export support before deletion/anonymization.
-
-## Image Asset Cleanup
-
-Uploaded image provider metadata is recorded in `image_assets` for each
-successful admin upload. For MVP, cleanup is a manual production operation:
-
-1. Query `image_assets` for assets older than the review window.
-2. Compare `secure_url` against product image arrays, category `image_url`, and
-   shop branding settings.
-3. Delete only provider assets that are not referenced by active shop records.
-4. Keep a record of provider public IDs deleted, operator, and timestamp.
-
-Recommended future implementation:
-
-- Add a scheduled orphan-image report.
-- Add a reviewed deletion workflow before provider deletion.
+- [Netlify Next.js support](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/)
+- [Cloud Run request-based billing](https://cloud.google.com/run/docs/configuring/services/billing-settings)
+- [Cloud Run instance scaling](https://cloud.google.com/run/docs/about-instance-autoscaling)
+- [Neon endpoint and pooled-connection guidance](https://neon.com/docs/manage/endpoints/)
