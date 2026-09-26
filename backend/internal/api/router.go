@@ -2,6 +2,7 @@ package api
 
 import (
 	"database/sql"
+	"net/http"
 	"strings"
 	"time"
 
@@ -25,11 +26,27 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 	}
 
 	router := gin.New()
+	if err := router.SetTrustedProxies(deps.Config.TrustedProxies); err != nil {
+		return nil, err
+	}
+	router.RemoteIPHeaders = []string{"X-Forwarded-For"}
+	if deps.Config.TrustedPlatform != "" {
+		// Unlike Gin's TrustedPlatform, RemoteIPHeaders still checks the peer CIDR.
+		router.RemoteIPHeaders = []string{deps.Config.TrustedPlatform}
+	}
 	router.Use(gin.Recovery())
 	router.Use(middleware.RequestID())
 	router.Use(middleware.StructuredRequestLogger())
 	router.Use(middleware.RecordOperationalMetrics(deps.Metrics))
-	router.Use(middleware.LimitJSONBody(middleware.DefaultMaxJSONBodyBytes))
+	bodyLimit := middleware.LimitJSONBody(middleware.DefaultMaxJSONBodyBytes)
+	router.Use(func(c *gin.Context) {
+		// This handler enforces its own 5 MiB file limit plus multipart overhead.
+		if c.Request.Method == http.MethodPost && c.FullPath() == "/api/admin/upload-image" {
+			c.Next()
+			return
+		}
+		bodyLimit(c)
+	})
 
 	srv := NewServer(deps)
 

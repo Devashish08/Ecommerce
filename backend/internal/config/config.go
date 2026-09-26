@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -38,6 +39,8 @@ type Config struct {
 	ServerIdleTimeoutSeconds       int
 
 	CORSAllowOrigins []string
+	TrustedProxies   []string
+	TrustedPlatform  string
 }
 
 func Load() (Config, error) {
@@ -68,6 +71,29 @@ func Load() (Config, error) {
 	cfg.Env = strings.ToLower(strings.TrimSpace(os.Getenv("ENV")))
 	if cfg.Env == "" {
 		cfg.Env = "development"
+		slog.Warn("ENV is unset; defaulting to development")
+	}
+	if cfg.Env != "development" && cfg.Env != "test" && cfg.Env != "production" {
+		return Config{}, errors.New("ENV must be development, test, or production")
+	}
+	if raw := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")); raw != "" {
+		for value := range strings.SplitSeq(raw, ",") {
+			prefix, err := netip.ParsePrefix(strings.TrimSpace(value))
+			if err != nil || prefix.Bits() == 0 {
+				return Config{}, errors.New("TRUSTED_PROXIES must contain explicit CIDRs, never all addresses")
+			}
+			cfg.TrustedProxies = append(cfg.TrustedProxies, prefix.String())
+		}
+	}
+	cfg.TrustedPlatform = strings.TrimSpace(os.Getenv("TRUSTED_PLATFORM"))
+	switch cfg.TrustedPlatform {
+	case "":
+	case "CF-Connecting-IP", "X-Real-IP":
+		if len(cfg.TrustedProxies) == 0 {
+			return Config{}, errors.New("TRUSTED_PLATFORM requires TRUSTED_PROXIES")
+		}
+	default:
+		return Config{}, errors.New("TRUSTED_PLATFORM must be empty, CF-Connecting-IP, or X-Real-IP")
 	}
 
 	cfg.FirebaseProjectID = strings.TrimSpace(os.Getenv("FIREBASE_PROJECT_ID"))

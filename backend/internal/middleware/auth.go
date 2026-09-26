@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -28,14 +29,7 @@ func RequireAuth(authService AuthService) gin.HandlerFunc {
 
 		result, err := authService.VerifyTokenAndUpsertUser(c.Request.Context(), idToken)
 		if err != nil {
-			if err == auth.ErrVerifierNotConfigured {
-				httpapi.Fail(c, http.StatusInternalServerError, "AUTH_NOT_CONFIGURED", "auth not configured", nil)
-				c.Abort()
-				return
-			}
-
-			httpapi.Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "invalid token", nil)
-			c.Abort()
+			AuthFailure(c, err)
 			return
 		}
 
@@ -48,17 +42,35 @@ func OptionalAuth(authService AuthService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		idToken := bearerToken(c.GetHeader("Authorization"))
 		if idToken == "" {
+			if strings.TrimSpace(c.GetHeader("Authorization")) != "" {
+				AuthFailure(c, auth.ErrInvalidToken)
+				return
+			}
 			c.Next()
 			return
 		}
 
 		result, err := authService.VerifyTokenAndUpsertUser(c.Request.Context(), idToken)
-		if err == nil {
-			c.Set(contextUserKey, result.User)
+		if err != nil {
+			AuthFailure(c, err)
+			return
 		}
-
+		c.Set(contextUserKey, result.User)
 		c.Next()
 	}
+}
+
+// AuthFailure preserves the difference between invalid credentials and outages.
+func AuthFailure(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, auth.ErrInvalidToken):
+		httpapi.Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "invalid token", nil)
+	case errors.Is(err, auth.ErrVerifierNotConfigured):
+		httpapi.Fail(c, http.StatusInternalServerError, "AUTH_NOT_CONFIGURED", "auth not configured", map[string]any{"error": err.Error()})
+	default:
+		httpapi.Fail(c, http.StatusInternalServerError, "AUTH_UNAVAILABLE", "authentication unavailable", map[string]any{"error": err.Error()})
+	}
+	c.Abort()
 }
 
 func CurrentUser(c *gin.Context) (auth.User, bool) {

@@ -71,7 +71,7 @@ func TestRequireAuth(t *testing.T) {
 		{
 			name:       "invalid token",
 			header:     "Bearer bad-token",
-			serviceErr: errors.New("invalid token"),
+			serviceErr: auth.ErrInvalidToken,
 			want:       http.StatusUnauthorized,
 			wantToken:  "bad-token",
 		},
@@ -127,10 +127,13 @@ func TestOptionalAuth(t *testing.T) {
 		header     string
 		serviceErr error
 		wantUser   bool
+		wantStatus int
 	}{
-		{name: "missing token"},
-		{name: "valid token", header: "Bearer id-token", wantUser: true},
-		{name: "invalid token still continues", header: "Bearer bad-token", serviceErr: errors.New("invalid token")},
+		{name: "missing token", wantStatus: http.StatusNoContent},
+		{name: "valid token", header: "Bearer id-token", wantUser: true, wantStatus: http.StatusNoContent},
+		{name: "invalid token stops request", header: "Bearer bad-token", serviceErr: auth.ErrInvalidToken, wantStatus: http.StatusUnauthorized},
+		{name: "malformed header stops request", header: "Basic bad-token", wantStatus: http.StatusUnauthorized},
+		{name: "outage stops request", header: "Bearer id-token", serviceErr: errors.New("database unavailable"), wantStatus: http.StatusInternalServerError},
 	}
 
 	for _, tt := range tests {
@@ -140,7 +143,9 @@ func TestOptionalAuth(t *testing.T) {
 				err:    tt.serviceErr,
 			}
 			router := gin.New()
+			called := false
 			router.GET("/cart", OptionalAuth(service), func(c *gin.Context) {
+				called = true
 				_, hasUser := CurrentUser(c)
 				if hasUser != tt.wantUser {
 					t.Fatalf("has user = %v, want %v", hasUser, tt.wantUser)
@@ -156,8 +161,11 @@ func TestOptionalAuth(t *testing.T) {
 
 			router.ServeHTTP(res, req)
 
-			if res.Code != http.StatusNoContent {
-				t.Fatalf("status = %d, want %d", res.Code, http.StatusNoContent)
+			if res.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d", res.Code, tt.wantStatus)
+			}
+			if called != (tt.wantStatus == http.StatusNoContent) {
+				t.Fatalf("downstream called = %v", called)
 			}
 		})
 	}

@@ -17,6 +17,9 @@ type Service struct {
 
 var ErrVerifierNotConfigured = errors.New("firebase verifier not configured")
 
+// ErrInvalidToken distinguishes rejected credentials from verifier or database outages.
+var ErrInvalidToken = errors.New("invalid ID token")
+
 type IDTokenVerifier interface {
 	VerifyIDToken(ctx context.Context, idToken string) (*firebaseAuth.Token, error)
 }

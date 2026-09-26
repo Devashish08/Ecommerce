@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"ecommerce/backend/internal/auth"
 	"ecommerce/backend/internal/httpapi"
+	"ecommerce/backend/internal/middleware"
 
 	"github.com/gin-gonic/gin"
 )
@@ -42,18 +42,7 @@ func (s *Server) VerifyToken(c *gin.Context) {
 
 	result, err := s.deps.AuthService.VerifyTokenAndUpsertUser(c.Request.Context(), idToken)
 	if err != nil {
-		status := http.StatusUnauthorized
-		code := "UNAUTHORIZED"
-		message := "invalid token"
-		if err == auth.ErrVerifierNotConfigured {
-			status = http.StatusInternalServerError
-			code = "AUTH_NOT_CONFIGURED"
-			message = "auth not configured"
-		}
-
-		httpapi.Fail(c, status, code, message, map[string]interface{}{
-			"error": err.Error(),
-		})
+		middleware.AuthFailure(c, err)
 		return
 	}
 

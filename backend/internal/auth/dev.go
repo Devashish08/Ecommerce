@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 
@@ -18,7 +19,7 @@ func NewDevVerifier() DevVerifier {
 func (DevVerifier) VerifyIDToken(_ context.Context, idToken string) (*firebaseAuth.Token, error) {
 	uid, claims, err := parseDevToken(idToken)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %v", ErrInvalidToken, err)
 	}
 	return &firebaseAuth.Token{
 		UID:    uid,

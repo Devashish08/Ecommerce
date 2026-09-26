@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"net/http"
-	"strings"
 
 	"ecommerce/backend/internal/httpapi"
 
@@ -13,7 +12,7 @@ const DefaultMaxJSONBodyBytes int64 = 1 << 20
 
 func LimitJSONBody(maxBytes int64) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if maxBytes <= 0 || c.Request.Body == nil || !isJSONRequest(c.GetHeader("Content-Type")) {
+		if maxBytes <= 0 || c.Request.Body == nil {
 			c.Next()
 			return
 		}
@@ -27,9 +26,4 @@ func LimitJSONBody(maxBytes int64) gin.HandlerFunc {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
 		c.Next()
 	}
-}
-
-func isJSONRequest(contentType string) bool {
-	contentType = strings.ToLower(strings.TrimSpace(contentType))
-	return contentType == "application/json" || strings.HasPrefix(contentType, "application/json;")
 }
