@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AdminLayout from './layout';
 import { useAuthStore } from '@/store';
 import type { User } from '@/types';
 
 const push = vi.fn();
+const defaultSyncUser = useAuthStore.getState().syncUser;
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/admin',
@@ -37,6 +38,8 @@ describe('admin layout auth gate', () => {
       isAuthenticated: false,
       isLoading: false,
       error: null,
+      errorCode: null,
+      syncUser: defaultSyncUser,
     });
   });
 
@@ -98,6 +101,94 @@ describe('admin layout auth gate', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go to Login' }));
 
     expect(push).toHaveBeenCalledWith('/auth/login?redirect=%2Fadmin');
+  });
+
+  it('shows a retryable verification failure to a Firebase session instead of a login gate', async () => {
+    const syncUser = vi.fn().mockResolvedValue(false);
+    useAuthStore.setState({
+      user: null,
+      firebaseUser: { uid: 'firebase-1' } as never,
+      adminShops: [],
+      isAuthenticated: false,
+      isLoading: false,
+      error: 'Could not verify sign-in. Please retry.',
+      errorCode: 'NETWORK_ERROR',
+      syncUser,
+    });
+
+    render(
+      <AdminLayout>
+        <div>Admin dashboard content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getByText('Could not verify sign-in. Please retry.')).toBeTruthy();
+    expect(screen.queryByText('Please log in to access the admin panel.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(syncUser).toHaveBeenCalledOnce();
+  });
+
+  it('keeps retry feedback visible while a retry clears the store error', async () => {
+    let resolveRetry: ((result: boolean) => void) | undefined;
+    const syncUser = vi.fn().mockImplementation(() => {
+      useAuthStore.setState({ error: null, errorCode: null });
+      return new Promise<boolean>((resolve) => {
+        resolveRetry = resolve;
+      });
+    });
+    useAuthStore.setState({
+      user: null,
+      firebaseUser: { uid: 'firebase-1' } as never,
+      adminShops: [],
+      isAuthenticated: false,
+      isLoading: false,
+      error: 'Could not verify sign-in. Please retry.',
+      errorCode: 'NETWORK_ERROR',
+      syncUser,
+    });
+
+    render(
+      <AdminLayout>
+        <div>Admin dashboard content</div>
+      </AdminLayout>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(screen.getByText('Could not verify sign-in. Please retry.')).toBeTruthy();
+    expect(screen.queryByText('Please log in to access the admin panel.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retrying...' }).hasAttribute('disabled')).toBe(true);
+
+    await act(async () => {
+      useAuthStore.setState({ error: 'Your session expired. Please sign in again.', errorCode: 'UNAUTHORIZED' });
+      resolveRetry?.(false);
+    });
+    await waitFor(() => {
+      expect(screen.getByText('Please log in to access the admin panel.')).toBeTruthy();
+    });
+  });
+
+  it('keeps a verified admin on the panel when a later verification is temporarily unavailable', () => {
+    useAuthStore.setState({
+      user: adminUser,
+      firebaseUser: { uid: 'firebase-1' } as never,
+      adminShops: [{ id: 'shop-1', slug: 'main', name: 'Main Shop' }],
+      isAuthenticated: true,
+      isLoading: false,
+      error: 'Could not verify sign-in. Please retry.',
+      errorCode: 'NETWORK_ERROR',
+    });
+
+    render(
+      <AdminLayout>
+        <div>Admin dashboard content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getByText('Admin dashboard content')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try Again' })).toBeNull();
   });
 
   it('blocks authenticated non-admin users', () => {

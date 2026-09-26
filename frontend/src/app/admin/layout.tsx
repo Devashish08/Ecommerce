@@ -25,7 +25,9 @@ export default function AdminLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { user, isLoading, isAuthenticated, logout } = useAuthStore();
+  const [isRetryingSignIn, setIsRetryingSignIn] = useState(false);
+  const [retryMessage, setRetryMessage] = useState<string | null>(null);
+  const { user, firebaseUser, isLoading, isAuthenticated, error, errorCode, logout, syncUser } = useAuthStore();
 
   // Check if user is admin
   const isAdmin = user?.role === 'shop_admin' || user?.role === 'super_admin';
@@ -60,6 +62,33 @@ export default function AdminLayout({
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isUnverified = !isAuthenticated || !user;
+  const hasRetryableSignInError = isUnverified && firebaseUser && error && errorCode !== 'UNAUTHORIZED';
+
+  const handleRetrySignIn = async () => {
+    setRetryMessage(error);
+    setIsRetryingSignIn(true);
+    try {
+      await syncUser();
+    } finally {
+      setIsRetryingSignIn(false);
+    }
+  };
+
+  if (isUnverified && (hasRetryableSignInError || isRetryingSignIn)) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="text-center space-y-4">
+          <h1 className="text-2xl font-bold">Could not verify your sign-in</h1>
+          <p className="text-muted-foreground">{error || retryMessage || 'Could not verify sign-in. Please retry.'}</p>
+          <Button onClick={() => void handleRetrySignIn()} disabled={isRetryingSignIn}>
+            {isRetryingSignIn ? 'Retrying...' : 'Try Again'}
+          </Button>
         </div>
       </div>
     );
