@@ -4,6 +4,7 @@
 
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { toast } from 'sonner';
 import { useShopStore, useCartStore, useAuthStore } from '@/store';
 import { shopApi, wishlistApi } from '@/lib/api';
@@ -351,9 +352,10 @@ export default function ProductPage({ params }: ProductPageProps) {
 
             <TabsContent value="policy" className="mt-4">
               <div className="space-y-3 text-sm text-muted-foreground">
-                <p>• Returns accepted within 7 days of delivery</p>
-                <p>• Products must be unused and in original packaging</p>
-                <p>• Contact us on WhatsApp for return requests</p>
+                <p>Read this shop&apos;s policy before placing your order.</p>
+                <Link href={`/${shopSlug}/policies/refund`} className="underline">
+                  Refund and Cancellation Policy
+                </Link>
               </div>
             </TabsContent>
           </Tabs>
