@@ -2,12 +2,13 @@
 
 import { MessageCircle, MapPin, Phone, Store } from 'lucide-react';
 import { useShopStore } from '@/store';
-import { getWhatsAppLink } from '@/lib/utils';
+import { formatIndianPhone, getWhatsAppLink, normalizeIndianMobile10 } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function ShopContactPage() {
   const { currentShop } = useShopStore();
+  const phone = normalizeIndianMobile10(currentShop?.whatsapp_number || '');
 
   return (
     <div className="container mx-auto max-w-4xl px-4 py-10">
@@ -54,9 +55,9 @@ export default function ShopContactPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {currentShop?.whatsapp_number ? (
-              <a className="font-medium" href={`tel:${currentShop.whatsapp_number}`}>
-                {currentShop.whatsapp_number}
+            {phone ? (
+              <a className="font-medium" href={`tel:+91${phone}`}>
+                {formatIndianPhone(phone)}
               </a>
             ) : (
               <p className="text-sm text-muted-foreground">Phone support is not configured.</p>

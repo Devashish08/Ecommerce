@@ -1,13 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { Phone, MapPin, MessageCircle } from 'lucide-react';
 import { useShopStore } from '@/store';
-import { getWhatsAppLink } from '@/lib/utils';
+import { formatIndianPhone, getWhatsAppLink, normalizeIndianMobile10 } from '@/lib/utils';
 
 export function ShopFooter() {
   const { currentShop } = useShopStore();
-  const shopSlug = currentShop?.slug || '';
+  const { shop } = useParams<{ shop: string }>();
+  const shopSlug = shop || currentShop?.slug || '';
+  const phone = normalizeIndianMobile10(currentShop?.whatsapp_number || '');
 
   return (
     <footer className="border-t bg-muted/50">
@@ -85,10 +88,10 @@ export function ShopFooter() {
           <div>
             <h3 className="font-semibold mb-4">Contact</h3>
             <ul className="space-y-3 text-sm">
-              {currentShop?.whatsapp_number && (
+              {phone && (
                 <li className="flex items-center gap-2 text-muted-foreground">
                   <Phone className="h-4 w-4" />
-                  <a href={`tel:${currentShop.whatsapp_number}`}>{currentShop.whatsapp_number}</a>
+                  <a href={`tel:+91${phone}`}>{formatIndianPhone(phone)}</a>
                 </li>
               )}
               {currentShop?.address && (

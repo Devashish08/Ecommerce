@@ -24,6 +24,12 @@ describe('validateCheckoutForm', () => {
     expect(validateCheckoutForm(validInput)).toEqual({});
   });
 
+  it('normalizes formatted phones and pincodes before serviceability checks', () => {
+    expect(validateCheckoutForm({ ...validInput, guestPhone: '+91 98765 43210',
+      shippingAddress: { ...validInput.shippingAddress, phone: '09876543210', pincode: ' 560 001 ' },
+    })).toEqual({});
+  });
+
   it('requires guest contact details for guest checkout', () => {
     expect(validateCheckoutForm({
       ...validInput,
@@ -47,4 +53,3 @@ describe('validateCheckoutForm', () => {
     }));
   });
 });
-

@@ -22,20 +22,24 @@ func digitsOnly(s string) string {
 }
 
 func normalizeIndianMobile10(s string) (string, bool) {
-	d := digitsOnly(s)
-	d = strings.TrimLeft(d, "0")
-	if len(d) == 10 {
-		return d, true
+	d := strings.NewReplacer(" ", "", "-", "").Replace(strings.TrimSpace(s))
+	switch {
+	case len(d) == 13 && strings.HasPrefix(d, "+91"):
+		d = d[3:]
+	case len(d) == 12 && strings.HasPrefix(d, "91"):
+		d = d[2:]
+	case len(d) == 11 && strings.HasPrefix(d, "0"):
+		d = d[1:]
 	}
-	if len(d) == 12 && strings.HasPrefix(d, "91") {
-		return d[2:], true
+	if len(d) != 10 || d[0] < '6' || d[0] > '9' || digitsOnly(d) != d {
+		return "", false
 	}
-	return "", false
+	return d, true
 }
 
 func normalizeIndianPincode6(s string) (string, bool) {
-	d := digitsOnly(s)
-	if len(d) != 6 {
+	d := strings.ReplaceAll(strings.TrimSpace(s), " ", "")
+	if len(d) != 6 || d[0] == '0' || digitsOnly(d) != d {
 		return "", false
 	}
 	return d, true

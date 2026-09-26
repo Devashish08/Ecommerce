@@ -88,15 +88,33 @@ export function getWhatsAppLink(phone: string, message?: string): string {
   return `https://wa.me/${cleanPhone}${encodedMessage ? `?text=${encodedMessage}` : ''}`;
 }
 
-// Validate Indian phone number
+// Keep normalization aligned with backend/internal/api/validation.go.
+export function normalizeIndianMobile10(phone: string): string {
+  // Unicode White_Space matches Go strings.TrimSpace (JS trim differs for BOM/NEL).
+  let value = phone.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '').replace(/[ -]/g, '');
+  if (value.length === 13 && value.startsWith('+91')) value = value.slice(3);
+  else if (value.length === 12 && value.startsWith('91')) value = value.slice(2);
+  else if (value.length === 11 && value.startsWith('0')) value = value.slice(1);
+  return /^[6-9][0-9]{9}$/.test(value) ? value : '';
+}
+
+export function formatIndianPhone(phone: string): string {
+  const number = normalizeIndianMobile10(phone);
+  return number ? `+91 ${number.slice(0, 5)} ${number.slice(5)}` : '';
+}
+
+export function normalizeIndianPincode6(pincode: string): string {
+  const value = pincode.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '').replace(/ /g, '');
+  return /^[1-9][0-9]{5}$/.test(value) ? value : '';
+}
+
 export function isValidIndianPhone(phone: string): boolean {
-  const cleanPhone = phone.replace(/\D/g, '');
-  return /^[6-9]\d{9}$/.test(cleanPhone);
+  return normalizeIndianMobile10(phone) !== '';
 }
 
 // Validate Indian pincode
 export function isValidPincode(pincode: string): boolean {
-  return /^[1-9][0-9]{5}$/.test(pincode);
+  return normalizeIndianPincode6(pincode) !== '';
 }
 
 // Truncate text

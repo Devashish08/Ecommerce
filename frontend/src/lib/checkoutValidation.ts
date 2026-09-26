@@ -1,4 +1,4 @@
-import { isValidIndianPhone, isValidPincode } from './utils';
+import { isValidIndianPhone, isValidPincode, normalizeIndianPincode6 } from './utils';
 import type { DeliveryMethod } from '@/types';
 
 export interface CheckoutShippingAddress {
@@ -70,11 +70,11 @@ export function validateCheckoutForm(input: CheckoutValidationInput): CheckoutFo
       errors.pincode = 'Enter a valid 6-digit pincode';
     }
 
-    if (input.serviceablePincodes.length > 0 && !input.serviceablePincodes.includes(input.shippingAddress.pincode)) {
+    if (!errors.pincode && input.serviceablePincodes.length > 0 &&
+        !input.serviceablePincodes.some((pincode) => normalizeIndianPincode6(pincode) === normalizeIndianPincode6(input.shippingAddress.pincode))) {
       errors.pincode = 'Delivery not available in this area';
     }
   }
 
   return errors;
 }
-
