@@ -51,16 +51,9 @@ export default function NewProductPage() {
         </div>
       </div>
 
-      {/* Error message */}
-      {error && (
-        <div className="rounded-md bg-destructive/10 p-4 text-destructive">
-          {error}
-        </div>
-      )}
-
       {/* Form */}
       <div className="rounded-lg border bg-card p-6">
-        <ProductForm onSubmit={handleSubmit} isLoading={isLoading} />
+        <ProductForm onSubmit={handleSubmit} isLoading={isLoading} submitError={error} />
       </div>
     </div>
   );

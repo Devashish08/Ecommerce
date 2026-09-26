@@ -67,25 +67,23 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
 
-    // Validate file type
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setError('Please select a JPG, PNG, or WebP image');
-      return;
-    }
-
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Image size must be less than 5MB');
-      return;
-    }
-
-    setIsUploading(true);
-    setError(null);
-
     try {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        setError('Please select a JPG, PNG, or WebP image');
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        setError('Image size must be less than 5MB');
+        return;
+      }
+
+      setIsUploading(true);
+      setError(null);
       const response = await adminApi.uploadImage(file);
       if (response.success && response.data) {
         setImageUrl(response.data.url);
@@ -96,6 +94,7 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
       setError('Failed to upload image');
     } finally {
       setIsUploading(false);
+      input.value = '';
     }
   };
 
@@ -204,6 +203,7 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
             <button
               type="button"
               onClick={handleRemoveImage}
+              aria-label="Remove category image"
               className="absolute top-1 right-1 p-1 bg-background/80 rounded-full hover:bg-background"
             >
               <X className="h-4 w-4" />

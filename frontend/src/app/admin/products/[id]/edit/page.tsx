@@ -117,13 +117,6 @@ export default function EditProductPage() {
         </div>
       </div>
 
-      {/* Error message */}
-      {error && (
-        <div className="rounded-md bg-destructive/10 p-4 text-destructive">
-          {error}
-        </div>
-      )}
-
       {/* Form */}
       {product && (
         <div className="rounded-lg border bg-card p-6">
@@ -131,6 +124,7 @@ export default function EditProductPage() {
             initialData={product}
             onSubmit={handleSubmit}
             isLoading={isSaving}
+            submitError={error}
           />
         </div>
       )}

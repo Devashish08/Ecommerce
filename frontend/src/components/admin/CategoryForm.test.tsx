@@ -43,10 +43,17 @@ describe('CategoryForm', () => {
     });
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    let inputValue = 'C:\\fakepath\\category.png';
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: () => inputValue,
+      set: (value: string) => { inputValue = value; },
+    });
     const file = new File(['image'], 'category.png', { type: 'image/png' });
     fireEvent.change(input, { target: { files: [file] } });
 
     expect(await screen.findByAltText('Category image')).toBeTruthy();
+    expect(inputValue).toBe('');
     fireEvent.click(screen.getByRole('button', { name: /create category/i }));
 
     await waitFor(() => {
@@ -69,11 +76,43 @@ describe('CategoryForm', () => {
     );
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    let inputValue = 'C:\\fakepath\\category.gif';
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: () => inputValue,
+      set: (value: string) => { inputValue = value; },
+    });
     const file = new File(['image'], 'category.gif', { type: 'image/gif' });
     fireEvent.change(input, { target: { files: [file] } });
 
     expect(await screen.findByText('Please select a JPG, PNG, or WebP image')).toBeTruthy();
     expect(adminApi.uploadImage).not.toHaveBeenCalled();
     expect(onSubmit).not.toHaveBeenCalled();
+    expect(inputValue).toBe('');
+  });
+
+  it('clears the file selection after an upload error so the same photo can be retried', async () => {
+    vi.mocked(adminApi.uploadImage).mockResolvedValue({
+      success: false,
+      data: null,
+      error: { code: 'UPLOAD_FAILED', message: 'Provider unavailable' },
+    });
+    const { container } = render(
+      <CategoryForm onSubmit={vi.fn()} onCancel={vi.fn()} />
+    );
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    let inputValue = 'C:\\fakepath\\category.jpg';
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: () => inputValue,
+      set: (value: string) => { inputValue = value; },
+    });
+
+    fireEvent.change(input, {
+      target: { files: [new File(['image'], 'category.jpg', { type: 'image/jpeg' })] },
+    });
+
+    expect(await screen.findByText('Provider unavailable')).toBeTruthy();
+    expect(inputValue).toBe('');
   });
 });

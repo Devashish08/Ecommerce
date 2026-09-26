@@ -29,7 +29,11 @@ vi.mock('@/lib/api', () => ({
 }));
 
 vi.mock('./ImageUpload', () => ({
-  ImageUpload: ({ value, onChange }: { value: string[]; onChange: (urls: string[]) => void }) => (
+  ImageUpload: ({ value, onChange, onUploadingChange }: {
+    value: string[];
+    onChange: (urls: string[]) => void;
+    onUploadingChange?: (uploading: boolean) => void;
+  }) => (
     <div>
       <button
         type="button"
@@ -37,6 +41,8 @@ vi.mock('./ImageUpload', () => ({
       >
         Use uploaded image
       </button>
+      <button type="button" onClick={() => onUploadingChange?.(true)}>Start upload</button>
+      <button type="button" onClick={() => onUploadingChange?.(false)}>Finish upload</button>
       <output aria-label="selected image count">{value.length}</output>
     </div>
   ),
@@ -86,5 +92,15 @@ describe('ProductForm image handling', () => {
         images: ['https://res.cloudinary.com/demo/image/upload/product.png'],
       }));
     });
+  });
+
+  it('blocks product submission while photos are uploading', () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<ProductForm initialData={editableProduct} onSubmit={onSubmit} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start upload' }));
+    expect((screen.getByRole('button', { name: /waiting for photos/i }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Finish upload' }));
+    expect((screen.getByRole('button', { name: /update product/i }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
