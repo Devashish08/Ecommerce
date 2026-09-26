@@ -1,6 +1,6 @@
 import { getIdToken } from './firebase';
 import type {
-  ApiResponse, Shop, Category, Product, Cart, Order, User, Address, AddressInput, AdminCustomer,
+  ApiResponse, Shop, ShopDirectoryItem, Category, Product, Cart, Order, User, Address, AddressInput, AdminCustomer,
   WishlistItem, Inquiry, PaginatedResponse, CreateOrderInput,
   CreateProductInput, UpdateProductInput, CreateCategoryInput,
   UpdateCategoryInput, OrderStatus, DashboardStats, VerifyTokenResponse
@@ -335,6 +335,14 @@ type CategoryProductsResponse = {
 
 // Shop API endpoints
 export const shopApi = {
+  listShops: async (): Promise<ApiResponse<ShopDirectoryItem[]>> => {
+    const response = await api.get<{ shops: ShopDirectoryItem[] }>('/shops');
+    if (response.success && response.data) {
+      return { success: true, data: response.data.shops, error: null };
+    }
+    return { success: false, data: null, error: response.error };
+  },
+
   getShop: (slug: string) => api.get<Shop>(`/shops/${slug}`),
 
   getCategories: async (shopSlug: string): Promise<ApiResponse<Category[]>> => {

@@ -27,6 +27,43 @@ type shopRow struct {
 	SettingsJSON   []byte
 }
 
+type shopDirectoryItem struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+	City string `json:"city,omitempty"`
+}
+
+func (s *Server) ListShops(c *gin.Context) {
+	rows, err := s.deps.DB.QueryContext(c.Request.Context(), `
+SELECT id::text, name, slug, COALESCE(city, '')
+FROM shops
+WHERE is_active = TRUE
+ORDER BY name ASC
+`)
+	if err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list shops", map[string]any{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+
+	shops := make([]shopDirectoryItem, 0)
+	for rows.Next() {
+		var shop shopDirectoryItem
+		if err := rows.Scan(&shop.ID, &shop.Name, &shop.Slug, &shop.City); err != nil {
+			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan shop", map[string]any{"error": err.Error()})
+			return
+		}
+		shops = append(shops, shop)
+	}
+	if err := rows.Err(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to list shops", map[string]any{"error": err.Error()})
+		return
+	}
+
+	httpapi.OK(c, gin.H{"shops": shops})
+}
+
 func (s *Server) GetShop(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {

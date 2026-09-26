@@ -73,6 +73,7 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 		api.POST("/auth/verify-token", middleware.RateLimit(authLimiter), srv.VerifyToken)
 
 		// Public shopfront APIs
+		api.GET("/shops", srv.ListShops)
 		api.GET("/shops/:slug", srv.GetShop)
 		api.GET("/shops/:slug/categories", srv.ListCategories)
 		api.GET("/shops/:slug/categories/:categorySlug", srv.GetCategoryWithProducts)

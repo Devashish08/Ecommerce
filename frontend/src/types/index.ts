@@ -49,6 +49,13 @@ export interface Shop {
   updated_at?: string;
 }
 
+export interface ShopDirectoryItem {
+  id: string;
+  name: string;
+  slug: string;
+  city?: string;
+}
+
 export interface ShopSettings {
   pickup_enabled?: boolean;
   delivery_enabled?: boolean;

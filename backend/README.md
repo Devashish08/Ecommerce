@@ -218,6 +218,12 @@ before retrying. For older clients that omit this field, the submitted `stock`
 is used as the expected value; unchanged-stock edits remain compatible, but
 intentional stock changes require `expected_stock`.
 
+## Shop directory and fulfillment
+
+`GET /api/shops` returns `{ "shops": [...] }` with active shops' `id`, `name`,
+`slug`, and optional `city`, sorted by name. Addresses, contact numbers and
+settings are omitted. The frontend root page uses this directory.
+
 ## Guest orders access
 - Guest order creation returns `guest_access_token`.
 - To view/cancel a guest order later, send `X-Guest-Order-Token: <guest_access_token>` (or `?guest_token=...`).
