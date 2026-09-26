@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { PageLoader, LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 import { adminApi } from '@/lib/api';
-import { isValidPincode, paiseToRupees, rupeesToPaise } from '@/lib/utils';
+import { isValidPincode, normalizeIndianPincode6, paiseToRupees, rupeesToPaise } from '@/lib/utils';
 import type { Shop, ShopSettings } from '@/types';
 import {
   Store,
@@ -65,6 +65,7 @@ export default function SettingsPage() {
   const [freeDeliveryAbove, setFreeDeliveryAbove] = useState('');
   const [serviceablePincodes, setServiceablePincodes] = useState<string[]>([]);
   const [newPincode, setNewPincode] = useState('');
+  const [pincodeError, setPincodeError] = useState<string | null>(null);
 
   // Pickup settings
   const [pickupEnabled, setPickupEnabled] = useState(false);
@@ -120,13 +121,14 @@ export default function SettingsPage() {
   }, []);
 
   const handleAddPincode = () => {
-    const trimmedPincode = newPincode.trim();
-    if (trimmedPincode && !serviceablePincodes.includes(trimmedPincode)) {
-      if (isValidPincode(trimmedPincode)) {
-        setServiceablePincodes([...serviceablePincodes, trimmedPincode]);
+    const normalizedPincode = normalizeIndianPincode6(newPincode);
+    if (newPincode.trim() && !serviceablePincodes.includes(normalizedPincode)) {
+      if (normalizedPincode) {
+        setServiceablePincodes([...serviceablePincodes, normalizedPincode]);
         setNewPincode('');
+        setPincodeError(null);
       } else {
-        setError('Please enter a valid 6-digit pincode');
+        setPincodeError('Please enter a valid 6-digit pincode');
       }
     }
   };
@@ -141,6 +143,12 @@ export default function SettingsPage() {
     setSuccess(null);
 
     try {
+      const normalizedPendingPincode = normalizeIndianPincode6(newPincode);
+      if (newPincode.trim() && !normalizedPendingPincode) {
+        setPincodeError('Please enter a valid 6-digit pincode');
+        throw new Error('Please enter a valid 6-digit pincode');
+      }
+      setPincodeError(null);
       if (whatsappNumber.trim() && !isValidIndianWhatsAppNumber(whatsappNumber)) {
         throw new Error('WhatsApp number must be a valid Indian mobile number');
       }
@@ -154,12 +162,16 @@ export default function SettingsPage() {
       const deliveryChargePaise = parseMoneyInput(deliveryCharge, 'Delivery charge');
       const freeDeliveryAbovePaise = parseMoneyInput(freeDeliveryAbove, 'Free delivery threshold');
 
+      const pincodesToSave = normalizedPendingPincode && !serviceablePincodes.includes(normalizedPendingPincode)
+        ? [...serviceablePincodes, normalizedPendingPincode]
+        : serviceablePincodes;
+
       const settings: ShopSettings = {
         delivery_enabled: deliveryEnabled,
         pickup_enabled: pickupEnabled,
         pickup_hours: pickupHours || undefined,
         store_address: storeAddress || undefined,
-        serviceable_pincodes: serviceablePincodes.length > 0 ? serviceablePincodes : undefined,
+        serviceable_pincodes: pincodesToSave.length > 0 ? pincodesToSave : undefined,
         delivery_charge: deliveryChargePaise ?? undefined,
         free_delivery_above: freeDeliveryAbovePaise ?? undefined,
         short_description: shortDescription || undefined,
@@ -177,6 +189,7 @@ export default function SettingsPage() {
 
       const response = await adminApi.updateSettings(updateData);
       if (response.success) {
+        if (normalizedPendingPincode) setNewPincode('');
         setSuccess('Settings saved successfully');
         // Refresh data
         fetchSettings();
@@ -464,9 +477,14 @@ export default function SettingsPage() {
                   <div className="flex gap-2">
                     <Input
                       value={newPincode}
-                      onChange={(e) => setNewPincode(e.target.value)}
+                      onChange={(e) => {
+                        setNewPincode(e.target.value);
+                        setPincodeError(null);
+                      }}
                       placeholder="Enter 6-digit pincode"
                       maxLength={6}
+                      aria-invalid={Boolean(pincodeError)}
+                      aria-describedby={pincodeError ? 'serviceable-pincode-error' : undefined}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
@@ -485,6 +503,11 @@ export default function SettingsPage() {
                   <p className="text-xs text-muted-foreground">
                     Leave empty to deliver everywhere
                   </p>
+                  {pincodeError && (
+                    <p id="serviceable-pincode-error" role="alert" className="text-sm text-destructive">
+                      {pincodeError}
+                    </p>
+                  )}
 
                   {serviceablePincodes.length > 0 && (
                     <div className="flex flex-wrap gap-2 mt-2">
@@ -567,6 +590,15 @@ export default function SettingsPage() {
             )}
           </CardContent>
         </Card>
+      </div>
+      <div className="sticky bottom-0 flex justify-end border-t bg-background/95 py-4 backdrop-blur md:hidden">
+        <div className="flex flex-col items-end gap-2">
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {success && <p role="status" className="text-sm text-green-700 dark:text-green-400">{success}</p>}
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving ? 'Saving...' : 'Save Changes'}
+          </Button>
+        </div>
       </div>
     </div>
   );
