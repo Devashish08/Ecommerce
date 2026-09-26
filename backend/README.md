@@ -21,6 +21,13 @@
   - `./backend/scripts/migrate_psql.sh`
 - The script records applied files in `schema_migrations`, verifies checksums,
   and skips already-applied migrations.
+- The API also embeds these same SQL files and applies them before accepting
+  HTTP requests. The script and API share one PostgreSQL advisory transaction
+  lock across history validation and application. A failed migration rolls back
+  the batch and prevents startup. Startup has a two-minute migration deadline.
+- Applied history must be a checksum-valid ordered prefix of the embedded files.
+  Unknown versions or gaps fail closed. An older binary cannot restart against
+  newer migration history; rollback requires a compatible migration manifest.
 - For an older local database that was migrated before tracking existed, verify
   the schema first, then run:
   - `MIGRATIONS_BASELINE_EXISTING=1 ./backend/scripts/migrate_psql.sh`
@@ -134,7 +141,7 @@ See [Gin's proxy documentation](https://gin-gonic.com/en/docs/server-config/trus
 
 ### Order contact details
 
-Apply migration `009_order_contact.sql` before running this API version. It adds
+Startup applies migration `009_order_contact.sql` when needed. It adds
 nullable `orders.contact_name` and `orders.contact_phone`; historical orders
 are left unchanged, and older API versions may still insert NULL snapshots.
 
@@ -237,6 +244,13 @@ The CI `api-integration` job starts PostgreSQL 16, applies and replays migration
 seeds synthetic data, and runs every `backend/scripts/test_*_api.py` suite plus
 `smoke_mvp_api.sh`. Each suite gets a fresh API process so rate-limit state does
 not leak between suites. These checks use development auth, not real Firebase.
+
+Before those API suites, CI runs the embedded migration lifecycle on the empty
+database: replay, checksum rejection, failed-SQL rollback, concurrent starts,
+cancellation, and startup refusal before HTTP listening. To run that check on
+your own empty local test database, set `MIGRATIONS_TEST_DATABASE_URL` and run
+`go test -v ./migrations -run TestPostgresMigrationLifecycle -count=1` in
+`backend/`. The test rejects remote hosts and populated public schemas.
 
 To run the same checks locally, create an empty disposable database and use:
 

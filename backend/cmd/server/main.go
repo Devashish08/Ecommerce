@@ -15,6 +15,7 @@ import (
 	"ecommerce/backend/internal/config"
 	"ecommerce/backend/internal/database"
 	"ecommerce/backend/internal/httpapi"
+	"ecommerce/backend/migrations"
 
 	"github.com/gin-gonic/gin"
 )
@@ -49,6 +50,14 @@ func main() {
 	defer func() {
 		_ = db.Close()
 	}()
+
+	migrationCtx, cancelMigrations := context.WithTimeout(context.Background(), 2*time.Minute)
+	if err := migrations.Run(migrationCtx, db); err != nil {
+		cancelMigrations()
+		slog.Error("failed to migrate database", "error", err)
+		os.Exit(1)
+	}
+	cancelMigrations()
 
 	var verifier auth.IDTokenVerifier
 	if cfg.DevAuthEnabled {

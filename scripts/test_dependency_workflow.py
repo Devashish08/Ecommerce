@@ -108,6 +108,13 @@ class DependencyWorkflowTests(unittest.TestCase):
         self.assertIn("namespace.nspname = 'public'", command[-1])
         self.assertNotIn("relkind", command[-1])
 
+    def test_ci_runs_embedded_migration_lifecycle_on_postgres(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn("MIGRATIONS_TEST_DATABASE_URL:", workflow)
+        self.assertIn("go test -v ./migrations -run TestPostgresMigrationLifecycle -count=1", workflow)
+        self.assertLess(workflow.index("go test -v ./migrations"),
+                        workflow.index("python3 backend/scripts/run_api_integration.py"))
+
     def test_integration_runner_rejects_silent_listener(self):
         runner = self.load_integration_runner()
         connection = mock.MagicMock()

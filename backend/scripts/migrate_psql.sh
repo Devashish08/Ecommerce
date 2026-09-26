@@ -24,86 +24,118 @@ if [[ "${#migration_files[@]}" -eq 0 ]]; then
   exit 1
 fi
 
-psql "${DATABASE_URL}" -v ON_ERROR_STOP=1 <<'SQL'
+expected_versions_sql=""
+for file in "${migration_files[@]}"; do
+  version="$(basename "${file}")"
+  if [[ ! "${version}" =~ ^[0-9]{3}_[a-z0-9_]+\.sql$ ]]; then
+    echo "Invalid migration filename: ${version}" >&2
+    exit 1
+  fi
+  if [[ -n "${expected_versions_sql}" ]]; then
+    expected_versions_sql+=", "
+  fi
+  expected_versions_sql+="'${version}'"
+done
+
+baseline_existing="false"
+if [[ "${MIGRATIONS_BASELINE_EXISTING:-}" == "1" || "${MIGRATIONS_BASELINE_EXISTING:-}" == "true" ]]; then
+  baseline_existing="true"
+fi
+
+{
+  cat <<SQL
+BEGIN;
+SELECT pg_advisory_xact_lock(816893754);
 CREATE TABLE IF NOT EXISTS schema_migrations (
   version TEXT PRIMARY KEY,
   checksum TEXT NOT NULL,
   applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+SELECT COUNT(*) AS applied_count FROM schema_migrations \gset
+SELECT (:'applied_count'::bigint = 0 AND to_regclass('public.shops') IS NOT NULL) AS legacy_schema \gset
+\if :legacy_schema
+  \if :baseline_existing
+    \echo 'Baselining existing schema_migrations records...'
 SQL
-
-applied_count="$(psql "${DATABASE_URL}" -v ON_ERROR_STOP=1 -At <<'SQL'
-SELECT COUNT(*) FROM schema_migrations;
-SQL
-)"
-
-shops_table_exists="$(psql "${DATABASE_URL}" -v ON_ERROR_STOP=1 -At <<'SQL'
-SELECT CASE WHEN to_regclass('public.shops') IS NULL THEN 'false' ELSE 'true' END;
-SQL
-)"
-
-if [[ "${applied_count}" == "0" && "${shops_table_exists}" == "true" ]]; then
-  if [[ "${MIGRATIONS_BASELINE_EXISTING:-}" != "1" && "${MIGRATIONS_BASELINE_EXISTING:-}" != "true" ]]; then
-    cat >&2 <<'EOF'
-Existing schema detected, but schema_migrations is empty.
-
-This database was likely migrated before migration tracking existed.
-If you have verified that all SQL files in backend/migrations are already
-applied, rerun with:
-
-  MIGRATIONS_BASELINE_EXISTING=1 ./backend/scripts/migrate_psql.sh
-
-The script refuses to baseline automatically to avoid marking unapplied
-production migrations as complete.
-EOF
-    exit 1
-  fi
-
-  echo "Baselining existing schema_migrations records..."
   for file in "${migration_files[@]}"; do
     version="$(basename "${file}")"
     checksum="$(sha256sum "${file}" | awk '{print $1}')"
-    psql "${DATABASE_URL}" -v ON_ERROR_STOP=1 -v version="${version}" -v checksum="${checksum}" <<'SQL'
+    cat <<SQL
 INSERT INTO schema_migrations (version, checksum)
-VALUES (:'version', :'checksum')
-ON CONFLICT (version) DO NOTHING;
+VALUES ('${version}', '${checksum}');
+\echo ' - recorded ${version}'
 SQL
-    echo " - recorded ${version}"
   done
-  echo "Done."
-  exit 0
-fi
+  cat <<SQL
+    COMMIT;
+    \echo 'Done.'
+    \quit
+  \else
+    \warn 'Existing schema detected, but schema_migrations is empty.'
+    \warn 'Verify every SQL file is already applied, then rerun with MIGRATIONS_BASELINE_EXISTING=1.'
+    \warn 'Refusing to baseline automatically.'
+    DO \$\$ BEGIN
+      RAISE EXCEPTION 'migration validation failed';
+    END \$\$;
+  \endif
+\endif
 
-echo "Applying pending migrations using psql..."
-for file in "${migration_files[@]}"; do
-  version="$(basename "${file}")"
-  checksum="$(sha256sum "${file}" | awk '{print $1}')"
+SELECT EXISTS (
+  SELECT 1 FROM schema_migrations WHERE version NOT IN (${expected_versions_sql})
+) AS has_unknown,
+COALESCE((
+  SELECT string_agg(version, ', ' ORDER BY version)
+  FROM schema_migrations
+  WHERE version NOT IN (${expected_versions_sql})
+), '') AS unknown_migrations \gset
+\if :has_unknown
+  \warn 'schema_migrations contains versions not present in this checkout:' :unknown_migrations
+  DO \$\$ BEGIN
+    RAISE EXCEPTION 'migration validation failed';
+  END \$\$;
+\endif
 
-  applied_checksum="$(psql "${DATABASE_URL}" -v ON_ERROR_STOP=1 -At -v version="${version}" <<'SQL'
-SELECT checksum FROM schema_migrations WHERE version = :'version';
+\echo 'Applying pending migrations using psql...'
+\set pending_seen false
 SQL
-)"
-
-  if [[ -n "${applied_checksum}" ]]; then
-    if [[ "${applied_checksum}" != "${checksum}" ]]; then
-      echo "Checksum mismatch for applied migration ${version}" >&2
-      echo "Expected: ${applied_checksum}" >&2
-      echo "Current:  ${checksum}" >&2
-      exit 1
-    fi
-    echo " - ${version} already applied"
-    continue
-  fi
-
-  echo " - applying ${version}"
-  psql "${DATABASE_URL}" -v ON_ERROR_STOP=1 -v version="${version}" -v checksum="${checksum}" <<SQL
-BEGIN;
-SELECT pg_advisory_xact_lock(816893754);
-\\i ${file}
-INSERT INTO schema_migrations (version, checksum)
-VALUES (:'version', :'checksum');
+  for file in "${migration_files[@]}"; do
+    version="$(basename "${file}")"
+    checksum="$(sha256sum "${file}" | awk '{print $1}')"
+    cat <<SQL
+\set version '${version}'
+\set checksum '${checksum}'
+SELECT EXISTS (
+  SELECT 1 FROM schema_migrations WHERE version = :'version'
+) AS applied,
+COALESCE((
+  SELECT checksum = :'checksum' FROM schema_migrations WHERE version = :'version'
+), false) AS checksum_matches \gset
+\if :applied
+  \if :pending_seen
+    \warn 'Applied migrations are not an ordered prefix; found applied migration after a gap:' :version
+    DO \$\$ BEGIN
+      RAISE EXCEPTION 'migration validation failed';
+    END \$\$;
+  \endif
+  \if :checksum_matches
+    \echo ' -' :version 'already applied'
+  \else
+    \warn 'Checksum mismatch for applied migration' :version
+    DO \$\$ BEGIN
+      RAISE EXCEPTION 'migration validation failed';
+    END \$\$;
+  \endif
+\else
+  \set pending_seen true
+  \echo ' - applying' :version
+  \ir '${file}'
+  INSERT INTO schema_migrations (version, checksum)
+  VALUES (:'version', :'checksum');
+\endif
+SQL
+  done
+  cat <<'SQL'
 COMMIT;
+\echo 'Done.'
 SQL
-done
-
-echo "Done."
+} | psql "${DATABASE_URL}" -X -v ON_ERROR_STOP=1 -v baseline_existing="${baseline_existing}"

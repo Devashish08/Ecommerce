@@ -33,6 +33,9 @@ jobs:
       - name: Test admin scripts
         run: bash backend/scripts/test_admin_scripts.sh
 
+      - name: Test migration script
+        run: bash backend/scripts/test_migrations.sh
+
       - name: Test uptime helper
         run: bash backend/scripts/test_check_uptime.sh
 
@@ -80,6 +83,12 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+
+      - name: Test embedded migration lifecycle
+        working-directory: backend
+        env:
+          MIGRATIONS_TEST_DATABASE_URL: postgresql://ecommerce:integration-only@127.0.0.1:5432/ecommerce_ci?sslmode=disable
+        run: go test -v ./migrations -run TestPostgresMigrationLifecycle -count=1
 
       - name: Run migrations and API integration suites
         env:
