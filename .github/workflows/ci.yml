@@ -26,7 +26,12 @@ jobs:
 
       - name: Test backend
         working-directory: backend
-        run: go test ./...
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Test admin scripts
+        run: bash backend/scripts/test_admin_scripts.sh
 
       - name: Test uptime helper
         run: bash backend/scripts/test_check_uptime.sh
@@ -48,6 +53,39 @@ jobs:
 
       - name: Build backend container
         run: docker build -f backend/Dockerfile -t ecommerce-api:ci .
+
+  api-integration:
+    name: PostgreSQL API Integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ecommerce_ci
+          POSTGRES_USER: ecommerce
+          POSTGRES_PASSWORD: integration-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ecommerce -d ecommerce_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Run migrations and API integration suites
+        env:
+          DATABASE_URL: postgresql://ecommerce:integration-only@127.0.0.1:5432/ecommerce_ci?sslmode=disable
+          API_BASE_URL: http://127.0.0.1:18080/api
+        run: python3 backend/scripts/run_api_integration.py
 
   frontend:
     name: Frontend Checks

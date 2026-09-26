@@ -1,5 +1,6 @@
 """Local regression checks for dependency and CI guardrails."""
 
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,6 +26,13 @@ class DependencyWorkflowTests(unittest.TestCase):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target)
         return target
+
+    def load_integration_runner(self):
+        path = ROOT / "backend/scripts/run_api_integration.py"
+        spec = importlib.util.spec_from_file_location("run_api_integration", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
 
     def test_new_sources_visible_and_private_artifacts_ignored(self):
         self.copy(".gitignore")
@@ -45,12 +54,115 @@ class DependencyWorkflowTests(unittest.TestCase):
         package = json.loads((ROOT / "frontend/package.json").read_text())
         self.assertEqual(package.get("engines", {}).get("node"), "24.x")
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
-        self.assertEqual(workflow.count("go-version-file: backend/go.mod"), 2)
+        self.assertEqual(workflow.count("go-version-file: backend/go.mod"), 3)
         self.assertEqual(workflow.count("node-version-file: frontend/package.json"), 2)
         self.assertNotRegex(workflow, r"\b(?:go|node)-version:")
         toolchain = re.search(r"^toolchain go(\S+)$", (ROOT / "backend/go.mod").read_text(), re.M)[1]
         self.assertGreaterEqual(tuple(map(int, toolchain.split("."))), (1, 27, 1))
         self.assertIn(f"FROM golang:{toolchain}-bookworm AS build", (ROOT / "backend/Dockerfile").read_text())
+
+    def test_real_postgres_api_integration_job(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn("api-integration:", workflow)
+        self.assertIn("image: postgres:16", workflow)
+        self.assertIn("pg_isready -U ecommerce -d ecommerce_ci", workflow)
+        self.assertIn("python3 backend/scripts/run_api_integration.py", workflow)
+        self.assertIn("go vet ./...", workflow)
+        self.assertIn("bash backend/scripts/test_admin_scripts.sh", workflow)
+
+        runner = ROOT / "backend/scripts/run_api_integration.py"
+        source = runner.read_text()
+        self.assertIn('glob("test_*_api.py")', source)
+        self.assertIn('"migrate_psql.sh"', source)
+        self.assertIn('for attempt in ("initial", "replay")', source)
+        self.assertIn('"seed_dev.sh"', source)
+        self.assertIn('"smoke_mvp_api.sh"', source)
+        self.assertIn("process.terminate()", source)
+        self.assertIn("process.wait", source)
+
+        for database_url, api_base_url in [
+            ("postgres://user:pass@example.com/shop", "http://127.0.0.1:18080/api"),
+            ("postgres://user:pass@127.0.0.1/shop", "https://shop.example.com/api"),
+        ]:
+            with self.subTest(database_url=database_url, api_base_url=api_base_url):
+                result = subprocess.run(
+                    ["python3", str(runner), "--validate-only"],
+                    env=dict(os.environ, DATABASE_URL=database_url, API_BASE_URL=api_base_url),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Refusing", result.stderr)
+
+    def test_integration_runner_rejects_populated_database(self):
+        runner = self.load_integration_runner()
+        completed = subprocess.CompletedProcess([], 0, stdout="2\n")
+        with mock.patch.object(runner.subprocess, "run", return_value=completed) as run:
+            with self.assertRaisesRegex(SystemExit, "existing public relations"):
+                runner.ensure_database_is_empty({
+                    **os.environ,
+                    "DATABASE_URL": "postgresql://integration:integration@127.0.0.1:5432/ecommerce_ci",
+                })
+        command = run.call_args.args[0]
+        self.assertIn("pg_catalog.pg_class", command[-1])
+        self.assertIn("namespace.nspname = 'public'", command[-1])
+        self.assertNotIn("relkind", command[-1])
+
+    def test_integration_runner_rejects_silent_listener(self):
+        runner = self.load_integration_runner()
+        connection = mock.MagicMock()
+        with mock.patch.object(runner.socket, "create_connection", return_value=connection) as connect:
+            with self.assertRaisesRegex(SystemExit, "already listening"):
+                runner.ensure_api_is_free("127.0.0.1", 18080)
+        connect.assert_called_once_with(("127.0.0.1", 18080), timeout=1)
+        connection.close.assert_called_once()
+
+    def test_integration_runner_preflights_before_database_mutations(self):
+        runner = self.load_integration_runner()
+        environment = {
+            "DATABASE_URL": "postgresql://integration:integration@127.0.0.1:5432/ecommerce_ci",
+            "API_BASE_URL": "http://127.0.0.1:18080/api",
+        }
+
+        for failure in ("occupied", "build", "database"):
+            with self.subTest(failure=failure):
+                events = []
+
+                def preflight(*_args):
+                    events.append("port")
+                    if failure == "occupied":
+                        raise SystemExit("Refusing occupied port")
+
+                def build(*_args):
+                    events.append("build")
+                    if failure == "build":
+                        raise subprocess.CalledProcessError(1, ["go", "build"])
+
+                def inspect_database(*_args):
+                    events.append("database")
+                    if failure == "database":
+                        raise SystemExit("Refusing existing public relations")
+
+                with (
+                    mock.patch.dict(os.environ, environment, clear=True),
+                    mock.patch.object(runner.sys, "argv", ["run_api_integration.py"]),
+                    mock.patch.object(runner, "require_tools"),
+                    mock.patch.object(runner, "ensure_api_is_free", side_effect=preflight),
+                    mock.patch.object(runner, "build_server", side_effect=build),
+                    mock.patch.object(runner, "ensure_database_is_empty", side_effect=inspect_database),
+                    mock.patch.object(runner, "prepare_database", side_effect=lambda *_: events.append("mutate")),
+                ):
+                    with self.assertRaises((SystemExit, subprocess.CalledProcessError)):
+                        runner.main()
+
+                expected = {
+                    "occupied": ["port"],
+                    "build": ["port", "build"],
+                    "database": ["port", "build", "database"],
+                }[failure]
+                self.assertEqual(events, expected)
+
+        self.assertIn("PYTHONDONTWRITEBYTECODE", (ROOT / "backend/scripts/run_api_integration.py").read_text())
 
     def test_manifest_guard_accepts_aligned_upgrade_and_rejects_drift(self):
         for name in ["scripts/check_deployment_manifests.sh", "railway.json", "frontend/vercel.json",

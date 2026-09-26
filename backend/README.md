@@ -201,7 +201,20 @@ API_BASE_URL=http://localhost:18119/api python3 backend/scripts/test_cart_api.py
 
 Run from the repository root. The suite creates synthetic products, users,
 carts and orders; dispose of the test database afterward. It refuses remote
-API hosts and does not call Firebase. Integration CI remains separate work.
+API hosts and does not call Firebase.
+
+## Shop directory and fulfillment
+
+`GET /api/shops` returns `{ "shops": [...] }` with active shops' `id`, `name`,
+`slug`, and optional `city`, sorted by name. Addresses, contact numbers and
+settings are omitted. The frontend root page uses this directory.
+
+New shops explicitly enable pickup and disable delivery. Existing shops with
+missing or malformed fulfillment flags cannot accept that fulfillment method;
+configure them before taking orders. Home delivery requires at least one valid
+six-digit `serviceable_pincodes` entry, and the customer's pincode must match.
+An empty list no longer means delivery everywhere. Both the settings API and
+checkout enforce this requirement.
 
 ## Product editing
 
@@ -218,18 +231,22 @@ before retrying. For older clients that omit this field, the submitted `stock`
 is used as the expected value; unchanged-stock edits remain compatible, but
 intentional stock changes require `expected_stock`.
 
-## Shop directory and fulfillment
+## PostgreSQL integration checks
 
-`GET /api/shops` returns `{ "shops": [...] }` with active shops' `id`, `name`,
-`slug`, and optional `city`, sorted by name. Addresses, contact numbers and
-settings are omitted. The frontend root page uses this directory.
+The CI `api-integration` job starts PostgreSQL 16, applies and replays migrations,
+seeds synthetic data, and runs every `backend/scripts/test_*_api.py` suite plus
+`smoke_mvp_api.sh`. Each suite gets a fresh API process so rate-limit state does
+not leak between suites. These checks use development auth, not real Firebase.
 
-New shops explicitly enable pickup and disable delivery. Existing shops with
-missing or malformed fulfillment flags cannot accept that fulfillment method;
-configure them before taking orders. Home delivery requires at least one valid
-six-digit `serviceable_pincodes` entry, and the customer's pincode must match.
-An empty list no longer means delivery everywhere. Both the settings API and
-checkout enforce this requirement.
+To run the same checks locally, create an empty disposable database and use:
+
+```sh
+API_BASE_URL=http://127.0.0.1:18119/api DATABASE_URL='postgres://postgres:postgres@localhost:55499/ecommerce_ci?sslmode=disable' python3 backend/scripts/run_api_integration.py
+```
+
+The runner requires local endpoints, an empty database and an unused API port.
+It stops its own API processes but leaves synthetic database rows for inspection;
+remove the disposable database or container after checking that nothing uses it.
 
 ## Guest orders access
 - Guest order creation returns `guest_access_token`.
