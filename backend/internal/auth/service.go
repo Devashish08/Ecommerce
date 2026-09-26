@@ -66,6 +66,8 @@ func (s *Service) VerifyTokenAndUpsertUser(ctx context.Context, idToken string) 
 
 	phone, email, name := extractClaims(token)
 
+	// A saved contact email (including an explicitly cleared value) takes precedence
+	// over provider claims. Firebase UID remains the authentication identity.
 	var user User
 	row := s.db.QueryRowContext(ctx, `
 WITH upsert AS (
@@ -73,11 +75,11 @@ WITH upsert AS (
   VALUES ($1, NULLIF($2, ''), NULLIF($3, ''), NULLIF($4, ''))
   ON CONFLICT (firebase_uid) DO UPDATE SET
     phone = COALESCE(EXCLUDED.phone, users.phone),
-    email = COALESCE(EXCLUDED.email, users.email),
+    email = COALESCE(users.email, EXCLUDED.email),
     name = COALESCE(EXCLUDED.name, users.name),
     updated_at = NOW()
   WHERE users.phone IS DISTINCT FROM COALESCE(EXCLUDED.phone, users.phone)
-     OR users.email IS DISTINCT FROM COALESCE(EXCLUDED.email, users.email)
+     OR users.email IS DISTINCT FROM COALESCE(users.email, EXCLUDED.email)
      OR users.name IS DISTINCT FROM COALESCE(EXCLUDED.name, users.name)
   RETURNING id::text, firebase_uid, COALESCE(phone, '') AS phone, COALESCE(email, '') AS email, COALESCE(name, '') AS name,
             role, preferred_language, created_at::text, updated_at::text

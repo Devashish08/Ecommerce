@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/mail"
 	"strings"
 
 	"ecommerce/backend/internal/httpapi"
@@ -28,6 +29,7 @@ func (s *Server) GetMe(c *gin.Context) {
 type updateMeRequest struct {
 	Name              *string `json:"name"`
 	PreferredLanguage *string `json:"preferred_language"`
+	Email             *string `json:"email"`
 }
 
 func (s *Server) UpdateMe(c *gin.Context) {
@@ -62,7 +64,20 @@ func (s *Server) UpdateMe(c *gin.Context) {
 		return
 	}
 
-	if !setName && !setLang {
+	setEmail := req.Email != nil
+	email := ""
+	if setEmail {
+		email = strings.TrimSpace(*req.Email)
+		if email != "" {
+			parsed, err := mail.ParseAddress(email)
+			if len(email) > 254 || err != nil || parsed.Address != email {
+				httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "enter a valid email address", nil)
+				return
+			}
+		}
+	}
+
+	if !setName && !setLang && !setEmail {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "no fields to update", nil)
 		return
 	}
@@ -72,11 +87,12 @@ UPDATE users
 SET
   name = CASE WHEN $1 THEN NULLIF($2, '') ELSE name END,
   preferred_language = CASE WHEN $3 THEN $4 ELSE preferred_language END,
+  email = CASE WHEN $5 THEN $6 ELSE email END,
   updated_at = NOW()
-WHERE id = $5
+WHERE id = $7
 RETURNING id::text, firebase_uid, COALESCE(phone, ''), COALESCE(email, ''), COALESCE(name, ''), role, preferred_language,
           created_at::text, updated_at::text
-`, setName, name, setLang, lang, user.ID)
+`, setName, name, setLang, lang, setEmail, email, user.ID)
 
 	var updated middlewareUser
 	if err := row.Scan(
