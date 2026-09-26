@@ -1321,6 +1321,11 @@ FOR UPDATE
 		return
 	}
 
+	if current == req.Status {
+		httpapi.OK(c, gin.H{"id": orderID, "status": current, "already": true})
+		return
+	}
+
 	if req.Status == "cancelled" && paymentStatus == "paid" {
 		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "paid orders cannot be cancelled without a refund workflow", map[string]interface{}{
 			"payment_status": paymentStatus,

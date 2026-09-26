@@ -173,6 +173,12 @@ API_BASE_URL=http://localhost:18119/api DATABASE_URL='postgres://postgres:postgr
 The credentials above are only the local Compose test defaults. The test refuses
 remote API/database hosts and creates synthetic users, products and orders.
 
+Repeating an admin status update to the order's current status returns success
+with `already: true` and performs no writes. Cancellation restores stock only
+on the first transition. Run `backend/scripts/test_order_cancel_api.py` with
+the same local environment on a freshly started API to exercise eight parallel
+cancellation retries, shop isolation and paid-order rejection.
+
 ### Cart snapshot
 
 Order creation accepts optional `expected_cart` with `items` containing
