@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import { adminApi } from '@/lib/api';
 import { formatPrice, safeImageUrl } from '@/lib/utils';
 import type { Product, Category, Pagination } from '@/types';
@@ -48,6 +49,10 @@ export default function AdminProductsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const requestId = useRef(0);
+  const deleting = useRef(false);
 
   // Filter states
   const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
@@ -77,7 +82,10 @@ export default function AdminProductsPage() {
 
   // Fetch products
   const fetchProducts = useCallback(async () => {
+    requestId.current += 1;
+    const id = requestId.current;
     setIsLoading(true);
+    setError(null);
     try {
       const params = new URLSearchParams();
       params.set('page', currentPage.toString());
@@ -97,19 +105,23 @@ export default function AdminProductsPage() {
       }
 
       const response = await adminApi.getProducts(params);
+      if (id !== requestId.current) return;
       if (response.success && response.data) {
         setProducts(response.data.items);
         setPagination(response.data.pagination);
+      } else {
+        setError(response.error?.message || 'Failed to fetch products');
       }
-    } catch (error) {
-      console.error('Failed to fetch products:', error);
+    } catch {
+      if (id === requestId.current) setError('Failed to fetch products');
     } finally {
-      setIsLoading(false);
+      if (id === requestId.current) setIsLoading(false);
     }
   }, [currentPage, searchQuery, selectedCategory, statusFilter, stockFilter]);
 
   useEffect(() => {
     fetchProducts();
+    return () => { requestId.current += 1; };
   }, [fetchProducts]);
 
   // Update URL params
@@ -148,14 +160,17 @@ export default function AdminProductsPage() {
   }, []);
 
   const handleDeleteClick = useCallback((product: Product) => {
+    setDeleteError(null);
     setProductToDelete(product);
     setDeleteDialogOpen(true);
   }, []);
 
   const handleDeleteConfirm = useCallback(async () => {
-    if (!productToDelete) return;
+    if (!productToDelete || deleting.current) return;
 
+    deleting.current = true;
     setIsDeleting(true);
+    setDeleteError(null);
     try {
       const response = await adminApi.deleteProduct(productToDelete.id);
       if (response.success) {
@@ -163,11 +178,12 @@ export default function AdminProductsPage() {
         setDeleteDialogOpen(false);
         setProductToDelete(null);
       } else {
-        console.error('Failed to delete product:', response.error);
+        setDeleteError(response.error?.message || 'Failed to deactivate product');
       }
-    } catch (error) {
-      console.error('Failed to delete product:', error);
+    } catch {
+      setDeleteError('Failed to deactivate product');
     } finally {
+      deleting.current = false;
       setIsDeleting(false);
     }
   }, [productToDelete]);
@@ -214,7 +230,7 @@ export default function AdminProductsPage() {
             <Input
               placeholder="Search products..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
               className="pl-9"
             />
           </div>
@@ -260,7 +276,7 @@ export default function AdminProductsPage() {
       </div>
 
       {/* Table */}
-      <div className="rounded-md border">
+      {error ? <ErrorDisplay title="Unable to load products" message={error} onRetry={fetchProducts} /> : <div className="rounded-md border">
         <Table>
           <TableHeader>
             <TableRow>
@@ -381,10 +397,10 @@ export default function AdminProductsPage() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </div>}
 
       {/* Pagination */}
-      {pagination && pagination.total_pages > 1 && (
+      {!error && pagination && pagination.total_pages > 1 && (
         <div className="flex items-center justify-between">
           <p className="text-sm text-muted-foreground">
             Showing {(pagination.page - 1) * pagination.limit + 1} to{' '}
@@ -420,8 +436,8 @@ export default function AdminProductsPage() {
       )}
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent>
+      <Dialog open={deleteDialogOpen} onOpenChange={(open) => { if (!deleting.current) setDeleteDialogOpen(open); }}>
+        <DialogContent showCloseButton={!isDeleting}>
           <DialogHeader>
             <DialogTitle>Deactivate Product</DialogTitle>
             <DialogDescription>
@@ -429,6 +445,7 @@ export default function AdminProductsPage() {
               Existing orders keep their product history.
             </DialogDescription>
           </DialogHeader>
+          {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="outline" disabled={isDeleting}>
