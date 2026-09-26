@@ -134,6 +134,7 @@ type productListItem struct {
 	Images       []string               `json:"images"`
 	Stock        int                    `json:"stock"`
 	IsActive     bool                   `json:"is_active"`
+	CategoryID   string                 `json:"category_id"`
 	Category     map[string]interface{} `json:"category,omitempty"`
 }
 
@@ -285,6 +286,7 @@ LIMIT $%d OFFSET $%d
 		}
 
 		if categoryID != "" {
+			item.CategoryID = categoryID
 			item.Category = map[string]interface{}{
 				"id":   categoryID,
 				"name": categoryName,
@@ -350,7 +352,7 @@ LIMIT 1
 		price, comparePrice                    int
 		imagesText                             string
 		stock, lowStockThreshold               int
-		sku                                    string
+		sku                                    sql.NullString
 		isActive                               bool
 		hideWhenOutOfStock                     bool
 		attributesText                         string
@@ -390,7 +392,8 @@ LIMIT 1
 		"images":                 images,
 		"stock":                  stock,
 		"low_stock_threshold":    lowStockThreshold,
-		"sku":                    sku,
+		"sku":                    sku.String,
+		"category_id":            categoryID,
 		"is_active":              isActive,
 		"hide_when_out_of_stock": hideWhenOutOfStock,
 		"attributes":             attributes,
@@ -465,6 +468,7 @@ LIMIT $3 OFFSET $4
 		if imagesText != "" {
 			_ = json.Unmarshal([]byte(imagesText), &item.Images)
 		}
+		item.CategoryID = category.ID
 		products = append(products, item)
 	}
 	if err := rows.Err(); err != nil {

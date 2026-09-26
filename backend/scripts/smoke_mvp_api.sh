@@ -217,13 +217,17 @@ run_shop_smoke() {
     images: ["https://res.cloudinary.com/demo/image/upload/smoke.png"],
     stock: 3,
     low_stock_threshold: 1,
-    sku: "SMOKE-001",
+    sku: "",
     is_active: true,
     hide_when_out_of_stock: false,
     attributes: {smoke: true}
   }')"
   created_product_json="$(request POST '/admin/products' "$admin_token" "$create_product_body")"
   created_product_id="$(jq -r '.data.id' <<<"$created_product_json")"
+
+  local public_product_json
+  public_product_json="$(request GET "/shops/${shop_slug}/products/${product_slug}" '')"
+  jq -e --arg category_id "$category_id" '.success == true and .data.sku == "" and .data.category_id == $category_id' <<<"$public_product_json" >/dev/null
 
   local update_product_body updated_product_json updated_name deleted_product_json deleted_active
   update_product_body="$(jq -nc --arg category_id "$category_id" --arg slug "$product_slug" '{
