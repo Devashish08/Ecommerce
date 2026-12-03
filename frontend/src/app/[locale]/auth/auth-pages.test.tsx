@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LoginPage from './login/page';
 import RegisterPage from './register/page';
 import { useAuthStore } from '@/store/authStore';
@@ -37,8 +37,13 @@ const customerUser: User = {
 };
 
 describe('auth pages refresh state', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_PHONE_SIGN_IN_ENABLED', 'true');
+  });
+
   afterEach(() => {
     cleanup();
+    vi.unstubAllEnvs();
     vi.clearAllMocks();
     replace.mockClear();
     redirectQuery = 'redirect=/account';
@@ -89,6 +94,19 @@ describe('auth pages refresh state', () => {
     await act(async () => { resolve({ success: false, data: null, error: { code: 'AUTH_UNAVAILABLE', message: 'Still unavailable' } }); });
     expect(screen.getByRole('alert').textContent).toContain('Still unavailable');
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['login', LoginPage],
+    ['register', RegisterPage],
+  ])('offers Google sign-in alone on the %s page when phone sign-in is not turned on', (_name, Page) => {
+    vi.stubEnv('NEXT_PUBLIC_PHONE_SIGN_IN_ENABLED', '');
+
+    render(<Page />);
+
+    expect(screen.getByText('Google auth button')).toBeTruthy();
+    expect(screen.queryByText('Phone auth form')).toBeNull();
+    expect(screen.queryByText('Or continue with')).toBeNull();
   });
 
   it('renders login options after unauthenticated refresh state resolves', () => {

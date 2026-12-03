@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Separator } from '@/components/ui/separator';
 import { PhoneOTPAuth } from '@/components/auth/PhoneOTPAuth';
 import { GoogleAuth } from '@/components/auth/GoogleAuth';
+import { phoneSignInEnabled } from '@/lib/signInMethods';
 import { useAuthStore } from '@/store/authStore';
 import { safeRedirectPath } from '@/lib/redirect';
 import { LogIn } from 'lucide-react';
@@ -15,6 +16,7 @@ import { Button } from '@/components/ui/button';
 
 function LoginContent() {
   const t = useTranslations('Auth');
+  const phoneSignIn = phoneSignInEnabled();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isAuthenticated, isLoading, syncUser, error, firebaseUser } = useAuthStore();
@@ -77,23 +79,25 @@ function LoginContent() {
             {firebaseUser && <Button onClick={handleAuthSuccess} disabled={isVerifying}>{t('retryVerification')}</Button>}
           </div>
         )}
-        {/* Phone OTP Authentication */}
-        <PhoneOTPAuth
-          onSuccess={handleAuthSuccess}
-          onError={handleAuthError}
-        />
+        {phoneSignIn && (
+          <>
+            <PhoneOTPAuth
+              onSuccess={handleAuthSuccess}
+              onError={handleAuthError}
+            />
 
-        {/* Separator */}
-        <div className="relative">
-          <div className="absolute inset-0 flex items-center">
-            <Separator className="w-full" />
-          </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-card px-2 text-muted-foreground">
-              {t('orContinueWith')}
-            </span>
-          </div>
-        </div>
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <Separator className="w-full" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground">
+                  {t('orContinueWith')}
+                </span>
+              </div>
+            </div>
+          </>
+        )}
 
         {/* Google Authentication */}
         <GoogleAuth
