@@ -719,7 +719,7 @@ RETURNING id::text
 		"id":              orderID,
 		"shop_id":         shop.ID,
 		"order_number":    orderNumber,
-		"status":          "pending",
+		"status":          orderStatusPending,
 		"subtotal":        subtotal,
 		"discount":        discount,
 		"delivery_charge": deliveryCharge,
@@ -981,55 +981,18 @@ WHERE id = $2 AND user_id IS NULL
 		httpapi.Fail(c, http.StatusBadRequest, "CANCEL_NOT_ALLOWED", message, details)
 		return
 	}
-	if status == "cancelled" {
-		httpapi.OK(c, gin.H{"id": orderID, "status": "cancelled"})
+	if status == orderStatusCancelled {
+		httpapi.OK(c, gin.H{"id": orderID, "status": orderStatusCancelled})
 		return
 	}
 
-	// Restore stock from order items
-	rows, err := tx.QueryContext(ctx, `
-SELECT product_id::text, quantity
-FROM order_items
-WHERE order_id = $1
-`, orderID)
-	if err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load order items", map[string]interface{}{"error": err.Error()})
+	if err := restoreOrderStockTx(ctx, tx, orderID, shopID); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to restore stock", map[string]interface{}{"error": err.Error()})
 		return
 	}
-	defer rows.Close()
-
-	type restoreItem struct {
-		ProductID string
-		Quantity  int
-	}
-	restore := make([]restoreItem, 0)
-	for rows.Next() {
-		var it restoreItem
-		if err := rows.Scan(&it.ProductID, &it.Quantity); err != nil {
-			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan order item", map[string]interface{}{"error": err.Error()})
-			return
-		}
-		restore = append(restore, it)
-	}
-	if err := rows.Err(); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load order items", map[string]interface{}{"error": err.Error()})
-		return
-	}
-
-	if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, orderID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = $1, updated_at = NOW() WHERE id = $2`, orderStatusCancelled, orderID); err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to cancel order", map[string]interface{}{"error": err.Error()})
 		return
-	}
-
-	for _, it := range restore {
-		if _, err := tx.ExecContext(ctx, `
-UPDATE products
-SET stock = stock + $1, updated_at = NOW()
-WHERE id = $2 AND shop_id = $3
-`, it.Quantity, it.ProductID, shopID); err != nil {
-			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to restore stock", map[string]interface{}{"error": err.Error()})
-			return
-		}
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -1037,7 +1000,7 @@ WHERE id = $2 AND shop_id = $3
 		return
 	}
 
-	httpapi.OK(c, gin.H{"id": orderID, "status": "cancelled"})
+	httpapi.OK(c, gin.H{"id": orderID, "status": orderStatusCancelled})
 }
 
 // --- helpers ---
@@ -1192,19 +1155,18 @@ func stringMapValue(values map[string]interface{}, key string) string {
 }
 
 func canCancelOrder(status, paymentStatus string) (bool, string, map[string]interface{}) {
-	if status != "cancelled" && paymentStatus == "paid" {
+	if status != orderStatusCancelled && paymentStatus == "paid" {
 		return false, "paid orders cannot be cancelled", map[string]interface{}{
 			"payment_status": paymentStatus,
 		}
 	}
 
-	switch status {
-	case "pending", "confirmed", "processing", "cancelled":
+	// Cancelling an order that is already cancelled succeeds and changes nothing.
+	if status == orderStatusCancelled || isCancellableOrderStatus(status) {
 		return true, "", nil
-	default:
-		return false, "order cannot be cancelled at this stage", map[string]interface{}{
-			"status": status,
-		}
+	}
+	return false, "order cannot be cancelled at this stage", map[string]interface{}{
+		"status": status,
 	}
 }
 

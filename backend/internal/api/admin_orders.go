@@ -294,7 +294,7 @@ FOR UPDATE
 		return
 	}
 
-	if req.Status == "cancelled" && paymentStatus == "paid" {
+	if req.Status == orderStatusCancelled && paymentStatus == "paid" {
 		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "paid orders cannot be cancelled without a refund workflow", map[string]interface{}{
 			"payment_status": paymentStatus,
 		})
@@ -310,8 +310,7 @@ FOR UPDATE
 		return
 	}
 
-	// If cancelling, restore stock (same as customer cancellation).
-	if req.Status == "cancelled" {
+	if orderStatusRestoresStock(req.Status) {
 		if err := restoreOrderStockTx(ctx, tx, orderID, shopID); err != nil {
 			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to restore stock", map[string]interface{}{"error": err.Error()})
 			return
@@ -379,7 +378,7 @@ FOR UPDATE
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load order", map[string]interface{}{"error": err.Error()})
 		return
 	}
-	if status == "cancelled" {
+	if status == orderStatusCancelled {
 		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "cannot mark a cancelled order as paid", map[string]interface{}{
 			"status": status,
 		})

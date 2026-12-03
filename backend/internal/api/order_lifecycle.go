@@ -3,53 +3,91 @@ package api
 import (
 	"context"
 	"database/sql"
+	"sort"
 )
 
+// The order statuses, as the orders.status CHECK constraint lists them.
+const (
+	orderStatusPending        = "pending"
+	orderStatusConfirmed      = "confirmed"
+	orderStatusProcessing     = "processing"
+	orderStatusReady          = "ready"
+	orderStatusShipped        = "shipped"
+	orderStatusOutForDelivery = "out_for_delivery"
+	orderStatusDelivered      = "delivered"
+	orderStatusCancelled      = "cancelled"
+)
+
+var orderStatuses = []string{
+	orderStatusPending,
+	orderStatusConfirmed,
+	orderStatusProcessing,
+	orderStatusReady,
+	orderStatusShipped,
+	orderStatusOutForDelivery,
+	orderStatusDelivered,
+	orderStatusCancelled,
+}
+
+// The single forward step that each status allows, per delivery method.
+var orderStatusFlow = map[string]map[string]string{
+	"pickup": {
+		orderStatusPending:    orderStatusConfirmed,
+		orderStatusConfirmed:  orderStatusProcessing,
+		orderStatusProcessing: orderStatusReady,
+		orderStatusReady:      orderStatusDelivered,
+	},
+	"delivery": {
+		orderStatusPending:        orderStatusConfirmed,
+		orderStatusConfirmed:      orderStatusProcessing,
+		orderStatusProcessing:     orderStatusShipped,
+		orderStatusShipped:        orderStatusOutForDelivery,
+		orderStatusOutForDelivery: orderStatusDelivered,
+	},
+}
+
 func isKnownOrderStatus(status string) bool {
+	for _, known := range orderStatuses {
+		if status == known {
+			return true
+		}
+	}
+	return false
+}
+
+// An order can be cancelled, by the customer or the shop, until the goods are
+// ready to hand over.
+func isCancellableOrderStatus(status string) bool {
 	switch status {
-	case "pending", "confirmed", "processing", "ready", "shipped", "out_for_delivery", "delivered", "cancelled":
+	case orderStatusPending, orderStatusConfirmed, orderStatusProcessing:
 		return true
 	default:
 		return false
 	}
+}
+
+// Entering one of these statuses returns the order's items to stock.
+func orderStatusRestoresStock(status string) bool {
+	return status == orderStatusCancelled
 }
 
 func isAllowedStatusTransitionForDeliveryMethod(from, to, deliveryMethod string) bool {
 	if from == to {
 		return true
 	}
-
-	if to == "cancelled" {
-		return from == "pending" || from == "confirmed" || from == "processing"
+	if to == orderStatusCancelled {
+		return isCancellableOrderStatus(from)
 	}
-
-	var allowed map[string]map[string]bool
-	switch deliveryMethod {
-	case "pickup":
-		allowed = map[string]map[string]bool{
-			"pending":    {"confirmed": true},
-			"confirmed":  {"processing": true},
-			"processing": {"ready": true},
-			"ready":      {"delivered": true},
-		}
-	case "delivery":
-		allowed = map[string]map[string]bool{
-			"pending":          {"confirmed": true},
-			"confirmed":        {"processing": true},
-			"processing":       {"shipped": true},
-			"shipped":          {"out_for_delivery": true},
-			"out_for_delivery": {"delivered": true},
-		}
-	default:
+	steps, ok := orderStatusFlow[deliveryMethod]
+	if !ok {
 		return false
 	}
-
-	if next, ok := allowed[from]; ok {
-		return next[to]
-	}
-	return false
+	next, ok := steps[from]
+	return ok && next == to
 }
 
+// restoreOrderStockTx returns every item of the order to stock. The caller holds
+// the order row locked.
 func restoreOrderStockTx(ctx context.Context, tx *sql.Tx, orderID, shopID string) error {
 	rows, err := tx.QueryContext(ctx, `
 SELECT product_id::text, quantity
@@ -76,6 +114,10 @@ WHERE order_id = $1
 	if err := rows.Err(); err != nil {
 		return err
 	}
+
+	// Same lock order as deductOrderStockTx, so a cancel and a new order that
+	// share products cannot deadlock.
+	sort.Slice(items, func(i, j int) bool { return items[i].ProductID < items[j].ProductID })
 
 	for _, it := range items {
 		if _, err := tx.ExecContext(ctx, `
