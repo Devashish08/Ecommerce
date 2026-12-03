@@ -25,7 +25,7 @@ func TestEmbeddedMigrationsFreshAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(migrations), 9; got != want {
+	if got, want := len(migrations), 10; got != want {
 		t.Fatalf("embedded migration count = %d, want %d", got, want)
 	}
 

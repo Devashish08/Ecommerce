@@ -106,3 +106,58 @@ it('does not submit when identity changes during the final settings refresh', as
   expect(fetchMock.mock.calls.some(([url]) => url.endsWith('/orders'))).toBe(false);
   expect(push).not.toHaveBeenCalled();
 });
+
+type OrderAnswer = () => unknown;
+
+function stubOrderAnswers(answers: OrderAnswer[]) {
+  const orderKeys: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
+    if (url.endsWith('/addresses')) return ok({ addresses: [] });
+    if (url.endsWith('/cart/merge')) return ok(cart);
+    if (url.endsWith('/shops/main')) return ok(shop);
+    orderKeys.push((options?.headers as Record<string, string>)['Idempotency-Key']);
+    return answers[orderKeys.length - 1]();
+  }));
+  return orderKeys;
+}
+
+async function placeOrder(attempt: number, orderKeys: string[]) {
+  const button = () => screen.getByRole('button', { name: /Place Order/ }) as HTMLButtonElement;
+  await waitFor(() => expect(button().disabled).toBe(false));
+  fireEvent.click(button());
+  await waitFor(() => expect(orderKeys).toHaveLength(attempt));
+}
+
+const failedWith = (status: number, code: string) => () => ({ ok: false, status, json: async () => ({
+  success: false, data: null, error: { code, message: 'failed' } }) });
+
+it('sends the same Idempotency-Key when a retry follows a network failure', async () => {
+  const orderKeys = stubOrderAnswers([
+    () => { throw new TypeError('Failed to fetch'); },
+    () => ok({ id: 'order-1' }),
+  ]);
+  await openCheckout();
+  await placeOrder(1, orderKeys);
+  await placeOrder(2, orderKeys);
+  expect(orderKeys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(orderKeys[1]).toBe(orderKeys[0]);
+  await waitFor(() => expect(push).toHaveBeenCalledWith('/main/orders/order-1'));
+});
+
+it('sends the same Idempotency-Key when a retry follows an HTTP 5xx answer', async () => {
+  const orderKeys = stubOrderAnswers([failedWith(503, 'DB_ERROR'), () => ok({ id: 'order-1' })]);
+  await openCheckout();
+  await placeOrder(1, orderKeys);
+  await placeOrder(2, orderKeys);
+  expect(orderKeys[1]).toBe(orderKeys[0]);
+});
+
+it('sends a new Idempotency-Key after a definitive 4xx answer', async () => {
+  const orderKeys = stubOrderAnswers([failedWith(400, 'VALIDATION_ERROR'), () => ok({ id: 'order-1' })]);
+  await openCheckout();
+  await placeOrder(1, orderKeys);
+  await placeOrder(2, orderKeys);
+  expect(orderKeys[0]).toBeTruthy();
+  expect(orderKeys[1]).toBeTruthy();
+  expect(orderKeys[1]).not.toBe(orderKeys[0]);
+});

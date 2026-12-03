@@ -199,6 +199,22 @@ that omit this field retain their previous behavior.
 The order transaction clears its cart. Clients must not send a second cart
 DELETE after successful checkout, because that could remove newly added items.
 
+### Order idempotency
+
+Order creation accepts an optional `Idempotency-Key` header: 20 to 128
+characters of letters, digits, `-` or `_`. Any other value returns 400
+`VALIDATION_ERROR` before a statement runs. A client generates one key per
+checkout attempt and repeats it when the outcome is unknown, for example after a
+lost response. Migration `010_order_idempotency.sql` stores only the SHA-256 of
+the key, unique per shop. If an order with that key exists, the API places no
+new order, changes no stock or cart, and answers 200 with the stored order and
+`replayed: true`. A guest order carries the same `guest_access_token` again: with
+a key the token is derived from the shop and the key, not random. Only the signed-in
+user may replay a user order, and only a request with the same key may replay a
+guest order; any other request with that key gets 409 `IDEMPOTENCY_KEY_CONFLICT`.
+Run `backend/scripts/test_order_idempotency_api.py` with the same local
+environment as the other order suites.
+
 Cart integration regressions require a disposable local PostgreSQL database,
 all migrations, `seed_dev.sh`, and an API with development auth enabled:
 

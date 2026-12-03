@@ -34,7 +34,7 @@ import {
   ArrowLeft,
   MapPin
 } from 'lucide-react';
-import type { Address, DeliveryMethod, PaymentMethod, CreateOrderInput } from '@/types';
+import type { Address, ApiError, DeliveryMethod, PaymentMethod, CreateOrderInput } from '@/types';
 
 interface CheckoutPageProps {
   params: Promise<{ shop: string }>;
@@ -49,6 +49,13 @@ const initialShippingAddress: CheckoutShippingAddress = {
   state: '',
   pincode: '',
 };
+
+// After a network failure or an HTTP 5xx answer the order may or may not exist, so the
+// next submit must repeat the same Idempotency-Key. Any other answer is definitive.
+function orderOutcomeUnknown(error: ApiError | null | undefined): boolean {
+  if (!error) return false;
+  return error.code === 'NETWORK_ERROR' || (error.status ?? 0) >= 500;
+}
 
 export default function CheckoutPage({ params }: CheckoutPageProps) {
   const { shop: shopSlug } = use(params);
@@ -82,6 +89,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
   const submitting = useRef(false);
+  const orderIdempotencyKey = useRef<string | null>(null);
   const contactOwner = useRef<string | null | undefined>(undefined);
 
   // Shop settings
@@ -297,8 +305,12 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
         orderData.guest_phone = guestPhone;
       }
 
-      const response = await orderApi.createOrder(shopSlug, orderData);
-      if (owner !== useAuthStore.getState().firebaseUser?.uid) return;
+      orderIdempotencyKey.current ??= crypto.randomUUID();
+      const response = await orderApi.createOrder(shopSlug, orderData, orderIdempotencyKey.current);
+      const ownerChanged = owner !== useAuthStore.getState().firebaseUser?.uid;
+      // A key belongs to one customer: keep it only while the outcome is unknown and nobody else signed in.
+      if (ownerChanged || response.success || !orderOutcomeUnknown(response.error)) orderIdempotencyKey.current = null;
+      if (ownerChanged) return;
 
       if (response.success && response.data) {
         // The order transaction already consumed the cart. Never DELETE a later cart.

@@ -174,13 +174,16 @@ class ApiClient {
       const data = await response.json();
 
       if (!response.ok) {
+        const error = data.error || {
+          code: 'REQUEST_FAILED',
+          message: `Request failed with status ${response.status}`,
+        };
         return {
           success: false,
           data: null,
-          error: data.error || {
-            code: 'REQUEST_FAILED',
-            message: `Request failed with status ${response.status}`,
-          },
+          // A 5xx answer does not say whether the server applied the request, so
+          // callers that retry safely need the status. Other answers keep their shape.
+          error: response.status >= 500 ? { ...error, status: response.status } : error,
         };
       }
 
@@ -466,10 +469,11 @@ interface OrderWithToken extends Order {
 
 // Order API endpoints - uses OptionalAuth with guest order token support
 export const orderApi = {
-  createOrder: async (shopSlug: string, data: CreateOrderInput): Promise<ApiResponse<Order>> => {
+  createOrder: async (shopSlug: string, data: CreateOrderInput, idempotencyKey: string): Promise<ApiResponse<Order>> => {
     const response = await api.requestWithGuestSupport<OrderWithToken>(`/shops/${shopSlug}/orders`, {
       method: 'POST',
       body: data,
+      headers: { 'Idempotency-Key': idempotencyKey },
       includeSessionId: true,
     });
 

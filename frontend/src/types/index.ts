@@ -287,6 +287,8 @@ export interface ApiError {
   code: string;
   message: string;
   details?: Record<string, string>;
+  // Set only for an HTTP 5xx answer, where the server may or may not have applied the request.
+  status?: number;
 }
 
 export interface PaginatedResponse<T> {

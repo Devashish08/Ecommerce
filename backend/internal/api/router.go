@@ -61,7 +61,7 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 	router.Use(cors.New(cors.Config{
 		AllowOrigins:     deps.Config.CORSAllowOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Authorization", "Content-Type", "X-Session-Id", "X-Guest-Order-Token"},
+		AllowHeaders:     []string{"Authorization", "Content-Type", "X-Session-Id", "X-Guest-Order-Token", "Idempotency-Key"},
 		ExposeHeaders:    []string{"Content-Length", "X-Request-Id"},
 		AllowCredentials: false,
 	}))
