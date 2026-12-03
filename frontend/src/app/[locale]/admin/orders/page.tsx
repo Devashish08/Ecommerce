@@ -2,15 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
-import { useRouter } from '@/i18n/navigation';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Link } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -20,7 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PaymentMethodLabel } from '@/components/order/PaymentMethodLabel';
 import { OrderStatusSelect } from '@/components/admin/OrderStatusSelect';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -30,16 +22,10 @@ import { formatOrderDateIST, formatOrderTimeIST } from '@/lib/orderDate';
 import { ORDER_STATUSES } from '@/lib/orderStatus';
 import { formatPrice } from '@/lib/utils';
 import type { Order, OrderStatus, Pagination } from '@/types';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  Package,
-} from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { ChevronLeft, ChevronRight, Package, Phone, Store, Truck } from 'lucide-react';
 
 export default function AdminOrdersPage() {
-  const router = useRouter();
+  const t = useTranslations('AdminOrders');
   const tStatus = useTranslations('OrderStatus');
   const [orders, setOrders] = useState<Order[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
@@ -78,14 +64,14 @@ export default function AdminOrdersPage() {
         setOrders(response.data.items);
         setPagination(response.data.pagination);
       } else {
-        setError(response.error?.message || 'Failed to fetch orders');
+        setError(response.error?.message || t('loadFailed'));
       }
     } catch {
-      if (id === requestId.current) setError('An error occurred while fetching orders');
+      if (id === requestId.current) setError(t('loadError'));
     } finally {
       if (id === requestId.current) setIsLoading(false);
     }
-  }, [currentPage, statusFilter, startDate, endDate]);
+  }, [currentPage, statusFilter, startDate, endDate, t]);
 
   useEffect(() => {
     fetchOrders();
@@ -100,217 +86,187 @@ export default function AdminOrdersPage() {
     );
   };
 
-  const handleRowClick = (orderId: string) => {
-    router.push(`/admin/orders/${orderId}`);
-  };
-
-  const getCustomerName = (order: Order) => {
-    if (order.customer_name) return order.customer_name;
-    if (order.guest_name) return order.guest_name;
-    return 'Registered User';
-  };
+  const getCustomerName = (order: Order) => order.customer_name || order.guest_name || t('registeredUser');
 
   if (isLoading && orders.length === 0) {
     return <PageLoader />;
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Orders</h1>
-      </div>
+    <div className="space-y-4">
+      <h1 className="text-xl font-bold md:text-2xl">{t('title')}</h1>
 
       {/* Filters */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Filters</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-4">
-            <div className="w-[200px]">
-              <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setCurrentPage(1); }}>
-                <SelectTrigger aria-label="Filter order status">
-                  <SelectValue placeholder="Filter by status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{tStatus('filterAll')}</SelectItem>
-                  {ORDER_STATUSES.map((status) => (
-                    <SelectItem key={status} value={status}>
-                      {tStatus(`label.${status}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">From:</span>
-              <Input
-                type="date"
-                aria-label="Orders from date"
-                value={startDate}
-                onChange={(e) => { setStartDate(e.target.value); setCurrentPage(1); }}
-                className="w-[160px]"
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">To:</span>
-              <Input
-                type="date"
-                aria-label="Orders to date"
-                value={endDate}
-                onChange={(e) => { setEndDate(e.target.value); setCurrentPage(1); }}
-                className="w-[160px]"
-              />
-            </div>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setStatusFilter('all');
-                setStartDate('');
-                setEndDate('');
-                setCurrentPage(1);
-              }}
-            >
-              Clear Filters
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-2 gap-2 rounded-lg border bg-card p-3 md:flex md:flex-wrap md:items-center md:gap-4">
+        <div className="col-span-2 md:w-[200px]">
+          <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setCurrentPage(1); }}>
+            <SelectTrigger aria-label={t('filterStatus')} className="h-11! w-full">
+              <SelectValue placeholder={t('filterStatusPlaceholder')} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{tStatus('filterAll')}</SelectItem>
+              {ORDER_STATUSES.map((status) => (
+                <SelectItem key={status} value={status}>
+                  {tStatus(`label.${status}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <label className="flex min-w-0 flex-col gap-1 md:flex-row md:items-center md:gap-2">
+          <span className="shrink-0 text-sm text-muted-foreground">{t('from')}</span>
+          <Input
+            type="date"
+            aria-label={t('fromLabel')}
+            value={startDate}
+            onChange={(e) => { setStartDate(e.target.value); setCurrentPage(1); }}
+            className="h-11 min-w-0 md:w-[160px]"
+          />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1 md:flex-row md:items-center md:gap-2">
+          <span className="shrink-0 text-sm text-muted-foreground">{t('to')}</span>
+          <Input
+            type="date"
+            aria-label={t('toLabel')}
+            value={endDate}
+            onChange={(e) => { setEndDate(e.target.value); setCurrentPage(1); }}
+            className="h-11 min-w-0 md:w-[160px]"
+          />
+        </label>
+        {(statusFilter !== 'all' || startDate || endDate) && (
+          <Button
+            variant="outline"
+            className="col-span-2 h-11"
+            onClick={() => {
+              setStatusFilter('all');
+              setStartDate('');
+              setEndDate('');
+              setCurrentPage(1);
+            }}
+          >
+            {t('clear')}
+          </Button>
+        )}
+      </div>
 
-      {/* Orders Table */}
+      {/* Orders */}
       {error ? (
-        <ErrorDisplay title="Unable to load orders" message={error} onRetry={fetchOrders} />
+        <ErrorDisplay title={t('loadFailedTitle')} message={error} onRetry={fetchOrders} />
       ) : orders.length === 0 ? (
         <EmptyState
           icon={<Package className="h-10 w-10" />}
-          title="No orders found"
-          description="No orders match your current filters."
+          title={t('emptyTitle')}
+          description={t('emptyDescription')}
         />
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Order #</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Items</TableHead>
-                  <TableHead>Total</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Payment</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orders.map((order) => (
-                  <TableRow
-                    key={order.id}
-                    className="cursor-pointer"
-                    onClick={() => handleRowClick(order.id)}
-                  >
-                    <TableCell className="font-medium">
+        <ul className="space-y-3">
+          {orders.map((order) => {
+            const paid = order.payment_status === 'paid';
+            const MethodIcon = order.delivery_method === 'delivery' ? Truck : Store;
+            return (
+              <li key={order.id} className="rounded-lg border bg-card p-3 shadow-card md:p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link
+                      href={`/admin/orders/${order.id}`}
+                      aria-label={t('open', { number: order.order_number })}
+                      className="inline-flex min-h-11 items-center text-base font-semibold text-primary underline-offset-4 hover:underline"
+                    >
                       {order.order_number}
-                    </TableCell>
-                    <TableCell>
-                      {formatOrderDateIST(order.created_at)}
-                      <br />
-                      <span className="text-xs text-muted-foreground">
-                        {formatOrderTimeIST(order.created_at)}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <div>
-                        <span className="font-medium">{getCustomerName(order)}</span>
-                        {order.customer_phone && (
-                          <span className="block text-xs text-muted-foreground">
-                            {order.customer_phone}
-                          </span>
-                        )}
-                        {order.customer_email && (
-                          <span className="block text-xs text-muted-foreground">
-                            {order.customer_email}
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>{order.item_count ?? 0} items</TableCell>
-                    <TableCell className="font-medium">
-                      {formatPrice(order.total)}
-                    </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      <OrderStatusSelect
-                        orderId={order.id}
-                        currentStatus={order.status}
-                        deliveryMethod={order.delivery_method}
-                        disabled={isLoading}
-                        onStatusChange={(newStatus) =>
-                          handleStatusChange(order.id, newStatus)
-                        }
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          order.payment_status === 'paid' ? 'default' : 'outline'
-                        }
-                        className={
-                          order.payment_status === 'paid'
-                            ? 'bg-green-100 text-green-800 border-green-200'
-                            : 'bg-yellow-100 text-yellow-800 border-yellow-200'
-                        }
-                      >
-                        {order.payment_status === 'paid' ? 'Paid' : 'Pending'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => handleRowClick(order.id)}
-                          title="View details"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                    </Link>
+                    <p className="text-xs text-muted-foreground">
+                      <span>{formatOrderDateIST(order.created_at)}</span>
+                      {' · '}
+                      <span>{formatOrderTimeIST(order.created_at)}</span>
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-base font-semibold">{formatPrice(order.total)}</p>
+                    <p className="text-xs text-muted-foreground">{t('items', { count: order.item_count ?? 0 })}</p>
+                  </div>
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{getCustomerName(order)}</p>
+                    {order.customer_email && (
+                      <p className="truncate text-xs text-muted-foreground">{order.customer_email}</p>
+                    )}
+                  </div>
+                  {order.customer_phone && (
+                    <a
+                      href={`tel:${order.customer_phone}`}
+                      aria-label={t('call', { phone: order.customer_phone })}
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm font-medium"
+                    >
+                      <Phone className="h-4 w-4 text-primary" aria-hidden="true" />
+                      <span>{order.customer_phone}</span>
+                    </a>
+                  )}
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-1 font-medium">
+                    <MethodIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                    {order.delivery_method === 'delivery' ? t('delivery') : t('pickup')}
+                  </span>
+                  <span className="rounded-full bg-muted px-2 py-1 font-medium">
+                    <PaymentMethodLabel method={order.payment_method} />
+                  </span>
+                  <span
+                    className={
+                      paid
+                        ? 'rounded-full border border-success/25 bg-success-soft px-2 py-1 font-medium text-success'
+                        : 'rounded-full border border-warning/25 bg-warning-soft px-2 py-1 font-medium text-warning'
+                    }
+                  >
+                    {paid ? t('paid') : t('notPaid')}
+                  </span>
+                </div>
+
+                <div className="mt-3 border-t pt-3">
+                  <OrderStatusSelect
+                    orderId={order.id}
+                    currentStatus={order.status}
+                    deliveryMethod={order.delivery_method}
+                    disabled={isLoading}
+                    onStatusChange={(newStatus) => handleStatusChange(order.id, newStatus)}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       {/* Pagination */}
       {!error && pagination && pagination.total_pages > 1 && (
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col items-center gap-2 md:flex-row md:justify-between">
           <p className="text-sm text-muted-foreground">
-            Showing {(pagination.page - 1) * pagination.limit + 1} to{' '}
-            {Math.min(pagination.page * pagination.limit, pagination.total)} of{' '}
-            {pagination.total} orders
+            {t('showing', {
+              from: (pagination.page - 1) * pagination.limit + 1,
+              to: Math.min(pagination.page * pagination.limit, pagination.total),
+              total: pagination.total,
+            })}
           </p>
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              size="sm"
+              className="h-11"
               onClick={() => setCurrentPage((prev) => prev - 1)}
               disabled={currentPage === 1 || isLoading}
             >
               <ChevronLeft className="h-4 w-4" />
-              Previous
+              {t('previous')}
             </Button>
-            <span className="text-sm">
-              Page {pagination.page} of {pagination.total_pages}
-            </span>
+            <span className="text-sm">{t('page', { page: pagination.page, pages: pagination.total_pages })}</span>
             <Button
               variant="outline"
-              size="sm"
+              className="h-11"
               onClick={() => setCurrentPage((prev) => prev + 1)}
               disabled={currentPage === pagination.total_pages || isLoading}
             >
-              Next
+              {t('next')}
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>

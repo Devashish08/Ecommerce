@@ -1,62 +1,31 @@
-'use client';
-
-import { LucideIcon } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface StatsCardProps {
   title: string;
   value: string | number;
-  change?: number;
   icon: LucideIcon;
-  trend?: 'up' | 'down' | 'neutral';
+  // "attention" marks a number the shop has to act on, such as orders that wait.
+  tone?: 'neutral' | 'attention';
   className?: string;
 }
 
-export function StatsCard({
-  title,
-  value,
-  change,
-  icon: Icon,
-  trend = 'neutral',
-  className,
-}: StatsCardProps) {
-  const trendColors = {
-    up: 'text-green-600 bg-green-50',
-    down: 'text-red-600 bg-red-50',
-    neutral: 'text-muted-foreground bg-muted',
-  };
-
-  const trendIndicators = {
-    up: '+',
-    down: '',
-    neutral: '',
-  };
-
+// One number with its name. Small enough for two in a row on a phone.
+export function StatsCard({ title, value, icon: Icon, tone = 'neutral', className }: StatsCardProps) {
   return (
-    <Card className={cn('overflow-hidden', className)}>
-      <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            <p className="text-2xl font-bold">{value}</p>
-            {change !== undefined && (
-              <p
-                className={cn(
-                  'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
-                  trendColors[trend]
-                )}
-              >
-                {trendIndicators[trend]}
-                {change}%
-              </p>
-            )}
-          </div>
-          <div className="rounded-full bg-primary/10 p-3">
-            <Icon className="h-6 w-6 text-primary" />
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <div className={cn('flex items-center justify-between gap-2 rounded-lg border bg-card p-3 shadow-card md:p-5', className)}>
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-muted-foreground md:text-sm">{title}</p>
+        <p className="truncate text-xl font-bold md:text-2xl">{value}</p>
+      </div>
+      <div
+        className={cn(
+          'shrink-0 rounded-full p-2 md:p-3',
+          tone === 'attention' ? 'bg-warning-soft text-warning' : 'bg-brand-soft text-primary'
+        )}
+      >
+        <Icon className="h-5 w-5 md:h-6 md:w-6" aria-hidden="true" />
+      </div>
+    </div>
   );
 }

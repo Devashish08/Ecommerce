@@ -1,10 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { toast } from 'sonner';
 import { usePathname, useRouter } from '@/i18n/navigation';
-import { Menu, LogOut, User } from 'lucide-react';
+import { ExternalLink, LogOut, User } from 'lucide-react';
 import { useAuthStore } from '@/store';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
+import { AdminBottomNav } from '@/components/admin/AdminBottomNav';
+import { playNewOrderSound } from '@/components/admin/newOrderSound';
+import { usePendingOrderCount } from '@/components/admin/usePendingOrderCount';
+import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
+import { Link } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -16,6 +23,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { AdminShop } from '@/types';
 
 export default function AdminLayout({
   children,
@@ -27,7 +35,7 @@ export default function AdminLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isRetryingSignIn, setIsRetryingSignIn] = useState(false);
   const [retryMessage, setRetryMessage] = useState<string | null>(null);
-  const { user, firebaseUser, isLoading, isAuthenticated, error, errorCode, logout, syncUser } = useAuthStore();
+  const { user, firebaseUser, adminShops, isLoading, isAuthenticated, error, errorCode, logout, syncUser } = useAuthStore();
 
   const isAdmin = user?.role === 'shop_admin';
 
@@ -151,70 +159,122 @@ export default function AdminLayout({
       .slice(0, 2);
   };
 
+  const accountMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+          <Avatar>
+            <AvatarFallback>{getUserInitials()}</AvatarFallback>
+          </Avatar>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="font-normal">
+          <div className="flex flex-col space-y-1">
+            <p className="text-sm font-medium leading-none">{user.name}</p>
+            <p className="text-xs leading-none text-muted-foreground">
+              {user.email || user.phone}
+            </p>
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => router.push('/account/profile')}>
+          <User className="mr-2 h-4 w-4" />
+          Profile
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={handleLogout} className="text-destructive">
+          <LogOut className="mr-2 h-4 w-4" />
+          Log out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   return (
-    <div className="flex h-screen bg-background">
+    <AdminShell
+      shop={adminShops[0]}
+      sidebarOpen={sidebarOpen}
+      setSidebarOpen={setSidebarOpen}
+      header={accountMenu}
+    >
+      {children}
+    </AdminShell>
+  );
+}
+
+interface AdminShellProps {
+  shop?: AdminShop;
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
+  header: React.ReactNode;
+  children: React.ReactNode;
+}
+
+// The frame around every admin page. It is its own component so that the watch
+// for new orders starts only for a verified shop administrator.
+function AdminShell({ shop, sidebarOpen, setSidebarOpen, header, children }: AdminShellProps) {
+  const t = useTranslations('AdminNav');
+  const router = useRouter();
+
+  const announceNewOrder = useCallback(() => {
+    playNewOrderSound();
+    toast.success(t('newOrder'), {
+      duration: 15000,
+      action: { label: t('newOrderAction'), onClick: () => router.push('/admin/orders') },
+    });
+  }, [router, t]);
+  const pendingOrders = usePendingOrderCount(announceNewOrder);
+
+  // The waiting orders also show in the tab title, for a shop that keeps the page open in the background.
+  // A page change sets a new title, so the number is put back after each one.
+  const pathname = usePathname();
+  useEffect(() => {
+    const withoutCount = () => document.title.replace(/^\(\d+\) ?/, '');
+    document.title = pendingOrders ? `(${pendingOrders}) ${withoutCount()}` : withoutCount();
+    return () => {
+      document.title = withoutCount();
+    };
+  }, [pendingOrders, pathname]);
+
+  return (
+    <div className="flex h-dvh bg-background">
       {/* Sidebar */}
       <AdminSidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        shopName="Admin Panel"
+        shopName={shop?.name}
+        pendingOrders={pendingOrders}
       />
 
       {/* Main content */}
       <div className="flex flex-1 flex-col overflow-hidden">
         {/* Header */}
-        <header className="flex h-16 items-center justify-between border-b bg-card px-4">
-          <div className="flex items-center gap-4">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="lg:hidden"
-              onClick={() => setSidebarOpen(true)}
-            >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Open sidebar</span>
-            </Button>
-            <h1 className="text-lg font-semibold hidden sm:block">
-              Admin Dashboard
-            </h1>
+        <header className="flex h-14 items-center justify-between gap-2 border-b bg-card px-3 md:h-16 md:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="truncate text-base font-semibold md:text-lg lg:hidden">{shop?.name || t('fallbackTitle')}</p>
+            {shop && (
+              <Link
+                href={`/${shop.slug}`}
+                className="flex h-11 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium text-primary hover:bg-brand-soft"
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">{t('viewShop')}</span>
+              </Link>
+            )}
           </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-                <Avatar>
-                  <AvatarFallback>{getUserInitials()}</AvatarFallback>
-                </Avatar>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel className="font-normal">
-                <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium leading-none">{user.name}</p>
-                  <p className="text-xs leading-none text-muted-foreground">
-                    {user.email || user.phone}
-                  </p>
-                </div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => router.push('/account/profile')}>
-                <User className="mr-2 h-4 w-4" />
-                Profile
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleLogout} className="text-destructive">
-                <LogOut className="mr-2 h-4 w-4" />
-                Log out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <div className="flex shrink-0 items-center gap-2">
+            <LanguageSwitcher className="h-10" />
+            {header}
+          </div>
         </header>
 
-        {/* Page content */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">
+        {/* Page content; on a phone it ends above the bottom navigation */}
+        <main className="flex-1 overflow-y-auto p-3 pb-24 md:p-6 lg:pb-6">
           {children}
         </main>
       </div>
+      <AdminBottomNav pendingOrders={pendingOrders} onMore={() => setSidebarOpen(true)} />
     </div>
   );
 }

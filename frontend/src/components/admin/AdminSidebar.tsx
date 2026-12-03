@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
 import {
   LayoutDashboard,
@@ -19,48 +20,22 @@ interface AdminSidebarProps {
   isOpen: boolean;
   onClose: () => void;
   shopName?: string;
+  pendingOrders?: number | null;
 }
 
 const navigationItems = [
-  {
-    name: 'Dashboard',
-    href: '/admin',
-    icon: LayoutDashboard,
-  },
-  {
-    name: 'Products',
-    href: '/admin/products',
-    icon: Package,
-  },
-  {
-    name: 'Categories',
-    href: '/admin/categories',
-    icon: FolderTree,
-  },
-  {
-    name: 'Orders',
-    href: '/admin/orders',
-    icon: ShoppingCart,
-  },
-  {
-    name: 'Customers',
-    href: '/admin/customers',
-    icon: Users,
-  },
-  {
-    name: 'Inquiries',
-    href: '/admin/inquiries',
-    icon: MessageSquare,
-  },
-  {
-    name: 'Settings',
-    href: '/admin/settings',
-    icon: Settings,
-  },
-];
+  { key: 'dashboard', href: '/admin', icon: LayoutDashboard },
+  { key: 'products', href: '/admin/products', icon: Package },
+  { key: 'categories', href: '/admin/categories', icon: FolderTree },
+  { key: 'orders', href: '/admin/orders', icon: ShoppingCart },
+  { key: 'customers', href: '/admin/customers', icon: Users },
+  { key: 'inquiries', href: '/admin/inquiries', icon: MessageSquare },
+  { key: 'settings', href: '/admin/settings', icon: Settings },
+] as const;
 
-export function AdminSidebar({ isOpen, onClose, shopName }: AdminSidebarProps) {
-  const pathname = usePathname();
+export function AdminSidebar({ isOpen, onClose, shopName, pendingOrders }: AdminSidebarProps) {
+  const t = useTranslations('AdminNav');
+  const pathname = usePathname() || '';
 
   const isActive = (href: string) => {
     if (href === '/admin') {
@@ -91,7 +66,7 @@ export function AdminSidebar({ isOpen, onClose, shopName }: AdminSidebarProps) {
           <Link href="/admin" className="flex items-center gap-2">
             <Store className="h-6 w-6 text-primary" />
             <span className="font-semibold text-lg truncate">
-              {shopName || 'Admin Panel'}
+              {shopName || t('fallbackTitle')}
             </span>
           </Link>
           <Button
@@ -101,7 +76,7 @@ export function AdminSidebar({ isOpen, onClose, shopName }: AdminSidebarProps) {
             onClick={onClose}
           >
             <X className="h-5 w-5" />
-            <span className="sr-only">Close sidebar</span>
+            <span className="sr-only">{t('closeMenu')}</span>
           </Button>
         </div>
 
@@ -112,36 +87,31 @@ export function AdminSidebar({ isOpen, onClose, shopName }: AdminSidebarProps) {
               const Icon = item.icon;
               const active = isActive(item.href);
               return (
-                <li key={item.name}>
+                <li key={item.key}>
                   <Link
                     href={item.href}
                     onClick={onClose}
                     className={cn(
-                      'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                      'flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                       active
                         ? 'bg-primary text-primary-foreground'
                         : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
                     )}
                   >
-                    <Icon className="h-5 w-5" />
-                    {item.name}
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                    <span className="flex-1">{t(item.key)}</span>
+                    {item.key === 'orders' && !!pendingOrders && (
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-semibold text-white">
+                        <span aria-hidden="true">{pendingOrders > 99 ? '99+' : pendingOrders}</span>
+                        <span className="sr-only">{t('pendingOrders', { count: pendingOrders })}</span>
+                      </span>
+                    )}
                   </Link>
                 </li>
               );
             })}
           </ul>
         </nav>
-
-        {/* Footer */}
-        <div className="border-t p-4">
-          <Link
-            href="/"
-            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <Store className="h-4 w-4" />
-            View Store
-          </Link>
-        </div>
       </aside>
     </>
   );

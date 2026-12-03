@@ -1,12 +1,25 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AdminLayout from './layout';
+import { adminApi } from '@/lib/api';
 import { useAuthStore } from '@/store';
 import type { User } from '@/types';
 
 const push = vi.fn();
 const replace = vi.fn();
 const defaultSyncUser = useAuthStore.getState().syncUser;
+
+// The admin frame asks for the number of waiting orders; these tests are about the sign-in gate.
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  adminApi: {
+    getOrders: vi.fn(async () => ({
+      success: true,
+      data: { items: [], pagination: { page: 1, limit: 1, total: 2, total_pages: 2 } },
+      error: null,
+    })),
+  },
+}));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/admin',
@@ -68,6 +81,42 @@ describe('admin layout auth gate', () => {
     );
 
     expect(screen.getByText('Admin dashboard content')).toBeTruthy();
+  });
+
+  it('names the shop, links to its storefront and shows the waiting orders', async () => {
+    useAuthStore.setState({
+      user: adminUser,
+      firebaseUser: { uid: 'firebase-1' } as never,
+      adminShops: [{ id: 'shop-1', slug: 'main', name: 'Main Shop' }],
+      isAuthenticated: true,
+      isLoading: false,
+      error: null,
+    });
+
+    render(
+      <AdminLayout>
+        <div>Admin dashboard content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getAllByText('Main Shop').length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'View shop' }).getAttribute('href')).toBe('/main');
+    // The number shows on the Orders entry of the side menu and of the phone navigation.
+    expect(await screen.findAllByText('2 orders wait for you')).toHaveLength(2);
+    // jsdom trims the title, and this test page has no title of its own.
+    await waitFor(() => expect(document.title).toBe('(2)'));
+  });
+
+  it('does not ask for orders before the visitor is a verified shop administrator', () => {
+    vi.mocked(adminApi.getOrders).mockClear();
+    render(
+      <AdminLayout>
+        <div>Admin dashboard content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getByText('Please log in to access the admin panel.')).toBeTruthy();
+    expect(adminApi.getOrders).not.toHaveBeenCalled();
   });
 
   it('redirects a super admin to the platform workspace', async () => {

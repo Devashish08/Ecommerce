@@ -122,7 +122,7 @@ export function OrderStatusSelect({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         {nextStatus && (
-          <Button type="button" title={nextLabel} disabled={disabled || isUpdating} onClick={() => void updateStatus(nextStatus)}>
+          <Button type="button" title={nextLabel} className="h-11 flex-1 sm:flex-none" disabled={disabled || isUpdating} onClick={() => void updateStatus(nextStatus)}>
             {nextLabel}
           </Button>
         )}
@@ -131,7 +131,7 @@ export function OrderStatusSelect({
           onValueChange={(value) => handleStatusChange(value as OrderStatus)}
           disabled={disabled || isUpdating}
         >
-          <SelectTrigger className="w-[180px]" aria-label="Order status">
+          <SelectTrigger className="h-11! min-w-0 flex-1 sm:w-[180px] sm:flex-none" aria-label="Order status">
             {isUpdating ? (
               <div className="flex items-center gap-2">
                 <LoadingSpinner size="sm" />
@@ -150,14 +150,14 @@ export function OrderStatusSelect({
           </SelectContent>
         </Select>
         {deliveryMethod && canMarkNotCollected(status, deliveryMethod) && (
-          <Button type="button" variant="outline" disabled={disabled || isUpdating}
+          <Button type="button" variant="outline" className="h-11" disabled={disabled || isUpdating}
             onClick={() => handleStatusChange('not_collected')}>
             <PackageX className="h-4 w-4" aria-hidden="true" />
             {t('action.not_collected')}
           </Button>
         )}
         {['pending', 'confirmed', 'processing'].includes(status) && (
-          <Button type="button" variant="outline" size="icon" title="Cancel order" aria-label="Cancel order"
+          <Button type="button" variant="outline" size="icon" className="size-11" title="Cancel order" aria-label="Cancel order"
             disabled={disabled || isUpdating} onClick={() => handleStatusChange('cancelled')}>
             <XCircle className="h-4 w-4 text-destructive" />
           </Button>
