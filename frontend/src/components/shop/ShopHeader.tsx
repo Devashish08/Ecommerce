@@ -11,6 +11,7 @@ import { SafeImage } from '@/components/common/SafeImage';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useCartItemCount, useAuthStore } from '@/store';
 import { useShop } from '@/components/shop/ShopContext';
+import { OrdersPausedBanner } from '@/components/shop/OrdersPausedBanner';
 import { safeImageUrl } from '@/lib/utils';
 
 export function ShopHeader() {
@@ -43,6 +44,7 @@ export function ShopHeader() {
   };
 
   return (
+    <>
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container mx-auto px-4">
         {/* Top bar */}
@@ -188,5 +190,7 @@ export function ShopHeader() {
         </nav>
       </div>
     </header>
+    <OrdersPausedBanner variant="strip" />
+    </>
   );
 }

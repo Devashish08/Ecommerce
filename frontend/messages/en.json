@@ -30,7 +30,8 @@
       "shipped": "Shipped",
       "out_for_delivery": "Out for Delivery",
       "delivered": "Delivered",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "not_collected": "Not collected"
     },
     "heading": {
       "pending": "Order Placed",
@@ -40,7 +41,8 @@
       "shipped": "Order Shipped",
       "out_for_delivery": "Out for Delivery",
       "delivered": "Order Delivered",
-      "cancelled": "Order Cancelled"
+      "cancelled": "Order Cancelled",
+      "not_collected": "Order not collected"
     },
     "step": {
       "pending": "Order Placed",
@@ -58,10 +60,27 @@
       "shipped": "Mark shipped",
       "out_for_delivery": "Out for delivery",
       "delivered": "Mark delivered",
-      "collected": "Mark collected"
+      "collected": "Mark collected",
+      "not_collected": "Mark not collected"
     },
     "filterAll": "All Status",
-    "updated": "Order status updated to {status}"
+    "updated": "Order status updated to {status}",
+    "notCollected": {
+      "title": "Mark this order as not collected?",
+      "description": "The customer did not collect this order. The stock returns to the shop. This cannot be undone.",
+      "confirm": "Yes, mark not collected",
+      "updating": "Saving…"
+    },
+    "cancelReason": {
+      "customer": "You cancelled this order.",
+      "shop": "The shop cancelled this order.",
+      "expired": "This order was cancelled automatically because the shop did not confirm it within 24 hours."
+    },
+    "cancelReasonAdmin": {
+      "customer": "Cancelled by the customer.",
+      "shop": "Cancelled by the shop.",
+      "expired": "Cancelled automatically: the shop did not confirm it within 24 hours."
+    }
   },
   "NotFound": {
     "title": "Page not found",
@@ -85,6 +104,61 @@
     "search": {
       "label": "Search products",
       "placeholder": "Search products..."
+    },
+    "paused": {
+      "title": "Orders are paused",
+      "default": "This shop is not taking orders right now."
+    }
+  },
+  "Payment": {
+    "method": {
+      "cod": "Cash on Delivery",
+      "pay_at_store": "Pay at Store",
+      "upi": "Pay by UPI"
+    },
+    "description": {
+      "cod": "Pay when you receive your order",
+      "pay_at_store": "Pay when you pick up your order",
+      "upi": "You pay to the shop's UPI ID after you place the order"
+    },
+    "upiCard": {
+      "title": "Pay by UPI",
+      "amount": "Amount to pay",
+      "upiId": "UPI ID",
+      "payee": "Pay to",
+      "openApp": "Open UPI app",
+      "copy": "Copy UPI ID",
+      "copied": "UPI ID copied",
+      "copyFailed": "Could not copy. Select the UPI ID and copy it.",
+      "confirmNote": "The shop confirms your payment after it receives the money."
+    }
+  },
+  "AdminSettings": {
+    "orders": {
+      "title": "Orders",
+      "description": "Stop new orders for some time. Customers can still look at your shop.",
+      "pauseLabel": "Pause new orders",
+      "pauseHint": "While this is on, customers cannot place an order.",
+      "messageLabel": "Message for customers",
+      "messagePlaceholder": "e.g. Back on Monday"
+    },
+    "upi": {
+      "title": "UPI payment",
+      "description": "Customers can pay your UPI ID after they place an order. You mark the order paid when the money arrives.",
+      "idLabel": "UPI ID",
+      "idPlaceholder": "name@bank",
+      "idInvalid": "Enter a UPI ID like name@bank, with small letters, numbers, dots, dashes or underscores.",
+      "payeeLabel": "Payee name",
+      "payeeHint": "Customers see this name in their UPI app."
+    }
+  },
+  "AdminProducts": {
+    "stock": {
+      "decrease": "Decrease stock of {name}",
+      "increase": "Increase stock of {name}",
+      "soldOut": "Mark sold out",
+      "failed": "Could not change the stock. Try again.",
+      "inStock": "In stock"
     }
   }
 }

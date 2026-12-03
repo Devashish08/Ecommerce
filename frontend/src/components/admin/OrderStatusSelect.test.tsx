@@ -52,4 +52,57 @@ describe('order status actions', () => {
     expect(screen.queryByTitle('Cancel order')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });
+  it.each([
+    ['pickup', 'ready'],
+    ['delivery', 'out_for_delivery'],
+  ] as [DeliveryMethod, OrderStatus][])('marks a %s order not collected from %s only after confirmation', async (method, status) => {
+    const onStatusChange = vi.fn();
+    vi.mocked(adminApi.updateOrderStatus).mockResolvedValue({ success: true, data: null, error: null });
+    render(<OrderStatusSelect orderId="order-1" currentStatus={status} deliveryMethod={method} onStatusChange={onStatusChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mark not collected' }));
+    expect(adminApi.updateOrderStatus).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'Mark this order as not collected?' });
+    expect(dialog.textContent).toMatch(/stock/i);
+    expect(dialog.textContent).toMatch(/cannot be undone/i);
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark not collected' })); });
+    expect(adminApi.updateOrderStatus).toHaveBeenCalledExactlyOnceWith('order-1', 'not_collected');
+    expect(onStatusChange).toHaveBeenCalledWith('not_collected');
+  });
+
+  it('offers not collected in the list and asks before sending it', () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    render(<OrderStatusSelect orderId="order-1" currentStatus="ready" deliveryMethod="pickup" />);
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+    expect(screen.getByRole('option', { name: 'Not collected' })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('option', { name: 'Not collected' }), { key: 'Enter' });
+    expect(adminApi.updateOrderStatus).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Mark this order as not collected?' })).toBeTruthy();
+  });
+
+  it('keeps the dialog open with the server message when a paid order is refused, and sends nothing when closed', async () => {
+    vi.mocked(adminApi.updateOrderStatus).mockResolvedValue({ success: false, data: null,
+      error: { code: 'STATUS_NOT_ALLOWED', message: 'A paid order cannot be marked not collected' } });
+    const onStatusChange = vi.fn();
+    render(<OrderStatusSelect orderId="order-1" currentStatus="ready" deliveryMethod="pickup" onStatusChange={onStatusChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mark not collected' }));
+    const dialog = screen.getByRole('dialog', { name: 'Mark this order as not collected?' });
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark not collected' })); });
+    expect(within(dialog).getByRole('alert').textContent).toContain('A paid order cannot be marked not collected');
+    expect(onStatusChange).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep order' }));
+    expect(adminApi.updateOrderStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['pickup', 'processing'], ['pickup', 'delivered'], ['delivery', 'ready'], ['delivery', 'shipped'],
+    ['pickup', 'out_for_delivery'], ['delivery', 'pending'],
+  ] as [DeliveryMethod, OrderStatus][])('does not offer not collected for a %s order that is %s', (method, status) => {
+    render(<OrderStatusSelect orderId="order-1" currentStatus={status} deliveryMethod={method} />);
+    expect(screen.queryByRole('button', { name: 'Mark not collected' })).toBeNull();
+  });
+
+  it('offers no action for a not collected order', () => {
+    render(<OrderStatusSelect orderId="order-1" currentStatus="not_collected" deliveryMethod="pickup" />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });

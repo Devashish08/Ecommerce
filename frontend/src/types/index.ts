@@ -67,6 +67,11 @@ export interface ShopSettings {
   logo_url?: string;
   banner_url?: string;
   short_description?: string;
+  // Public: the storefront shows the pause and tells customers where to pay.
+  orders_paused?: boolean;
+  orders_paused_message?: string;
+  upi_id?: string;
+  upi_payee_name?: string;
 }
 
 // What a settings save sends: a null key is removed, an absent key is kept.
@@ -169,9 +174,14 @@ export type OrderStatus =
   | 'shipped'
   | 'out_for_delivery'
   | 'delivered'
-  | 'cancelled';
+  | 'cancelled'
+  | 'not_collected';
 
-export type PaymentMethod = 'cod' | 'pay_at_store';
+// Who ended a cancelled order. Null for an order that is not cancelled and for
+// one cancelled before the server kept the reason.
+export type CancelReason = 'customer' | 'shop' | 'expired';
+
+export type PaymentMethod = 'cod' | 'pay_at_store' | 'upi';
 export type PaymentStatus = 'pending' | 'paid';
 export type DeliveryMethod = 'pickup' | 'delivery';
 
@@ -189,6 +199,7 @@ export interface Order {
   shop_id?: string;
   order_number: string;
   status: OrderStatus;
+  cancel_reason?: CancelReason | null;
   subtotal: number;
   discount: number;
   delivery_charge: number;
@@ -317,6 +328,14 @@ export interface CreateOrderInput {
     items: { product_id: string; quantity: number; unit_price: number }[];
     total: number;
   };
+}
+
+// A quick stock change sends exactly one of these: a new value, or an amount to add.
+export type ProductStockChange = { stock: number } | { delta: number };
+
+export interface ProductStockResult {
+  id: string;
+  stock: number;
 }
 
 export interface CreateProductInput {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import {
+  canMarkNotCollected,
   getOrderStatusSteps,
   isCancellableOrderStatus,
   nextOrderStatus,
@@ -52,5 +53,27 @@ describe('order status rules', () => {
     for (const status of new Set([...ORDER_FLOW.pickup, ...ORDER_FLOW.delivery])) {
       expect(en.OrderStatus.step[status]).toBeTruthy();
     }
+  });
+});
+
+describe('not collected', () => {
+  it('is a destructive status on no path, like cancelled', () => {
+    expect(ORDER_STATUSES).toContain('not_collected');
+    expect(ORDER_STATUS_TONE.not_collected).toBe('destructive');
+    expect(ORDER_FLOW.pickup).not.toContain('not_collected');
+    expect(ORDER_FLOW.delivery).not.toContain('not_collected');
+    expect(nextOrderStatus('not_collected', 'pickup')).toBeNull();
+    expect(isCancellableOrderStatus('not_collected')).toBe(false);
+  });
+
+  it('is allowed from ready for pickup and from out for delivery only', () => {
+    expect(ORDER_STATUSES.filter((status) => canMarkNotCollected(status, 'pickup'))).toEqual(['ready']);
+    expect(ORDER_STATUSES.filter((status) => canMarkNotCollected(status, 'delivery'))).toEqual(['out_for_delivery']);
+  });
+
+  it('has a label, a heading and an action text', () => {
+    expect(en.OrderStatus.label.not_collected).toBe('Not collected');
+    expect(en.OrderStatus.heading.not_collected).toBe('Order not collected');
+    expect(en.OrderStatus.action.not_collected).toBeTruthy();
   });
 });

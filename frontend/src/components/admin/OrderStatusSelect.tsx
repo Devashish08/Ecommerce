@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { XCircle } from 'lucide-react';
+import { PackageX, XCircle } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -15,8 +15,10 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
-import { isCancellableOrderStatus, nextOrderStatus, ORDER_STATUSES } from '@/lib/orderStatus';
+import { canMarkNotCollected, isCancellableOrderStatus, nextOrderStatus, ORDER_STATUSES } from '@/lib/orderStatus';
 import type { DeliveryMethod, OrderStatus } from '@/types';
+
+type ConfirmedStatus = Extract<OrderStatus, 'cancelled' | 'not_collected'>;
 
 interface OrderStatusSelectProps {
   orderId: string;
@@ -26,7 +28,7 @@ interface OrderStatusSelectProps {
   disabled?: boolean;
 }
 
-// The statuses an admin may choose from the current one: stay, the next step, or cancel.
+// The statuses an admin may choose from the current one: stay, the next step, cancel, or not collected.
 function allowedNextStatuses(
   currentStatus: OrderStatus,
   deliveryMethod?: DeliveryMethod
@@ -43,6 +45,9 @@ function allowedNextStatuses(
   if (isCancellableOrderStatus(currentStatus)) {
     next.push('cancelled');
   }
+  if (canMarkNotCollected(currentStatus, deliveryMethod)) {
+    next.push('not_collected');
+  }
   return next;
 }
 
@@ -56,7 +61,10 @@ export function OrderStatusSelect({
   const t = useTranslations('OrderStatus');
   const [isUpdating, setIsUpdating] = useState(false);
   const [status, setStatus] = useState<OrderStatus>(currentStatus);
-  const [cancelOpen, setCancelOpen] = useState(false);
+  // The two ends of an order that ask first. The status stays set while the dialog closes,
+  // so its text does not change during the fade.
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmStatus, setConfirmStatus] = useState<ConfirmedStatus>('cancelled');
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
   const visibleStatusOptions = useMemo(() => {
@@ -64,7 +72,8 @@ export function OrderStatusSelect({
     return ORDER_STATUSES.filter((option) => allowed.has(option));
   }, [deliveryMethod, status]);
   const nextStatus = deliveryMethod
-    ? allowedNextStatuses(status, deliveryMethod).find((value) => value !== status && value !== 'cancelled')
+    ? allowedNextStatuses(status, deliveryMethod).find(
+      (value) => value !== status && value !== 'cancelled' && value !== 'not_collected')
     : undefined;
   const nextLabel = nextStatus === 'delivered' && deliveryMethod === 'pickup'
     ? t('action.collected') : nextStatus && nextStatus !== 'cancelled' && nextStatus !== 'pending' ? t(`action.${nextStatus}`) : undefined;
@@ -84,7 +93,7 @@ export function OrderStatusSelect({
 
       if (response.success) {
         setStatus(newStatus);
-        setCancelOpen(false);
+        setConfirmOpen(false);
         onStatusChange?.(newStatus);
         toast.success(t('updated', { status: t(`label.${newStatus}`) }));
       } else {
@@ -100,9 +109,10 @@ export function OrderStatusSelect({
 
   const handleStatusChange = (newStatus: OrderStatus) => {
     if (disabled || pending.current) return;
-    if (newStatus === 'cancelled') {
+    if (newStatus === 'cancelled' || newStatus === 'not_collected') {
       setError(null);
-      setCancelOpen(true);
+      setConfirmStatus(newStatus);
+      setConfirmOpen(true);
     } else {
       void updateStatus(newStatus);
     }
@@ -139,6 +149,13 @@ export function OrderStatusSelect({
             ))}
           </SelectContent>
         </Select>
+        {deliveryMethod && canMarkNotCollected(status, deliveryMethod) && (
+          <Button type="button" variant="outline" disabled={disabled || isUpdating}
+            onClick={() => handleStatusChange('not_collected')}>
+            <PackageX className="h-4 w-4" aria-hidden="true" />
+            {t('action.not_collected')}
+          </Button>
+        )}
         {['pending', 'confirmed', 'processing'].includes(status) && (
           <Button type="button" variant="outline" size="icon" title="Cancel order" aria-label="Cancel order"
             disabled={disabled || isUpdating} onClick={() => handleStatusChange('cancelled')}>
@@ -146,18 +163,24 @@ export function OrderStatusSelect({
           </Button>
         )}
       </div>
-      {error && !cancelOpen && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <Dialog open={cancelOpen} onOpenChange={(open) => { if (!pending.current) setCancelOpen(open); }}>
+      {error && !confirmOpen && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <Dialog open={confirmOpen} onOpenChange={(open) => { if (!pending.current) setConfirmOpen(open); }}>
         <DialogContent showCloseButton={!isUpdating}>
           <DialogHeader>
-            <DialogTitle>Cancel this order?</DialogTitle>
-            <DialogDescription>This cannot be undone. The reserved stock will be restored.</DialogDescription>
+            <DialogTitle>{confirmStatus === 'cancelled' ? 'Cancel this order?' : t('notCollected.title')}</DialogTitle>
+            <DialogDescription>
+              {confirmStatus === 'cancelled'
+                ? 'This cannot be undone. The reserved stock will be restored.'
+                : t('notCollected.description')}
+            </DialogDescription>
           </DialogHeader>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={isUpdating} onClick={() => setCancelOpen(false)}>Keep order</Button>
-            <Button type="button" variant="destructive" disabled={disabled || isUpdating} onClick={() => void updateStatus('cancelled')}>
-              {isUpdating ? 'Cancelling…' : 'Cancel order'}
+            <Button type="button" variant="outline" disabled={isUpdating} onClick={() => setConfirmOpen(false)}>Keep order</Button>
+            <Button type="button" variant="destructive" disabled={disabled || isUpdating} onClick={() => void updateStatus(confirmStatus)}>
+              {confirmStatus === 'cancelled'
+                ? (isUpdating ? 'Cancelling…' : 'Cancel order')
+                : (isUpdating ? t('notCollected.updating') : t('notCollected.confirm'))}
             </Button>
           </DialogFooter>
         </DialogContent>

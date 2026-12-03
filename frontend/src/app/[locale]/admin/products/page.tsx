@@ -2,9 +2,11 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
+import { useTranslations } from 'next-intl';
+import { toast } from 'sonner';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
-import { Plus, Pencil, Trash2, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Minus, Pencil, Trash2, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -36,9 +38,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import { adminApi } from '@/lib/api';
 import { formatPrice, safeImageUrl } from '@/lib/utils';
-import type { Product, Category, Pagination } from '@/types';
+import type { Product, Category, Pagination, ProductStockChange } from '@/types';
 
 export default function AdminProductsPage() {
+  const t = useTranslations('AdminProducts.stock');
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -53,6 +56,10 @@ export default function AdminProductsPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const requestId = useRef(0);
   const deleting = useRef(false);
+  // The products whose stock change is on its way. A row takes one change at a time, so
+  // the number shown is always the answer to the last request.
+  const [stockBusy, setStockBusy] = useState<ReadonlySet<string>>(new Set());
+  const stockBusyIds = useRef(new Set<string>());
 
   // Filter states
   const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
@@ -188,6 +195,26 @@ export default function AdminProductsPage() {
     }
   }, [productToDelete]);
 
+  const changeStock = useCallback(async (product: Product, change: ProductStockChange) => {
+    if (stockBusyIds.current.has(product.id)) return;
+    stockBusyIds.current.add(product.id);
+    setStockBusy(new Set(stockBusyIds.current));
+    try {
+      const response = await adminApi.changeProductStock(product.id, change);
+      if (response.success && response.data) {
+        const { stock } = response.data;
+        setProducts((prev) => prev.map((p) => (p.id === product.id ? { ...p, stock } : p)));
+      } else {
+        toast.error(response.error?.message || t('failed'));
+      }
+    } catch {
+      toast.error(t('failed'));
+    } finally {
+      stockBusyIds.current.delete(product.id);
+      setStockBusy(new Set(stockBusyIds.current));
+    }
+  }, [t]);
+
   const getCategoryName = (categoryId: string | undefined) => {
     if (!categoryId) return 'Uncategorized';
     const category = categories.find((c) => c.id === categoryId);
@@ -201,7 +228,7 @@ export default function AdminProductsPage() {
     if (stock <= threshold) {
       return <Badge variant="secondary">Low Stock</Badge>;
     }
-    return <Badge variant="default">{stock} in stock</Badge>;
+    return <Badge variant="default">{t('inStock')}</Badge>;
   };
 
   return (
@@ -361,7 +388,44 @@ export default function AdminProductsPage() {
                     )}
                   </TableCell>
                   <TableCell>
-                    {getStockStatus(product.stock, product.low_stock_threshold)}
+                    <div className="space-y-2">
+                      {getStockStatus(product.stock, product.low_stock_threshold)}
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          aria-label={t('decrease', { name: product.name })}
+                          disabled={stockBusy.has(product.id) || product.stock <= 0}
+                          onClick={() => void changeStock(product, { delta: -1 })}
+                        >
+                          <Minus className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                        <output className="min-w-10 text-center font-medium tabular-nums">
+                          {product.stock}
+                        </output>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          aria-label={t('increase', { name: product.name })}
+                          disabled={stockBusy.has(product.id)}
+                          onClick={() => void changeStock(product, { delta: 1 })}
+                        >
+                          <Plus className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                      </div>
+                      {product.stock > 0 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          disabled={stockBusy.has(product.id)}
+                          onClick={() => void changeStock(product, { stock: 0 })}
+                        >
+                          {t('soldOut')}
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell>
                     {product.is_active ? (

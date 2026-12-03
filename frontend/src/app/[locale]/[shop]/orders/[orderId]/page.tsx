@@ -9,6 +9,9 @@ import { useAuthStore } from '@/store';
 import { formatPrice, formatDateTime } from '@/lib/utils';
 import { getOrderStatusSteps } from '@/lib/orderStatus';
 import { OrderStatusBadge } from '@/components/order/OrderStatusBadge';
+import { CancelReason } from '@/components/order/CancelReason';
+import { PaymentMethodLabel } from '@/components/order/PaymentMethodLabel';
+import { UpiPayCard } from '@/components/order/UpiPayCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -123,6 +126,9 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
   const isPickup = order.delivery_method === 'pickup';
   const statusSteps = getOrderStatusSteps(order.status, order.delivery_method);
   const canCancel = order.status === 'pending';
+  // Paying is still to do for an order on UPI that is neither paid nor ended.
+  const awaitsUpiPayment = order.payment_method === 'upi' && order.payment_status === 'pending'
+    && order.status !== 'cancelled' && order.status !== 'not_collected';
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -148,13 +154,16 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
           Order #{order.order_number}
         </p>
         <OrderStatusBadge status={order.status} className="mt-3" />
+        {order.status === 'cancelled' && <CancelReason reason={order.cancel_reason} audience="customer" className="mt-2" />}
       </div>
 
       <div className="grid lg:grid-cols-3 gap-8">
         {/* Main Content */}
         <div className="lg:col-span-2 space-y-6">
           {/* Track Order Section - Status Timeline */}
-          {order.status !== 'cancelled' && (
+          {awaitsUpiPayment && <UpiPayCard order={order} />}
+
+          {order.status !== 'cancelled' && order.status !== 'not_collected' && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -333,7 +342,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
                 <div>
                   <p className="text-muted-foreground">Payment Method</p>
                   <p className="font-medium">
-                    {order.payment_method === 'cod' ? 'Cash on Delivery' : 'Pay at Store'}
+                    <PaymentMethodLabel method={order.payment_method} />
                   </p>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 import type { DeliveryMethod, OrderStatus } from '@/types';
 
-// The same statuses, steps and cancel rule as backend/internal/api/order_lifecycle.go.
+// The same statuses, steps, cancel rule and not collected rule as backend/internal/api/order_lifecycle.go.
 // Their texts are in the message files under "OrderStatus".
 export const ORDER_STATUSES = [
   'pending',
@@ -11,10 +11,11 @@ export const ORDER_STATUSES = [
   'out_for_delivery',
   'delivered',
   'cancelled',
+  'not_collected',
 ] as const satisfies readonly OrderStatus[];
 
-// A cancelled order is on no path: cancelling leaves the flow.
-export type OrderFlowStatus = Exclude<OrderStatus, 'cancelled'>;
+// A cancelled or not collected order is on no path: both leave the flow.
+export type OrderFlowStatus = Exclude<OrderStatus, 'cancelled' | 'not_collected'>;
 
 export const ORDER_FLOW: Record<DeliveryMethod, readonly OrderFlowStatus[]> = {
   pickup: ['pending', 'confirmed', 'processing', 'ready', 'delivered'],
@@ -32,6 +33,7 @@ export const ORDER_STATUS_TONE: Record<OrderStatus, StatusTone> = {
   out_for_delivery: 'info',
   delivered: 'success',
   cancelled: 'destructive',
+  not_collected: 'destructive',
 };
 
 export function isKnownOrderStatus(status: string): status is OrderStatus {
@@ -40,6 +42,13 @@ export function isKnownOrderStatus(status: string): status is OrderStatus {
 
 export function isCancellableOrderStatus(status: OrderStatus): boolean {
   return status === 'pending' || status === 'confirmed' || status === 'processing';
+}
+
+// The shop marks an order not collected when the customer did not come or could not be
+// reached: from ready for pickup, or from out for delivery. Never for a paid order; that
+// part is checked by the server, which knows the payment.
+export function canMarkNotCollected(status: OrderStatus, deliveryMethod: DeliveryMethod): boolean {
+  return status === (deliveryMethod === 'pickup' ? 'ready' : 'out_for_delivery');
 }
 
 export function nextOrderStatus(status: OrderStatus, deliveryMethod: DeliveryMethod): OrderStatus | null {

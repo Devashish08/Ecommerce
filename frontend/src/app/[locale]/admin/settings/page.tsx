@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { PageLoader, LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 import { adminApi } from '@/lib/api';
+import { normalizeUpiId, UPI_ID_PATTERN } from '@/lib/upi';
 import { isValidPincode, normalizeIndianPincode6, paiseToRupees, rupeesToPaise } from '@/lib/utils';
 import type { Shop, ShopSettingsPatch, ShopSettingsUpdate } from '@/types';
 import {
@@ -26,6 +28,8 @@ import {
   Plus,
   MessageCircle,
   ImageIcon,
+  PauseCircle,
+  Smartphone,
 } from 'lucide-react';
 
 function isValidIndianWhatsAppNumber(value: string): boolean {
@@ -43,6 +47,7 @@ function parseMoneyInput(value: string, fieldName: string): number | null {
 }
 
 export default function SettingsPage() {
+  const t = useTranslations('AdminSettings');
   const [shop, setShop] = useState<Shop | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -72,6 +77,13 @@ export default function SettingsPage() {
   const [storeAddress, setStoreAddress] = useState('');
   const [pickupHours, setPickupHours] = useState('');
 
+  // Shop controls
+  const [ordersPaused, setOrdersPaused] = useState(false);
+  const [ordersPausedMessage, setOrdersPausedMessage] = useState('');
+  const [upiId, setUpiId] = useState('');
+  const [upiPayeeName, setUpiPayeeName] = useState('');
+  const [upiIdError, setUpiIdError] = useState<string | null>(null);
+
   const fetchSettings = async () => {
     setIsLoading(true);
     setError(null);
@@ -98,6 +110,10 @@ export default function SettingsPage() {
           setShortDescription(settings.short_description || '');
           setLogoUrl(settings.logo_url || '');
           setBannerUrl(settings.banner_url || '');
+          setOrdersPaused(settings.orders_paused ?? false);
+          setOrdersPausedMessage(settings.orders_paused_message || '');
+          setUpiId(settings.upi_id || '');
+          setUpiPayeeName(settings.upi_payee_name || '');
           setServiceablePincodes(settings.serviceable_pincodes || []);
           setDeliveryCharge(
             settings.delivery_charge != null ? paiseToRupees(settings.delivery_charge) : ''
@@ -159,6 +175,13 @@ export default function SettingsPage() {
         throw new Error('Enable delivery or pickup before saving settings');
       }
 
+      const normalizedUpiId = normalizeUpiId(upiId);
+      if (normalizedUpiId && !UPI_ID_PATTERN.test(normalizedUpiId)) {
+        setUpiIdError(t('upi.idInvalid'));
+        throw new Error(t('upi.idInvalid'));
+      }
+      setUpiIdError(null);
+
       const deliveryChargePaise = parseMoneyInput(deliveryCharge, 'Delivery charge');
       const freeDeliveryAbovePaise = parseMoneyInput(freeDeliveryAbove, 'Free delivery threshold');
 
@@ -184,6 +207,10 @@ export default function SettingsPage() {
         short_description: shortDescription || null,
         logo_url: logoUrl || null,
         banner_url: bannerUrl || null,
+        orders_paused: ordersPaused,
+        orders_paused_message: ordersPausedMessage.trim() || null,
+        upi_id: normalizedUpiId || null,
+        upi_payee_name: upiPayeeName.trim() || null,
       };
 
       const updateData: ShopSettingsUpdate = {
@@ -258,6 +285,38 @@ export default function SettingsPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
+        {/* Pause new orders */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <PauseCircle className="h-5 w-5" />
+              {t('orders.title')}
+            </CardTitle>
+            <CardDescription>{t('orders.description')}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Label htmlFor="ordersPaused" className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
+              <span className="space-y-0.5">
+                <span className="block">{t('orders.pauseLabel')}</span>
+                <span className="block text-xs font-normal text-muted-foreground">{t('orders.pauseHint')}</span>
+              </span>
+              <Switch id="ordersPaused" aria-label={t('orders.pauseLabel')} checked={ordersPaused} onCheckedChange={setOrdersPaused} />
+            </Label>
+            <div className="space-y-2">
+              <Label htmlFor="ordersPausedMessage">{t('orders.messageLabel')}</Label>
+              <Textarea
+                id="ordersPausedMessage"
+                value={ordersPausedMessage}
+                onChange={(e) => setOrdersPausedMessage(e.target.value)}
+                placeholder={t('orders.messagePlaceholder')}
+                maxLength={200}
+                rows={2}
+              />
+              <p className="text-xs text-muted-foreground">{ordersPausedMessage.length}/200</p>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Basic Information */}
         <Card>
           <CardHeader>
@@ -535,6 +594,51 @@ export default function SettingsPage() {
                 </div>
               </>
             )}
+          </CardContent>
+        </Card>
+
+        {/* UPI payment */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Smartphone className="h-5 w-5" />
+              {t('upi.title')}
+            </CardTitle>
+            <CardDescription>{t('upi.description')}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="upiId">{t('upi.idLabel')}</Label>
+              <Input
+                id="upiId"
+                value={upiId}
+                onChange={(e) => {
+                  setUpiId(e.target.value);
+                  setUpiIdError(null);
+                }}
+                placeholder={t('upi.idPlaceholder')}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-invalid={Boolean(upiIdError)}
+                aria-describedby={upiIdError ? 'upi-id-error' : undefined}
+              />
+              {upiIdError && (
+                <p id="upi-id-error" role="alert" className="text-sm text-destructive">
+                  {upiIdError}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="upiPayeeName">{t('upi.payeeLabel')}</Label>
+              <Input
+                id="upiPayeeName"
+                value={upiPayeeName}
+                onChange={(e) => setUpiPayeeName(e.target.value)}
+                maxLength={80}
+              />
+              <p className="text-xs text-muted-foreground">{t('upi.payeeHint')}</p>
+            </div>
           </CardContent>
         </Card>
 

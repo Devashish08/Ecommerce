@@ -22,6 +22,8 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { OrderStatusBadge } from '@/components/order/OrderStatusBadge';
 import { OrderStatusSelect } from '@/components/admin/OrderStatusSelect';
+import { CancelReason } from '@/components/order/CancelReason';
+import { PaymentMethodLabel } from '@/components/order/PaymentMethodLabel';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { adminApi } from '@/lib/api';
 import {
@@ -82,7 +84,8 @@ export default function AdminOrderDetailPage() {
 
   const handleStatusChange = (newStatus: OrderStatus) => {
     if (order) {
-      setOrder({ ...order, status: newStatus });
+      // The shop cancelled it here; the server keeps the same reason.
+      setOrder({ ...order, status: newStatus, cancel_reason: newStatus === 'cancelled' ? 'shop' : order.cancel_reason });
     }
   };
 
@@ -192,6 +195,7 @@ export default function AdminOrderDetailPage() {
               <div className="hidden print:block">
                 <OrderStatusBadge status={order.status} />
               </div>
+              {order.status === 'cancelled' && <CancelReason reason={order.cancel_reason} audience="admin" className="mt-2" />}
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Delivery Method</p>
@@ -261,9 +265,7 @@ export default function AdminOrderDetailPage() {
             <div>
               <p className="text-sm text-muted-foreground">Payment Method</p>
               <p className="font-medium">
-                {order.payment_method === 'cod'
-                  ? 'Cash on Delivery'
-                  : 'Pay at Store'}
+                <PaymentMethodLabel method={order.payment_method} />
               </p>
             </div>
             <div>

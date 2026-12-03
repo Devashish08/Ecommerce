@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle, Clock, Package, Truck, XCircle, type LucideIcon } from 'lucide-react';
+import { CheckCircle, Clock, Package, PackageX, Truck, XCircle, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
 import { isKnownOrderStatus, ORDER_STATUS_TONE, type StatusTone } from '@/lib/orderStatus';
@@ -23,6 +23,7 @@ const statusIcon: Record<OrderStatus, LucideIcon> = {
   out_for_delivery: Truck,
   delivered: CheckCircle,
   cancelled: XCircle,
+  not_collected: PackageX,
 };
 
 interface OrderStatusBadgeProps {

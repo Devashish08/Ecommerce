@@ -2,7 +2,7 @@ import { getIdToken } from './firebase';
 import type {
   ApiResponse, Shop, ShopDirectoryItem, Category, Product, Cart, Order, User, Address, AddressInput, AdminCustomer,
   WishlistItem, Inquiry, PaginatedResponse, CreateOrderInput,
-  CreateProductInput, UpdateProductInput, CreateCategoryInput,
+  CreateProductInput, UpdateProductInput, ProductStockChange, ProductStockResult, CreateCategoryInput,
   UpdateCategoryInput, OrderStatus, DashboardStats, VerifyTokenResponse,
   ShopSettingsUpdate,
 } from '@/types';
@@ -623,6 +623,8 @@ export const adminApi = {
   updateProduct: (id: string, data: UpdateProductInput) =>
     api.put<Product>(`/admin/products/${id}`, data, true),
   deleteProduct: (id: string) => api.delete<void>(`/admin/products/${id}`, true),
+  changeProductStock: (id: string, change: ProductStockChange) =>
+    api.patch<ProductStockResult>(`/admin/products/${id}/stock`, change, true),
 
   // Categories - returns { categories: [...] }
   getCategories: async (): Promise<ApiResponse<Category[]>> => {

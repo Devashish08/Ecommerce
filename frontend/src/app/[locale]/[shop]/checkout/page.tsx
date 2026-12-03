@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, use } from 'react';
+import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { toast } from 'sonner';
 import { useCartItems, useCartSubtotal, useCartStore, useAuthStore, useShopStore } from '@/store';
@@ -20,11 +21,13 @@ import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorDisplay } from '@/components/common/ErrorDisplay';
+import { OrdersPausedBanner } from '@/components/shop/OrdersPausedBanner';
 import {
   Truck,
   Store,
   CreditCard,
   Banknote,
+  Smartphone,
   ShoppingBag,
   AlertCircle,
   LogIn,
@@ -59,6 +62,7 @@ function orderOutcomeUnknown(error: ApiError | null | undefined): boolean {
 export default function CheckoutPage({ params }: CheckoutPageProps) {
   const { shop: shopSlug } = use(params);
   const router = useRouter();
+  const tPayment = useTranslations('Payment');
 
   // Store hooks
   const cartItems = useCartItems();
@@ -96,6 +100,8 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const pickupEnabled = currentShop?.settings?.pickup_enabled === true;
   const deliveryEnabled = currentShop?.settings?.delivery_enabled === true;
   const checkoutUnavailable = !pickupEnabled && !deliveryEnabled;
+  const upiAvailable = Boolean(currentShop?.settings?.upi_id);
+  const ordersPaused = currentShop?.settings?.orders_paused === true;
 
   // Set default order type based on shop settings
   useEffect(() => {
@@ -109,12 +115,15 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
     }
   }, [checkoutUnavailable, deliveryEnabled, orderType, pickupEnabled]);
 
-  // Reset payment method when order type changes
+  // Reset a payment method that the order type or the shop no longer offers. UPI is open to
+  // pickup and delivery, so it stays when the order type changes; pay at store is for pickup only.
   useEffect(() => {
-    if (orderType === 'delivery') {
-      setPaymentMethod('cod');
-    }
-  }, [orderType]);
+    setPaymentMethod(current => {
+      if (current === 'pay_at_store' && orderType === 'delivery') return 'cod';
+      if (current === 'upi' && !upiAvailable) return 'cod';
+      return current;
+    });
+  }, [orderType, upiAvailable]);
 
   useEffect(() => {
     let cancelled = false;
@@ -341,6 +350,10 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
             : 'This item is no longer available. Remove it from your cart.';
         }
         setItemErrors(errors);
+        if (response.error?.code === 'SHOP_ORDERS_PAUSED') {
+          // The notice reads the pause from the shop in the store.
+          await useShopStore.getState().fetchShop(shopSlug);
+        }
         if (['CART_CHANGED', 'CART_INVALID', 'INSUFFICIENT_STOCK'].includes(response.error?.code || '')) {
           setTermsAccepted(false);
           await initCart(shopSlug);
@@ -398,6 +411,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
 
       <h1 className="mb-4 text-xl font-bold md:mb-8 md:text-3xl">Checkout</h1>
       {notice && <p role="status" className="mb-4 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">{notice}</p>}
+      <div className="mb-4 empty:hidden"><OrdersPausedBanner variant="notice" /></div>
 
       <div className="grid gap-4 lg:grid-cols-3 lg:gap-8">
         {/* Main Form */}
@@ -805,10 +819,10 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
                       <Banknote className="h-5 w-5" />
-                      <span className="font-medium">Cash on Delivery</span>
+                      <span className="font-medium">{tPayment('method.cod')}</span>
                     </div>
                     <p className="text-sm text-muted-foreground mt-1">
-                      Pay when you receive your order
+                      {tPayment('description.cod')}
                     </p>
                   </div>
                 </Label>
@@ -826,10 +840,32 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <Store className="h-5 w-5" />
-                        <span className="font-medium">Pay at Store</span>
+                        <span className="font-medium">{tPayment('method.pay_at_store')}</span>
                       </div>
                       <p className="text-sm text-muted-foreground mt-1">
-                        Pay when you pick up your order
+                        {tPayment('description.pay_at_store')}
+                      </p>
+                    </div>
+                  </Label>
+                )}
+
+                {upiAvailable && (
+                  <Label
+                    htmlFor="upi"
+                    className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                      paymentMethod === 'upi'
+                        ? 'border-primary bg-primary/5'
+                        : 'border-muted hover:border-muted-foreground/50'
+                    }`}
+                  >
+                    <RadioGroupItem value="upi" id="upi" />
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <Smartphone className="h-5 w-5" />
+                        <span className="font-medium">{tPayment('method.upi')}</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {tPayment('description.upi')}
                       </p>
                     </div>
                   </Label>
@@ -946,7 +982,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                 className="h-12 w-full"
                 size="lg"
                 onClick={handlePlaceOrder}
-                disabled={isSubmitting || isSyncing || cartLoading || checkoutUnavailable || !termsAccepted}
+                disabled={isSubmitting || isSyncing || cartLoading || checkoutUnavailable || ordersPaused || !termsAccepted}
               >
                 {isSubmitting ? (
                   <>
