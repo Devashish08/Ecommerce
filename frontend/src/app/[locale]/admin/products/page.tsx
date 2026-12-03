@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { Plus, Minus, Pencil, Trash2, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -17,14 +16,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
   Dialog,
   DialogClose,
   DialogContent,
@@ -33,15 +24,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorDisplay } from '@/components/common/ErrorDisplay';
+import { SafeImage } from '@/components/common/SafeImage';
 import { adminApi } from '@/lib/api';
 import { formatPrice, safeImageUrl } from '@/lib/utils';
 import type { Product, Category, Pagination, ProductStockChange } from '@/types';
 
 export default function AdminProductsPage() {
   const t = useTranslations('AdminProducts.stock');
+  const tp = useTranslations('AdminProducts');
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -117,14 +109,14 @@ export default function AdminProductsPage() {
         setProducts(response.data.items);
         setPagination(response.data.pagination);
       } else {
-        setError(response.error?.message || 'Failed to fetch products');
+        setError(response.error?.message || tp('loadFailed'));
       }
     } catch {
-      if (id === requestId.current) setError('Failed to fetch products');
+      if (id === requestId.current) setError(tp('loadFailed'));
     } finally {
       if (id === requestId.current) setIsLoading(false);
     }
-  }, [currentPage, searchQuery, selectedCategory, statusFilter, stockFilter]);
+  }, [currentPage, searchQuery, selectedCategory, statusFilter, stockFilter, tp]);
 
   useEffect(() => {
     fetchProducts();
@@ -185,15 +177,15 @@ export default function AdminProductsPage() {
         setDeleteDialogOpen(false);
         setProductToDelete(null);
       } else {
-        setDeleteError(response.error?.message || 'Failed to deactivate product');
+        setDeleteError(response.error?.message || tp('deactivateFailed'));
       }
     } catch {
-      setDeleteError('Failed to deactivate product');
+      setDeleteError(tp('deactivateFailed'));
     } finally {
       deleting.current = false;
       setIsDeleting(false);
     }
-  }, [productToDelete]);
+  }, [productToDelete, tp]);
 
   const changeStock = useCallback(async (product: Product, change: ProductStockChange) => {
     if (stockBusyIds.current.has(product.id)) return;
@@ -216,62 +208,70 @@ export default function AdminProductsPage() {
   }, [t]);
 
   const getCategoryName = (categoryId: string | undefined) => {
-    if (!categoryId) return 'Uncategorized';
+    if (!categoryId) return tp('uncategorized');
     const category = categories.find((c) => c.id === categoryId);
-    return category?.name || 'Unknown';
+    return category?.name || tp('unknownCategory');
   };
 
+  const pill = 'inline-flex rounded-full border px-2 py-0.5 text-xs font-medium';
   const getStockStatus = (stock: number, threshold: number) => {
     if (stock === 0) {
-      return <Badge variant="destructive">Out of Stock</Badge>;
+      return <span className={`${pill} border-destructive/25 bg-destructive-soft text-destructive`}>{tp('outOfStock')}</span>;
     }
     if (stock <= threshold) {
-      return <Badge variant="secondary">Low Stock</Badge>;
+      return <span className={`${pill} border-warning/25 bg-warning-soft text-warning`}>{tp('lowStock')}</span>;
     }
-    return <Badge variant="default">{t('inStock')}</Badge>;
+    return <span className={`${pill} border-success/25 bg-success-soft text-success`}>{t('inStock')}</span>;
   };
 
+  // One table for every screen: on a phone each row is laid out as a card, so the
+  // stock buttons are in reach without a sideways scroll.
+  const rowClass =
+    'grid grid-cols-[4rem_minmax(0,1fr)_auto] gap-x-3 gap-y-2 rounded-lg border bg-card p-3 shadow-card md:table-row md:rounded-none md:border-0 md:border-b md:shadow-none';
+  const cellClass = 'block md:table-cell md:p-3 md:align-middle';
+  const headClass = 'p-3 text-left font-medium text-muted-foreground';
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Products</h1>
-          <p className="text-muted-foreground">
-            Manage your product catalog
-          </p>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight md:text-2xl">{tp('title')}</h1>
+          <p className="hidden text-muted-foreground sm:block">{tp('subtitle')}</p>
         </div>
-        <Button asChild>
+        <Button asChild className="h-11 shrink-0">
           <Link href="/admin/products/new">
-            <Plus className="mr-2 h-4 w-4" />
-            Add Product
+            <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
+            {tp('add')}
           </Link>
         </Button>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col gap-4 lg:flex-row">
-        <form onSubmit={handleSearch} className="flex flex-1 gap-2">
+      <div className="grid grid-cols-2 gap-2 lg:flex">
+        <form onSubmit={handleSearch} className="col-span-2 flex flex-1 gap-2">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
-              placeholder="Search products..."
+              type="search"
+              placeholder={tp('searchPlaceholder')}
+              aria-label={tp('searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-              className="pl-9"
+              className="h-11 pl-9"
             />
           </div>
-          <Button type="submit" variant="secondary">
-            Search
+          <Button type="submit" variant="secondary" className="hidden h-11 sm:inline-flex">
+            {tp('search')}
           </Button>
         </form>
 
         <Select value={selectedCategory || 'all'} onValueChange={handleCategoryChange}>
-          <SelectTrigger className="w-full sm:w-[180px]">
-            <SelectValue placeholder="All Categories" />
+          <SelectTrigger aria-label={tp('categoryFilter')} className="col-span-2 h-11! w-full lg:w-[180px]">
+            <SelectValue placeholder={tp('allCategories')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Categories</SelectItem>
+            <SelectItem value="all">{tp('allCategories')}</SelectItem>
             {categories.map((category) => (
               <SelectItem key={category.id} value={category.id}>
                 {category.name}
@@ -281,219 +281,191 @@ export default function AdminProductsPage() {
         </Select>
 
         <Select value={statusFilter} onValueChange={handleStatusChange}>
-          <SelectTrigger className="w-full sm:w-[150px]">
-            <SelectValue placeholder="Status" />
+          <SelectTrigger aria-label={tp('statusFilter')} className="h-11! w-full lg:w-[150px]">
+            <SelectValue placeholder={tp('colStatus')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            <SelectItem value="active">Active</SelectItem>
-            <SelectItem value="inactive">Inactive</SelectItem>
+            <SelectItem value="all">{tp('allStatuses')}</SelectItem>
+            <SelectItem value="active">{tp('active')}</SelectItem>
+            <SelectItem value="inactive">{tp('inactive')}</SelectItem>
           </SelectContent>
         </Select>
 
         <Select value={stockFilter} onValueChange={handleStockFilterChange}>
-          <SelectTrigger className="w-full sm:w-[150px]">
-            <SelectValue placeholder="Stock" />
+          <SelectTrigger aria-label={tp('stockFilter')} className="h-11! w-full lg:w-[150px]">
+            <SelectValue placeholder={tp('colStock')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Stock</SelectItem>
-            <SelectItem value="low">Low Stock</SelectItem>
+            <SelectItem value="all">{tp('allStock')}</SelectItem>
+            <SelectItem value="low">{tp('lowStockOnly')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
-      {/* Table */}
-      {error ? <ErrorDisplay title="Unable to load products" message={error} onRetry={fetchProducts} /> : <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[80px]">Image</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>Price</TableHead>
-              <TableHead>Stock</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="w-[100px]">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              // Loading skeletons
-              Array.from({ length: 5 }).map((_, i) => (
-                <TableRow key={i}>
-                  <TableCell>
-                    <Skeleton className="h-12 w-12 rounded" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-4 w-32" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-4 w-24" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-4 w-16" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-6 w-20" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-6 w-16" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-8 w-20" />
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : products.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center">
-                  No products found.
-                </TableCell>
-              </TableRow>
-            ) : (
-              products.map((product) => (
-                <TableRow key={product.id}>
-                  <TableCell>
-                    <div className="relative h-12 w-12 overflow-hidden rounded bg-muted">
-                      {safeImageUrl(product.images[0], '') ? (
-                        <Image
-                          src={safeImageUrl(product.images[0], '')}
-                          alt={product.name}
-                          fill
-                          className="object-cover"
-                          sizes="48px"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-                          No img
+      {/* Products */}
+      {error ? <ErrorDisplay title={tp('loadFailedTitle')} message={error} onRetry={fetchProducts} /> : (
+        <div className="md:rounded-lg md:border md:bg-card">
+          <table className="block w-full text-sm md:table">
+            <thead className="hidden border-b md:table-header-group">
+              <tr>
+                <th className={`${headClass} w-[80px]`}>{tp('colImage')}</th>
+                <th className={headClass}>{tp('colName')}</th>
+                <th className={headClass}>{tp('colCategory')}</th>
+                <th className={headClass}>{tp('colPrice')}</th>
+                <th className={headClass}>{tp('colStock')}</th>
+                <th className={headClass}>{tp('colStatus')}</th>
+                <th className={`${headClass} w-[100px]`}>{tp('colActions')}</th>
+              </tr>
+            </thead>
+            <tbody className="block space-y-3 md:table-row-group md:space-y-0">
+              {isLoading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={i} className={rowClass}>
+                    <td className={cellClass}><Skeleton className="h-16 w-16 rounded md:h-12 md:w-12" /></td>
+                    <td className={cellClass}><Skeleton className="h-4 w-32" /></td>
+                    <td className={`${cellClass} hidden`}><Skeleton className="h-4 w-24" /></td>
+                    <td className={cellClass}><Skeleton className="h-4 w-12" /></td>
+                    <td className={`${cellClass} col-span-3`}><Skeleton className="h-11 w-40" /></td>
+                    <td className={`${cellClass} hidden`}><Skeleton className="h-6 w-16" /></td>
+                    <td className={`${cellClass} hidden`}><Skeleton className="h-8 w-20" /></td>
+                  </tr>
+                ))
+              ) : products.length === 0 ? (
+                <tr className="block md:table-row">
+                  <td colSpan={7} className="block px-3 py-10 text-center text-muted-foreground md:table-cell">
+                    {tp('empty')}
+                  </td>
+                </tr>
+              ) : (
+                products.map((product) => (
+                  <tr key={product.id} className={rowClass}>
+                    <td className={`${cellClass} col-start-1 row-span-2 row-start-1`}>
+                      <SafeImage
+                        src={safeImageUrl(product.images[0], '')}
+                        alt=""
+                        className="h-16 w-16 rounded bg-muted object-cover md:h-12 md:w-12"
+                      />
+                    </td>
+                    <td className={`${cellClass} col-start-2 row-start-1 min-w-0`}>
+                      <div className="font-medium">{product.name}</div>
+                      {product.sku && (
+                        <div className="text-xs text-muted-foreground">{tp('sku', { sku: product.sku })}</div>
+                      )}
+                    </td>
+                    <td className={`${cellClass} col-start-2 row-start-2 text-xs text-muted-foreground md:text-sm md:text-foreground`}>
+                      {getCategoryName(product.category_id)}
+                    </td>
+                    <td className={`${cellClass} col-start-3 row-start-1 text-right font-semibold md:text-left md:font-normal`}>
+                      <div>{formatPrice(product.price)}</div>
+                      {product.compare_price != null && product.compare_price > 0 && (
+                        <div className="text-xs font-normal text-muted-foreground line-through">
+                          {formatPrice(product.compare_price)}
                         </div>
                       )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="font-medium">{product.name}</div>
-                    {product.sku && (
-                      <div className="text-xs text-muted-foreground">
-                        SKU: {product.sku}
+                    </td>
+                    <td className={`${cellClass} col-span-3 row-start-3 border-t pt-2 md:border-t-0`}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="size-11"
+                            aria-label={t('decrease', { name: product.name })}
+                            disabled={stockBusy.has(product.id) || product.stock <= 0}
+                            onClick={() => void changeStock(product, { delta: -1 })}
+                          >
+                            <Minus className="h-4 w-4" aria-hidden="true" />
+                          </Button>
+                          <output className="min-w-10 text-center text-base font-semibold tabular-nums">
+                            {product.stock}
+                          </output>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="size-11"
+                            aria-label={t('increase', { name: product.name })}
+                            disabled={stockBusy.has(product.id)}
+                            onClick={() => void changeStock(product, { delta: 1 })}
+                          >
+                            <Plus className="h-4 w-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                        {getStockStatus(product.stock, product.low_stock_threshold)}
+                        {product.stock > 0 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="ml-auto h-11 md:ml-0"
+                            disabled={stockBusy.has(product.id)}
+                            onClick={() => void changeStock(product, { stock: 0 })}
+                          >
+                            {t('soldOut')}
+                          </Button>
+                        )}
                       </div>
-                    )}
-                  </TableCell>
-                  <TableCell>{getCategoryName(product.category_id)}</TableCell>
-                  <TableCell>
-                    <div>{formatPrice(product.price)}</div>
-                    {product.compare_price != null && product.compare_price > 0 && (
-                      <div className="text-xs text-muted-foreground line-through">
-                        {formatPrice(product.compare_price)}
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="space-y-2">
-                      {getStockStatus(product.stock, product.low_stock_threshold)}
-                      <div className="flex items-center gap-1">
+                    </td>
+                    <td className={`${cellClass} col-start-3 row-start-2 text-right md:text-left`}>
+                      <span className={`${pill} ${product.is_active ? 'border-transparent bg-brand-soft text-primary' : 'border-transparent bg-muted text-muted-foreground'}`}>
+                        {product.is_active ? tp('active') : tp('draft')}
+                      </span>
+                    </td>
+                    <td className={`${cellClass} col-span-3 row-start-4`}>
+                      <div className="flex items-center gap-2">
+                        <Button variant="outline" asChild className="h-11 flex-1 md:size-9 md:flex-none md:border-0 md:p-0">
+                          <Link href={`/admin/products/${product.id}/edit`}>
+                            <Pencil className="h-4 w-4" aria-hidden="true" />
+                            <span className="md:sr-only">{tp('edit')}</span>
+                          </Link>
+                        </Button>
                         <Button
-                          type="button"
                           variant="outline"
-                          size="icon"
-                          aria-label={t('decrease', { name: product.name })}
-                          disabled={stockBusy.has(product.id) || product.stock <= 0}
-                          onClick={() => void changeStock(product, { delta: -1 })}
+                          className="size-11 p-0 md:size-9 md:border-0"
+                          onClick={() => handleDeleteClick(product)}
                         >
-                          <Minus className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                        <output className="min-w-10 text-center font-medium tabular-nums">
-                          {product.stock}
-                        </output>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          aria-label={t('increase', { name: product.name })}
-                          disabled={stockBusy.has(product.id)}
-                          onClick={() => void changeStock(product, { delta: 1 })}
-                        >
-                          <Plus className="h-4 w-4" aria-hidden="true" />
+                          <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
+                          <span className="sr-only">{tp('delete')}</span>
                         </Button>
                       </div>
-                      {product.stock > 0 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          disabled={stockBusy.has(product.id)}
-                          onClick={() => void changeStock(product, { stock: 0 })}
-                        >
-                          {t('soldOut')}
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {product.is_active ? (
-                      <Badge variant="default">Active</Badge>
-                    ) : (
-                      <Badge variant="secondary">Draft</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        asChild
-                      >
-                        <Link href={`/admin/products/${product.id}/edit`}>
-                          <Pencil className="h-4 w-4" />
-                          <span className="sr-only">Edit</span>
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => handleDeleteClick(product)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                        <span className="sr-only">Delete</span>
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* Pagination */}
       {!error && pagination && pagination.total_pages > 1 && (
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col items-center gap-2 md:flex-row md:justify-between">
           <p className="text-sm text-muted-foreground">
-            Showing {(pagination.page - 1) * pagination.limit + 1} to{' '}
-            {Math.min(pagination.page * pagination.limit, pagination.total)} of{' '}
-            {pagination.total} products
+            {tp('showing', {
+              from: (pagination.page - 1) * pagination.limit + 1,
+              to: Math.min(pagination.page * pagination.limit, pagination.total),
+              total: pagination.total,
+            })}
           </p>
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              size="sm"
+              className="h-11"
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1 || isLoading}
             >
-              <ChevronLeft className="h-4 w-4" />
-              Previous
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              {tp('previous')}
             </Button>
-            <span className="text-sm">
-              Page {pagination.page} of {pagination.total_pages}
-            </span>
+            <span className="text-sm">{tp('page', { page: pagination.page, pages: pagination.total_pages })}</span>
             <Button
               variant="outline"
-              size="sm"
-              onClick={() =>
-                setCurrentPage((p) => Math.min(pagination.total_pages, p + 1))
-              }
+              className="h-11"
+              onClick={() => setCurrentPage((p) => Math.min(pagination.total_pages, p + 1))}
               disabled={currentPage === pagination.total_pages || isLoading}
             >
-              Next
-              <ChevronRight className="h-4 w-4" />
+              {tp('next')}
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
         </div>
@@ -503,25 +475,18 @@ export default function AdminProductsPage() {
       <Dialog open={deleteDialogOpen} onOpenChange={(open) => { if (!deleting.current) setDeleteDialogOpen(open); }}>
         <DialogContent showCloseButton={!isDeleting}>
           <DialogHeader>
-            <DialogTitle>Deactivate Product</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to deactivate &quot;{productToDelete?.name}&quot;?
-              Existing orders keep their product history.
-            </DialogDescription>
+            <DialogTitle>{tp('deactivateTitle')}</DialogTitle>
+            <DialogDescription>{tp('deactivateText', { name: productToDelete?.name ?? '' })}</DialogDescription>
           </DialogHeader>
           {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline" disabled={isDeleting}>
-                Cancel
+              <Button variant="outline" className="h-11" disabled={isDeleting}>
+                {tp('cancel')}
               </Button>
             </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={handleDeleteConfirm}
-              disabled={isDeleting}
-            >
-              {isDeleting ? 'Deactivating...' : 'Deactivate'}
+            <Button variant="destructive" className="h-11" onClick={handleDeleteConfirm} disabled={isDeleting}>
+              {isDeleting ? tp('deactivating') : tp('deactivate')}
             </Button>
           </DialogFooter>
         </DialogContent>
