@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Noto_Sans, Noto_Sans_Kannada } from "next/font/google";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { TelemetryProvider } from "@/components/TelemetryProvider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// One family covers Latin and Devanagari; Kannada needs its own.
+const notoSans = Noto_Sans({
+  variable: "--font-noto-sans",
+  subsets: ["latin", "devanagari"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const notoSansKannada = Noto_Sans_Kannada({
+  variable: "--font-noto-sans-kannada",
+  subsets: ["kannada"],
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -28,7 +32,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
+        className={`${notoSans.variable} ${notoSansKannada.variable} font-sans antialiased`}
       >
         <TelemetryProvider>
           <AuthProvider>{children}</AuthProvider>

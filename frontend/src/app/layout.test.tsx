@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import RootLayout from './layout';
 
-vi.mock('next/font/google', () => ({ Geist: () => ({ variable: 'geist-sans' }), Geist_Mono: () => ({ variable: 'geist-mono' }) }));
+vi.mock('next/font/google', () => ({ Noto_Sans: () => ({ variable: 'noto-sans' }), Noto_Sans_Kannada: () => ({ variable: 'noto-sans-kannada' }) }));
 vi.mock('@/components/auth/AuthProvider', () => ({ AuthProvider: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock('@/components/TelemetryProvider', () => ({ TelemetryProvider: ({ children }: { children: React.ReactNode }) => children }));
 
