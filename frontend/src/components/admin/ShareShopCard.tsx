@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
-import { Check, Copy, MessageCircle, Share2 } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Copy, MessageCircle, QrCode, Share2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { Link } from '@/i18n/navigation';
+import { useSiteOrigin } from '@/lib/useSiteOrigin';
 import { getWhatsAppLink } from '@/lib/utils';
 
 interface ShareShopCardProps {
@@ -11,14 +13,11 @@ interface ShareShopCardProps {
   shopSlug: string;
 }
 
-const noSubscription = () => () => {};
-
-// The link that a shop gives to its customers, with the two ways a shop owner
-// passes it on: a WhatsApp message and a copy for anywhere else.
+// The link that a shop gives to its customers, with the ways a shop owner passes
+// it on: a WhatsApp message, a copy for anywhere else, and a QR code for the counter.
 export function ShareShopCard({ shopName, shopSlug }: ShareShopCardProps) {
   const t = useTranslations('AdminDashboard.share');
-  // The address of the site is known only in the browser.
-  const origin = useSyncExternalStore(noSubscription, () => window.location.origin, () => '');
+  const origin = useSiteOrigin();
   const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle');
 
   if (!origin) return null;
@@ -54,6 +53,12 @@ export function ShareShopCard({ shopName, shopSlug }: ShareShopCardProps) {
             ? <Check className="mr-2 h-4 w-4 text-success" aria-hidden="true" />
             : <Copy className="mr-2 h-4 w-4" aria-hidden="true" />}
           {copy === 'done' ? t('copied') : t('copy')}
+        </Button>
+        <Button asChild variant="outline" className="h-11">
+          <Link href="/admin/qr">
+            <QrCode className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t('qr')}
+          </Link>
         </Button>
       </div>
       {copy === 'failed' && <p role="alert" className="mt-2 text-sm text-destructive">{t('copyFailed')}</p>}

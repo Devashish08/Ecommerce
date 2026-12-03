@@ -17,6 +17,7 @@ describe('ShareShopCard', () => {
     expect(screen.getByText(link)).toBeTruthy();
     const href = screen.getByRole('link', { name: 'Share on WhatsApp' }).getAttribute('href');
     expect(href).toBe(`https://wa.me/?text=${encodeURIComponent(`Order from Main Shop on your phone: ${link}`)}`);
+    expect(screen.getByRole('link', { name: 'QR code for your counter' }).getAttribute('href')).toBe('/admin/qr');
   });
 
   it('copies the link and says so', async () => {

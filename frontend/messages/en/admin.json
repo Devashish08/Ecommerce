@@ -317,7 +317,8 @@
       "copy": "Copy link",
       "copied": "Link copied",
       "copyFailed": "Could not copy the link. Press and hold the link to copy it.",
-      "message": "Order from {name} on your phone: {link}"
+      "message": "Order from {name} on your phone: {link}",
+      "qr": "QR code for your counter"
     }
   },
   "AdminOrderStatus": {
@@ -517,5 +518,13 @@
     "removeImage": "Remove product image {number}",
     "main": "Main",
     "count": "{count} of {max} images uploaded"
+  },
+  "AdminQr": {
+    "title": "QR code of your shop",
+    "hint": "Print this page and put it at your counter. A customer scans the code with the phone camera, and your shop opens.",
+    "scan": "Scan to order from your phone",
+    "print": "Print",
+    "back": "Back to home",
+    "codeLabel": "QR code of {link}"
   }
 }
