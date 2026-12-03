@@ -5,6 +5,7 @@ import argparse
 import errno
 import os
 from pathlib import Path
+import secrets
 import shutil
 import socket
 import subprocess
@@ -172,6 +173,9 @@ def main():
         "DATABASE_URL": database_url,
         "DEV_AUTH_ENABLED": "true",
         "ENV": "test",
+        # A fresh token for every run: it enables the job endpoints on the API
+        # process and is handed to the suites that call them.
+        "JOBS_TOKEN": secrets.token_hex(16),
         "PORT": str(api_port),
         "PYTHONDONTWRITEBYTECODE": "1",
     })

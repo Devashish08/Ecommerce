@@ -96,6 +96,10 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 		api.GET("/orders/:id", middleware.RateLimit(orderReadLimiter), middleware.OptionalAuth(deps.AuthService), srv.GetOrder)
 		api.POST("/orders/:id/cancel", middleware.RateLimit(orderReadLimiter), middleware.OptionalAuth(deps.AuthService), srv.CancelOrder)
 
+		// Jobs for an external scheduler. They take a shared token, not a user, and
+		// have no rate limiter: the scheduler calls on a timetable.
+		api.POST("/internal/jobs/expire-guest-orders", srv.RequireJobsToken, srv.ExpireGuestOrders)
+
 		// User account
 		api.GET("/users/me", middleware.RequireAuth(deps.AuthService), srv.GetMe)
 		api.PUT("/users/me", middleware.RequireAuth(deps.AuthService), srv.UpdateMe)

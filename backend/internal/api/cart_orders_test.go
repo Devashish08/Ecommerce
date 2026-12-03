@@ -520,6 +520,7 @@ func TestCreateGuestOrderTransaction(t *testing.T) {
 	mock.ExpectBegin()
 	expectFindCartBySession(mock, shopID, sessionID, cartID)
 	expectLockCart(mock, cartID, shopID)
+	expectGuestLimitCheck(mock, shopID, "9876543210", 0)
 	mock.ExpectQuery("LEFT JOIN products p").
 		WithArgs(cartID).
 		WillReturnRows(sqlmock.NewRows([]string{
@@ -718,9 +719,9 @@ func TestListMyOrdersIncludesShopLinkData(t *testing.T) {
 	mock.ExpectQuery("FROM orders o").
 		WithArgs(userID).
 		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "order_number", "status", "total", "payment_method", "payment_status", "delivery_method", "item_count", "created_at", "slug", "name",
+			"id", "order_number", "status", "cancel_reason", "total", "payment_method", "payment_status", "delivery_method", "item_count", "created_at", "slug", "name",
 		}).AddRow(
-			"40000000-0000-0000-0000-000000000001", "000007", "pending", 2000, "cod", "pending", "pickup", 3, time.Date(2026, 5, 31, 0, 0, 0, 0, time.UTC), "main", "Main Shop",
+			"40000000-0000-0000-0000-000000000001", "000007", "pending", nil, 2000, "cod", "pending", "pickup", 3, time.Date(2026, 5, 31, 0, 0, 0, 0, time.UTC), "main", "Main Shop",
 		))
 
 	router, err := NewRouter(RouterDeps{

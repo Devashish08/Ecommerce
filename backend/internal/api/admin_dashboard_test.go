@@ -44,9 +44,9 @@ func TestAdminDashboardIncludesOperationalMetrics(t *testing.T) {
 	mock.ExpectQuery("ORDER BY o.created_at DESC").
 		WithArgs("10000000-0000-0000-0000-000000000001").
 		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "order_number", "status", "total", "payment_method", "payment_status", "delivery_method",
+			"id", "order_number", "status", "cancel_reason", "total", "payment_method", "payment_status", "delivery_method",
 			"guest_name", "guest_phone", "created_at", "customer_name", "customer_phone", "customer_email",
-		}).AddRow("50000000-0000-0000-0000-000000000001", "GG-0001", "pending", 15000, "cod", "pending", "delivery", "Dev Customer", "9876543210", time.Date(2026, 5, 31, 10, 0, 0, 0, time.UTC), "Dev Customer", "9876543210", ""))
+		}).AddRow("50000000-0000-0000-0000-000000000001", "GG-0001", "pending", nil, 15000, "cod", "pending", "delivery", "Dev Customer", "9876543210", time.Date(2026, 5, 31, 10, 0, 0, 0, time.UTC), "Dev Customer", "9876543210", ""))
 	mock.ExpectQuery("ORDER BY stock ASC").
 		WithArgs("10000000-0000-0000-0000-000000000001").
 		WillReturnRows(sqlmock.NewRows([]string{

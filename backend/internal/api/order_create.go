@@ -295,6 +295,8 @@ func idempotencyConflictError() *httpapi.Error {
 // placeOrderTx does the database work of one order. With an Idempotency-Key it
 // first looks for an order that already carries the key, and again after the
 // cart lock, because a concurrent request with the same key waits on that lock.
+// A guest order is then checked against the per-phone limit, so a replay is
+// never refused by it.
 func (s *Server) placeOrderTx(ctx context.Context, tx *sql.Tx, shop shopRow, draft orderDraft) (placedOrder, error) {
 	req := draft.req
 
@@ -319,6 +321,12 @@ func (s *Server) placeOrderTx(ctx context.Context, tx *sql.Tx, shop shopRow, dra
 	if draft.idempotencyKeyHash != "" {
 		if replay, found, err := draft.replayTx(ctx, tx, shop.ID); err != nil || found {
 			return replay, err
+		}
+	}
+
+	if !draft.hasUser {
+		if err := guestOrderLimitTx(ctx, tx, shop.ID, req.GuestPhone); err != nil {
+			return placedOrder{}, err
 		}
 	}
 
@@ -452,6 +460,31 @@ RETURNING id::text
 		CreatedAt:        time.Now().UTC(),
 		GuestAccessToken: draft.guestAccessToken,
 	}, nil
+}
+
+// guestOrderLimitTx refuses a guest order when the phone number already has the
+// most orders that wait for the shop to confirm them. Guest checkout has no phone
+// verification, so this bounds the stock one phone number can reserve. The
+// advisory lock makes two concurrent orders of one phone number take turns, so
+// both cannot count one order less than there is. The lock ends with the transaction.
+func guestOrderLimitTx(ctx context.Context, tx *sql.Tx, shopID, guestPhone string) error {
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "guest-order-limit:"+shopID+":"+guestPhone); err != nil {
+		return httpapi.DBError("failed to lock guest order limit", err)
+	}
+	var pending int
+	if err := tx.QueryRowContext(ctx, `
+SELECT COUNT(*)
+FROM orders
+WHERE shop_id = $1 AND user_id IS NULL AND guest_phone = $2 AND status = 'pending'
+`, shopID, guestPhone).Scan(&pending); err != nil {
+		return httpapi.DBError("failed to count pending guest orders", err)
+	}
+	if pending >= maxPendingGuestOrdersPerPhone {
+		return httpapi.NewError(http.StatusConflict, "GUEST_ORDER_LIMIT",
+			fmt.Sprintf("You already have %d orders waiting for the shop to confirm. Wait for the shop, or cancel one of them.", maxPendingGuestOrdersPerPhone),
+			map[string]interface{}{"limit": maxPendingGuestOrdersPerPhone})
+	}
+	return nil
 }
 
 // replayTx looks for the order that already carries the draft's Idempotency-Key.

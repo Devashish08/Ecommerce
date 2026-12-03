@@ -226,6 +226,41 @@ Run from the repository root. The suite creates synthetic products, users,
 carts and orders; dispose of the test database afterward. It refuses remote
 API hosts and does not call Firebase.
 
+## Guest order limit, expiry and cancel reason
+
+Guest checkout has no phone verification, so a guest could reserve stock that
+the shop never gets paid for. Two rules bound this; the numbers are the
+constants `maxPendingGuestOrdersPerPhone` and `guestOrderExpiryHours` in
+`internal/api/order_lifecycle.go`.
+
+- **Limit.** A guest may have at most 2 orders with status `pending` per phone
+  number per shop. The third answers 409 `GUEST_ORDER_LIMIT` with
+  `details: {"limit": 2}` (details are hidden when `ENV=production`, like every
+  error detail). The check runs inside the order transaction under a per-phone
+  advisory lock, after the cart lock and the second idempotency lookup, so an
+  idempotent replay is never refused. Signed-in users are not limited.
+- **Expiry.** A guest order that is still `pending` and unpaid 24 hours after it
+  was placed is cancelled and its stock returns. There is no timer in the
+  service, because Cloud Run may run no instance. An external scheduler calls
+  `POST /api/internal/jobs/expire-guest-orders` with the header `X-Jobs-Token`
+  set to the value of `JOBS_TOKEN`. Without `JOBS_TOKEN` the route answers 404;
+  a missing or wrong token answers 401. In production a `JOBS_TOKEN` shorter than
+  32 characters stops the server at startup. The route has no rate limiter and
+  needs no user. One call handles up to 50 orders, each in its own transaction,
+  and answers `{"expired": n, "failed": m, "remaining": bool}`. `remaining` is true
+  when the batch was full, so the scheduler may call again. A failed order is
+  logged at error level with its id and is tried again by the next call. Each
+  expiry writes an audit row with action `system.order.expire` and no actor.
+- **Cancel reason.** Migration `011_order_cancel_reason.sql` adds
+  `orders.cancel_reason`: `customer` (customer cancel), `shop` (shop admin sets the
+  status to cancelled) or `expired` (the job). Every order response that has a
+  `status` also has `cancel_reason`, which is `null` unless the order is cancelled.
+  Orders cancelled before the column existed stay `null`.
+
+Run `backend/scripts/test_order_expiry_api.py` with the same local environment as
+the other order suites; `run_api_integration.py` gives the API and the suite a
+fresh `JOBS_TOKEN`.
+
 ## Shop directory and fulfillment
 
 `GET /api/shops` returns `{ "shops": [...] }` with active shops' `id`, `name`,

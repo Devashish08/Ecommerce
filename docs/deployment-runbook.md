@@ -45,6 +45,7 @@ These steps require an approved operator with provider access. Capture results i
    using a verified Firebase UID and separately approved database command. The
    `/super-admin` workspace then creates shops and assigns existing users as shop
    admins. Never use development auth or the synthetic development seed in production.
+9. Set `JOBS_TOKEN` on the Cloud Run service from the secret store: a random value of at least 32 characters, which the API enforces in production. Create a Cloud Scheduler job that sends `POST /api/internal/jobs/expire-guest-orders` to the service URL every 15 minutes, with the header `X-Jobs-Token` set to the same secret. The service has no timer of its own, so without this job guest orders that the shop never confirms are not cancelled and their stock stays reserved. Without `JOBS_TOKEN` the endpoint answers 404. Record a first call that returns 200 with `expired`, `failed` and `remaining` as evidence. A `remaining` value of true means the batch of 50 was full; the next scheduled call continues.
 
 ## Migration contract
 

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"time"
 
@@ -98,7 +99,7 @@ SELECT ((
 
 func (s *Server) adminDashboardRecentOrders(ctx context.Context, shopID string) ([]gin.H, error) {
 	rows, err := s.deps.DB.QueryContext(ctx, `
-SELECT o.id::text, o.order_number, o.status, o.total, o.payment_method, o.payment_status, o.delivery_method,
+SELECT o.id::text, o.order_number, o.status, o.cancel_reason, o.total, o.payment_method, o.payment_status, o.delivery_method,
        COALESCE(o.guest_name, ''), COALESCE(o.guest_phone, ''), o.created_at,
        `+orderCustomerColumns+`
 FROM orders o
@@ -116,9 +117,10 @@ LIMIT 5
 	for rows.Next() {
 		var id, orderNumber, status, paymentMethod, paymentStatus, deliveryMethod, guestName, guestPhone string
 		var customerName, customerPhone, customerEmail string
+		var cancelReason sql.NullString
 		var createdAt time.Time
 		var total int
-		if err := rows.Scan(&id, &orderNumber, &status, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &guestName, &guestPhone, &createdAt, &customerName, &customerPhone, &customerEmail); err != nil {
+		if err := rows.Scan(&id, &orderNumber, &status, &cancelReason, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &guestName, &guestPhone, &createdAt, &customerName, &customerPhone, &customerEmail); err != nil {
 			return nil, err
 		}
 		if normalized, ok := normalizeIndianMobile10(customerPhone); ok {
@@ -128,6 +130,7 @@ LIMIT 5
 			"id":              id,
 			"order_number":    orderNumber,
 			"status":          status,
+			"cancel_reason":   nullableString(cancelReason),
 			"total":           total,
 			"payment_method":  paymentMethod,
 			"payment_status":  paymentStatus,

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json/v2"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -76,6 +77,17 @@ func expectCartItemsAndOrderNumber(mock sqlmock.Sqlmock) {
 	mock.ExpectExec("INSERT INTO order_counters").WithArgs(idemShopID).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery("UPDATE order_counters").WithArgs(idemShopID).
 		WillReturnRows(sqlmock.NewRows([]string{"next_number"}).AddRow(7))
+}
+
+// expectGuestLimitCheck expects the per-phone advisory lock and the count of the
+// guest orders that still wait for the shop.
+func expectGuestLimitCheck(mock sqlmock.Sqlmock, shopID, phone string, pending int) {
+	mock.ExpectExec(`SELECT pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)`).
+		WithArgs("guest-order-limit:" + shopID + ":" + phone).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectQuery(`(?s)SELECT COUNT\(\*\)\s+FROM orders\s+WHERE shop_id = \$1 AND user_id IS NULL AND guest_phone = \$2 AND status = 'pending'`).
+		WithArgs(shopID, phone).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(pending))
 }
 
 // serveIdemOrder posts an order as the signed-in user, or as a guest when userID is empty.
@@ -321,6 +333,9 @@ func TestCreateOrderWithKeyStoresKeyHash(t *testing.T) {
 			}
 			expectLockCart(mock, idemCartID, idemShopID)
 			expectReplayLookup(mock, idemKey, "none", nil)
+			if tt.userID == "" {
+				expectGuestLimitCheck(mock, idemShopID, "9876543210", 0)
+			}
 			expectCartItemsAndOrderNumber(mock)
 			mock.ExpectQuery("INSERT INTO orders").
 				WithArgs(idemShopID, tt.wantUser, "000007", 2000, 0, 0, 2000, "cod", "pickup", "null", "",
@@ -422,4 +437,156 @@ func orDefault(value, fallback string) string {
 		return fallback
 	}
 	return value
+}
+
+// --- guest order limit ---
+
+func TestCreateOrderRefusesGuestOverTheLimit(t *testing.T) {
+	phoneVariants := map[string]string{
+		"plain number":      idemGuestBody,
+		"number with +91":   `{"delivery_method":"pickup","payment_method":"cod","guest_name":"Guest User","guest_phone":"+91 98765 43210"}`,
+		"number with 0":     `{"delivery_method":"pickup","payment_method":"cod","guest_name":"Guest User","guest_phone":"09876543210"}`,
+		"contact differs":   `{"delivery_method":"pickup","payment_method":"cod","guest_name":"Guest User","guest_phone":"9876543210","contact_phone":"9123456789"}`,
+		"surrounding space": `{"delivery_method":"pickup","payment_method":"cod","guest_name":"Guest User","guest_phone":"  9876543210  "}`,
+	}
+	for name, body := range phoneVariants {
+		for _, withKey := range []bool{false, true} {
+			for _, pending := range []int{2, 5} {
+				t.Run(fmt.Sprintf("%s key=%v pending=%d", name, withKey, pending), func(t *testing.T) {
+					key := ""
+					if withKey {
+						key = idemKey
+					}
+					db, mock := newIdemMock(t)
+					mock.ExpectBegin()
+					if withKey {
+						expectReplayLookup(mock, key, "none", nil)
+					}
+					expectFindCartBySession(mock, idemShopID, idemSessionID, idemCartID)
+					expectLockCart(mock, idemCartID, idemShopID)
+					if withKey {
+						expectReplayLookup(mock, key, "none", nil)
+					}
+					expectGuestLimitCheck(mock, idemShopID, "9876543210", pending)
+					// No cart load and no insert follow: the next statement would fail the mock.
+					mock.ExpectRollback()
+
+					res := serveIdemOrder(t, db, "", key, body)
+					if res.Code != http.StatusConflict {
+						t.Fatalf("status = %d, want 409; body=%s", res.Code, res.Body.String())
+					}
+					var envelope struct {
+						Error struct {
+							Code    string         `json:"code"`
+							Message string         `json:"message"`
+							Details map[string]any `json:"details"`
+						} `json:"error"`
+					}
+					if err := json.Unmarshal(res.Body.Bytes(), &envelope); err != nil {
+						t.Fatalf("decode %s: %v", res.Body.String(), err)
+					}
+					if envelope.Error.Code != "GUEST_ORDER_LIMIT" {
+						t.Fatalf("code = %q, want GUEST_ORDER_LIMIT; body=%s", envelope.Error.Code, res.Body.String())
+					}
+					const wantMessage = "You already have 2 orders waiting for the shop to confirm. Wait for the shop, or cancel one of them."
+					if envelope.Error.Message != wantMessage {
+						t.Fatalf("message = %q", envelope.Error.Message)
+					}
+					if envelope.Error.Details["limit"] != float64(2) {
+						t.Fatalf("details = %v, want limit 2", envelope.Error.Details)
+					}
+					if err := mock.ExpectationsWereMet(); err != nil {
+						t.Fatalf("unmet expectations: %v", err)
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestCreateOrderAcceptsGuestBelowTheLimit(t *testing.T) {
+	db, mock := newIdemMock(t)
+	mock.ExpectBegin()
+	expectFindCartBySession(mock, idemShopID, idemSessionID, idemCartID)
+	expectLockCart(mock, idemCartID, idemShopID)
+	expectGuestLimitCheck(mock, idemShopID, "9876543210", 1)
+	expectCartItemsAndOrderNumber(mock)
+	mock.ExpectQuery("INSERT INTO orders").
+		WithArgs(idemShopID, nil, "000007", 2000, 0, 0, 2000, "cod", "pickup", "null", "",
+			"Guest User", "9876543210", sqlmock.AnyArg(), "Guest User", "9876543210", nil).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(idemOrderID))
+	mock.ExpectExec("INSERT INTO order_items").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery("UPDATE products").WillReturnRows(sqlmock.NewRows([]string{"stock"}).AddRow(8))
+	mock.ExpectExec("DELETE FROM cart_items").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+
+	res := serveIdemOrder(t, db, "", "", idemGuestBody)
+	if res.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", res.Code, res.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
+	}
+}
+
+// The mock expects its statements in order, so a lock or a count that ran for a
+// signed-in user would not match the cart load and would fail the test.
+func TestCreateOrderSignedInUserRunsNoGuestLimitCheck(t *testing.T) {
+	db, mock := newIdemMock(t)
+	mock.ExpectBegin()
+	expectFindCartByUser(mock, idemShopID, idemUserID, idemCartID)
+	expectLockCart(mock, idemCartID, idemShopID)
+	expectCartItemsAndOrderNumber(mock)
+	mock.ExpectQuery("INSERT INTO orders").
+		WithArgs(idemShopID, idemUserID, "000007", 2000, 0, 0, 2000, "cod", "pickup", "null", "", "", "", "", "Customer", "9876543210", nil).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(idemOrderID))
+	mock.ExpectExec("INSERT INTO order_items").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery("UPDATE products").WillReturnRows(sqlmock.NewRows([]string{"stock"}).AddRow(8))
+	mock.ExpectExec("DELETE FROM cart_items").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+
+	res := serveIdemOrder(t, db, idemUserID, "", idemUserBody)
+	if res.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", res.Code, res.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
+	}
+}
+
+// A replay returns before the limit check, also the replay that is found only
+// after the cart lock. A guest at the limit must still get the order back.
+func TestCreateOrderGuestReplayIsNotBlockedByTheLimit(t *testing.T) {
+	token := idemGuestToken(idemShopID, idemKey)
+	tests := []struct {
+		name  string
+		setup func(mock sqlmock.Sqlmock)
+	}{
+		{"found before the cart lock", func(mock sqlmock.Sqlmock) {
+			expectReplayLookup(mock, idemKey, "", idemKeyHash(token))
+		}},
+		{"found after the cart lock", func(mock sqlmock.Sqlmock) {
+			expectReplayLookup(mock, idemKey, "none", nil)
+			expectFindCartBySession(mock, idemShopID, idemSessionID, idemCartID)
+			expectLockCart(mock, idemCartID, idemShopID)
+			expectReplayLookup(mock, idemKey, "", idemKeyHash(token))
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db, mock := newIdemMock(t)
+			mock.ExpectBegin()
+			tt.setup(mock)
+			mock.ExpectCommit()
+
+			res := serveIdemOrder(t, db, "", idemKey, idemGuestBody)
+			if res.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200; body=%s", res.Code, res.Body.String())
+			}
+			assertStoredOrderFields(t, decodeIdemData(t, res))
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet expectations: %v", err)
+			}
+		})
+	}
 }

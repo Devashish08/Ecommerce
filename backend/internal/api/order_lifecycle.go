@@ -18,6 +18,26 @@ const (
 	orderStatusCancelled      = "cancelled"
 )
 
+// Why an order was cancelled, as the orders.cancel_reason CHECK constraint lists them.
+const (
+	cancelReasonCustomer = "customer"
+	cancelReasonShop     = "shop"
+	cancelReasonExpired  = "expired"
+)
+
+// Guest checkout has no phone verification, so a guest cannot hold stock for long
+// without the shop confirming the order.
+const (
+	// maxPendingGuestOrdersPerPhone is how many unconfirmed orders one guest phone
+	// number may have at one shop.
+	maxPendingGuestOrdersPerPhone = 2
+	// guestOrderExpiryHours is how long a guest order may wait for the shop to
+	// confirm it before the expiry job cancels it.
+	guestOrderExpiryHours = 24
+	// expireGuestOrdersBatchSize bounds the work of one call of the expiry job.
+	expireGuestOrdersBatchSize = 50
+)
+
 var orderStatuses = []string{
 	orderStatusPending,
 	orderStatusConfirmed,
@@ -64,6 +84,14 @@ func isCancellableOrderStatus(status string) bool {
 	default:
 		return false
 	}
+}
+
+// nullableString is the JSON value of a nullable text column: the text, or null.
+func nullableString(value sql.NullString) *string {
+	if !value.Valid {
+		return nil
+	}
+	return &value.String
 }
 
 // Entering one of these statuses returns the order's items to stock.

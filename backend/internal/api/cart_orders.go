@@ -445,7 +445,7 @@ func (s *Server) ListMyOrders(c *gin.Context) {
 
 	rows, err := s.deps.DB.QueryContext(c.Request.Context(), `
 SELECT
-  o.id::text, o.order_number, o.status, o.total, o.payment_method, o.payment_status, o.delivery_method,
+  o.id::text, o.order_number, o.status, o.cancel_reason, o.total, o.payment_method, o.payment_status, o.delivery_method,
   COALESCE((SELECT SUM(oi.quantity)::int FROM order_items oi WHERE oi.order_id = o.id), 0) AS item_count,
   o.created_at,
   s.slug, s.name
@@ -462,16 +462,17 @@ LIMIT 200
 	defer rows.Close()
 
 	type orderListItem struct {
-		ID             string `json:"id"`
-		OrderNumber    string `json:"order_number"`
-		Status         string `json:"status"`
-		Total          int    `json:"total"`
-		PaymentMethod  string `json:"payment_method"`
-		PaymentStatus  string `json:"payment_status"`
-		DeliveryMethod string `json:"delivery_method"`
-		ItemCount      int    `json:"item_count"`
-		CreatedAt      string `json:"created_at"`
-		Shop           gin.H  `json:"shop"`
+		ID             string  `json:"id"`
+		OrderNumber    string  `json:"order_number"`
+		Status         string  `json:"status"`
+		CancelReason   *string `json:"cancel_reason"`
+		Total          int     `json:"total"`
+		PaymentMethod  string  `json:"payment_method"`
+		PaymentStatus  string  `json:"payment_status"`
+		DeliveryMethod string  `json:"delivery_method"`
+		ItemCount      int     `json:"item_count"`
+		CreatedAt      string  `json:"created_at"`
+		Shop           gin.H   `json:"shop"`
 	}
 
 	out := make([]orderListItem, 0)
@@ -479,10 +480,12 @@ LIMIT 200
 		var item orderListItem
 		var shopSlug, shopName string
 		var createdAt time.Time
-		if err := rows.Scan(&item.ID, &item.OrderNumber, &item.Status, &item.Total, &item.PaymentMethod, &item.PaymentStatus, &item.DeliveryMethod, &item.ItemCount, &createdAt, &shopSlug, &shopName); err != nil {
+		var cancelReason sql.NullString
+		if err := rows.Scan(&item.ID, &item.OrderNumber, &item.Status, &cancelReason, &item.Total, &item.PaymentMethod, &item.PaymentStatus, &item.DeliveryMethod, &item.ItemCount, &createdAt, &shopSlug, &shopName); err != nil {
 			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan order", map[string]interface{}{"error": err.Error()})
 			return
 		}
+		item.CancelReason = nullableString(cancelReason)
 		item.CreatedAt = createdAt.UTC().Format(time.RFC3339)
 		item.Shop = gin.H{"slug": shopSlug, "name": shopName}
 		out = append(out, item)
@@ -516,7 +519,7 @@ func (s *Server) GetOrder(c *gin.Context) {
 
 	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
 SELECT
-  o.id::text, o.shop_id::text, o.order_number, o.status,
+  o.id::text, o.shop_id::text, o.order_number, o.status, o.cancel_reason,
   o.subtotal, o.discount, o.delivery_charge, o.total,
   o.payment_method, o.payment_status, o.delivery_method,
   COALESCE(o.shipping_address::text, ''), COALESCE(o.notes, ''),
@@ -534,9 +537,10 @@ LIMIT 1
 		paymentMethod, paymentStatus, deliveryMethod              string
 		shippingAddressText, notes, gName, gPhone, guestTokenHash string
 		userID                                                    string
+		cancelReason                                              sql.NullString
 		createdAt                                                 time.Time
 	)
-	if err := row.Scan(&orderID, &shopID, &orderNumber, &status, &subtotal, &discount, &deliveryCharge, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &shippingAddressText, &notes, &gName, &gPhone, &guestTokenHash, &userID, &createdAt); err != nil {
+	if err := row.Scan(&orderID, &shopID, &orderNumber, &status, &cancelReason, &subtotal, &discount, &deliveryCharge, &total, &paymentMethod, &paymentStatus, &deliveryMethod, &shippingAddressText, &notes, &gName, &gPhone, &guestTokenHash, &userID, &createdAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			httpapi.Fail(c, http.StatusNotFound, "ORDER_NOT_FOUND", "order not found", nil)
 			return
@@ -589,6 +593,7 @@ WHERE id = $2 AND user_id IS NULL
 		"shop_id":          shopID,
 		"order_number":     orderNumber,
 		"status":           status,
+		"cancel_reason":    nullableString(cancelReason),
 		"subtotal":         subtotal,
 		"discount":         discount,
 		"delivery_charge":  deliveryCharge,
@@ -691,7 +696,7 @@ WHERE id = $2 AND user_id IS NULL
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to restore stock", map[string]interface{}{"error": err.Error()})
 		return
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = $1, updated_at = NOW() WHERE id = $2`, orderStatusCancelled, orderID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = $1, cancel_reason = $2, updated_at = NOW() WHERE id = $3`, orderStatusCancelled, cancelReasonCustomer, orderID); err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to cancel order", map[string]interface{}{"error": err.Error()})
 		return
 	}

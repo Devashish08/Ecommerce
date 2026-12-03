@@ -11,6 +11,8 @@ import (
 	"strings"
 )
 
+const minProductionJobsTokenChars = 32
+
 type Config struct {
 	Port        int
 	DatabaseURL string
@@ -24,6 +26,10 @@ type Config struct {
 	// Auth
 	FirebaseProjectID string
 	DevAuthEnabled    bool
+
+	// JobsToken guards the internal job endpoints that an external scheduler calls.
+	// Empty turns those endpoints off.
+	JobsToken string
 
 	// Image uploads
 	CloudinaryCloudName    string
@@ -98,6 +104,7 @@ func Load() (Config, error) {
 
 	cfg.FirebaseProjectID = strings.TrimSpace(os.Getenv("FIREBASE_PROJECT_ID"))
 	cfg.DevAuthEnabled = readBoolEnv("DEV_AUTH_ENABLED", false)
+	cfg.JobsToken = strings.TrimSpace(os.Getenv("JOBS_TOKEN"))
 	// Firebase is required for protected endpoints, but the service can still boot without it for health checks.
 
 	cfg.CloudinaryCloudName = strings.TrimSpace(os.Getenv("CLOUDINARY_CLOUD_NAME"))
@@ -143,6 +150,10 @@ func Load() (Config, error) {
 		}
 		if cfg.CloudinaryCloudName == "" || cfg.CloudinaryAPIKey == "" || cfg.CloudinaryAPISecret == "" {
 			return Config{}, errors.New("Cloudinary credentials are required in production")
+		}
+		// An unset token turns the job endpoints off; a token that is set must be hard to guess.
+		if cfg.JobsToken != "" && len(cfg.JobsToken) < minProductionJobsTokenChars {
+			return Config{}, fmt.Errorf("JOBS_TOKEN must be at least %d characters in production", minProductionJobsTokenChars)
 		}
 	}
 

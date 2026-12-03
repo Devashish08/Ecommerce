@@ -253,11 +253,12 @@ func (s *Server) AdminGetCustomerOrders(c *gin.Context) {
 	ctx := c.Request.Context()
 
 	type order struct {
-		ID          string `json:"id"`
-		OrderNumber string `json:"order_number"`
-		Status      string `json:"status"`
-		Total       int    `json:"total"`
-		CreatedAt   string `json:"created_at"`
+		ID           string  `json:"id"`
+		OrderNumber  string  `json:"order_number"`
+		Status       string  `json:"status"`
+		CancelReason *string `json:"cancel_reason"`
+		Total        int     `json:"total"`
+		CreatedAt    string  `json:"created_at"`
 	}
 
 	var rows *sql.Rows
@@ -271,7 +272,7 @@ func (s *Server) AdminGetCustomerOrders(c *gin.Context) {
 			return
 		}
 		rows, err = s.deps.DB.QueryContext(ctx, `
-SELECT id::text, order_number, status, total, created_at::text
+SELECT id::text, order_number, status, cancel_reason, total, created_at::text
 FROM orders
 WHERE shop_id = $1
   AND user_id IS NULL
@@ -285,7 +286,7 @@ LIMIT 200
 			return
 		}
 		rows, err = s.deps.DB.QueryContext(ctx, `
-SELECT id::text, order_number, status, total, created_at::text
+SELECT id::text, order_number, status, cancel_reason, total, created_at::text
 FROM orders
 WHERE shop_id = $1
   AND user_id = $2
@@ -302,10 +303,12 @@ LIMIT 200
 	out := make([]order, 0)
 	for rows.Next() {
 		var o order
-		if err := rows.Scan(&o.ID, &o.OrderNumber, &o.Status, &o.Total, &o.CreatedAt); err != nil {
+		var cancelReason sql.NullString
+		if err := rows.Scan(&o.ID, &o.OrderNumber, &o.Status, &cancelReason, &o.Total, &o.CreatedAt); err != nil {
 			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to scan order", map[string]interface{}{"error": err.Error()})
 			return
 		}
+		o.CancelReason = nullableString(cancelReason)
 		out = append(out, o)
 	}
 	if err := rows.Err(); err != nil {

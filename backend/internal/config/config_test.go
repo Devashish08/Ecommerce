@@ -241,3 +241,70 @@ func TestLoadServerTimeoutConfig(t *testing.T) {
 		t.Fatalf("ServerIdleTimeoutSeconds = %d", cfg.ServerIdleTimeoutSeconds)
 	}
 }
+
+func setProductionEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("DATABASE_URL", productionDatabaseURL)
+	t.Setenv("ENV", "production")
+	t.Setenv("CORS_ALLOW_ORIGINS", "https://shop.example")
+	t.Setenv("FIREBASE_PROJECT_ID", "project")
+	t.Setenv("CLOUDINARY_CLOUD_NAME", "cloud")
+	t.Setenv("CLOUDINARY_API_KEY", "key")
+	t.Setenv("CLOUDINARY_API_SECRET", "secret")
+}
+
+func TestLoadRejectsShortProductionJobsToken(t *testing.T) {
+	setProductionEnv(t)
+	short := strings.Repeat("s", 31)
+	t.Setenv("JOBS_TOKEN", short)
+
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "JOBS_TOKEN") {
+		t.Fatalf("Load() error = %v, want a JOBS_TOKEN error", err)
+	}
+	if strings.Contains(err.Error(), short) {
+		t.Fatalf("the error must not repeat the token: %v", err)
+	}
+}
+
+func TestLoadAcceptsProductionJobsToken(t *testing.T) {
+	setProductionEnv(t)
+	token := strings.Repeat("t", 32)
+	t.Setenv("JOBS_TOKEN", "  "+token+"  ")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.JobsToken != token {
+		t.Fatalf("JobsToken = %q, want the trimmed token", cfg.JobsToken)
+	}
+}
+
+// An unset token turns the job endpoints off, so production may leave it out.
+func TestLoadAllowsProductionWithoutJobsToken(t *testing.T) {
+	setProductionEnv(t)
+	t.Setenv("JOBS_TOKEN", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.JobsToken != "" {
+		t.Fatalf("JobsToken = %q, want empty", cfg.JobsToken)
+	}
+}
+
+func TestLoadAcceptsShortJobsTokenOutsideProduction(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("ENV", "development")
+	t.Setenv("JOBS_TOKEN", "dev-token")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.JobsToken != "dev-token" {
+		t.Fatalf("JobsToken = %q", cfg.JobsToken)
+	}
+}
