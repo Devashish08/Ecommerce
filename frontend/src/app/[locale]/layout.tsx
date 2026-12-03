@@ -1,44 +1,31 @@
 import type { Metadata } from "next";
-import { Noto_Sans, Noto_Sans_Kannada } from "next/font/google";
-import { AuthProvider } from "@/components/auth/AuthProvider";
-import { TelemetryProvider } from "@/components/TelemetryProvider";
-import { Toaster } from "@/components/ui/sonner";
-import "./globals.css";
+import { notFound } from 'next/navigation';
+import { hasLocale, NextIntlClientProvider } from "next-intl";
+import { getTranslations } from "next-intl/server";
+import { routing } from "@/i18n/routing";
+import { RootShell } from "./RootShell";
+import "../globals.css";
 
-// One family covers Latin and Devanagari; Kannada needs its own.
-const notoSans = Noto_Sans({
-  variable: "--font-noto-sans",
-  subsets: ["latin", "devanagari"],
-  display: "swap",
-});
+type LocaleParams = { params: Promise<{ locale: string }> };
 
-const notoSansKannada = Noto_Sans_Kannada({
-  variable: "--font-noto-sans-kannada",
-  subsets: ["kannada"],
-  display: "swap",
-  preload: false,
-});
+export function generateStaticParams() {
+  return routing.locales.map((locale) => ({ locale }));
+}
 
-export const metadata: Metadata = {
-  title: "Multi-Shop Ecommerce",
-  description: "Local multi-shop ecommerce storefront and admin dashboard",
-};
+export async function generateMetadata({ params }: LocaleParams): Promise<Metadata> {
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) return {};
+  const t = await getTranslations({ locale, namespace: "Metadata" });
+  return { title: t("title"), description: t("description") };
+}
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default async function RootLayout({ children, params }: LocaleParams & { children: React.ReactNode }) {
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
+
   return (
-    <html lang="en">
-      <body
-        className={`${notoSans.variable} ${notoSansKannada.variable} font-sans antialiased`}
-      >
-        <TelemetryProvider>
-          <AuthProvider>{children}</AuthProvider>
-        </TelemetryProvider>
-        <Toaster />
-      </body>
-    </html>
+    <RootShell locale={locale}>
+      <NextIntlClientProvider>{children}</NextIntlClientProvider>
+    </RootShell>
   );
 }

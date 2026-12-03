@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
-import { useParams, usePathname, useRouter } from 'next/navigation';
+import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { Search, ShoppingCart, Menu, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';

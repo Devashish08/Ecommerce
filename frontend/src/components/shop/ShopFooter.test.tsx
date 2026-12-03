@@ -3,7 +3,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { ShopFooter } from './ShopFooter';
 import { useShopStore } from '@/store';
 
-vi.mock('next/navigation', () => ({ useParams: () => ({ shop: 'main' }) }));
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ shop: 'main' }),
+  usePathname: () => '/main',
+  useRouter: () => ({ replace: vi.fn() }),
+}));
 afterEach(() => useShopStore.setState({ currentShop: null, categories: [] }));
 it('keeps shop links local while loading', () => {
   useShopStore.setState({ currentShop: null });

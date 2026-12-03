@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import { FullPageLoader } from '@/components/common/LoadingSpinner';
 import { SuperAdminWorkspace } from '@/components/super-admin/SuperAdminWorkspace';

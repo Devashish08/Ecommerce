@@ -2,8 +2,7 @@
 
 import { use } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import { ShoppingCart, Trash2, ArrowLeft, ShoppingBag, AlertTriangle } from 'lucide-react';
 import {
   useCartStore,

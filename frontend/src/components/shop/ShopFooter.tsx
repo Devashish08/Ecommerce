@@ -1,6 +1,7 @@
 'use client';
 
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
+import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { useParams } from 'next/navigation';
 import { Phone, MapPin, MessageCircle } from 'lucide-react';
 import { useShopStore } from '@/store';
@@ -105,8 +106,9 @@ export function ShopFooter() {
         </div>
 
         {/* Copyright */}
-        <div className="border-t mt-8 pt-4 text-center text-sm text-muted-foreground">
+        <div className="border-t mt-8 pt-4 flex flex-col items-center gap-4 text-sm text-muted-foreground sm:flex-row sm:justify-between">
           <p>&copy; {new Date().getFullYear()} {currentShop?.name}. All rights reserved.</p>
+          <LanguageSwitcher />
         </div>
       </div>
 

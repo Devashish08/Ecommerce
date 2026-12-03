@@ -36,8 +36,8 @@ export async function generateMetadata({ params }: ShopLayoutProps): Promise<Met
 export default async function ShopLayout({ children, params }: ShopLayoutProps) {
   const { shop: shopSlug } = await params;
 
-  // Reserved slugs that cannot be shop names
-  const reservedSlugs = ['admin', 'auth', 'account', 'api', 'cart', 'checkout'];
+  // Reserved slugs that cannot be shop names; the language codes are URL prefixes.
+  const reservedSlugs = ['admin', 'auth', 'account', 'api', 'cart', 'checkout', 'en', 'hi', 'kn'];
   if (reservedSlugs.includes(shopSlug)) {
     notFound();
   }

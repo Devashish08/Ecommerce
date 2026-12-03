@@ -1,8 +1,7 @@
 'use client';
 
 import { useState, useEffect, use, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { Link, useRouter } from '@/i18n/navigation';
 import { orderApi } from '@/lib/api';
 import { useAuthStore } from '@/store';
 import { formatPrice, formatDate } from '@/lib/utils';

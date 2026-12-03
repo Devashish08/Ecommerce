@@ -3,8 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useState, useEffect, useRef, use } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { Link, useRouter } from '@/i18n/navigation';
 import { toast } from 'sonner';
 import { useCartItems, useCartSubtotal, useCartStore, useAuthStore, useShopStore } from '@/store';
 import { orderApi, userApi } from '@/lib/api';

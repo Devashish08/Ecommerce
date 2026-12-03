@@ -3,6 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import HomePage from './page';
 import { shopApi } from '@/lib/api';
 
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useRouter: () => ({ replace: vi.fn() }),
+}));
+
 vi.mock('@/lib/api', () => ({
   shopApi: {
     listShops: vi.fn(),

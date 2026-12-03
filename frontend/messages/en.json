@@ -1,0 +1,24 @@
+{
+  "Metadata": {
+    "title": "Local shops near you",
+    "description": "Order from local shops for pickup or home delivery."
+  },
+  "Language": {
+    "label": "Language",
+    "en": "English",
+    "hi": "हिन्दी",
+    "kn": "ಕನ್ನಡ"
+  },
+  "ShopDirectory": {
+    "title": "Choose a shop",
+    "subtitle": "Browse local shops and see what is available.",
+    "loading": "Loading shops…",
+    "loadFailedTitle": "Unable to load shops",
+    "loadFailed": "Could not load shops.",
+    "retry": "Try Again",
+    "emptyTitle": "No shops available",
+    "emptyHint": "Please check back soon.",
+    "openShop": "Open {name}",
+    "shopNow": "Shop now"
+  }
+}
