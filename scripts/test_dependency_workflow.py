@@ -172,8 +172,10 @@ class DependencyWorkflowTests(unittest.TestCase):
         self.assertIn("PYTHONDONTWRITEBYTECODE", (ROOT / "backend/scripts/run_api_integration.py").read_text())
 
     def test_manifest_guard_accepts_aligned_upgrade_and_rejects_drift(self):
-        for name in ["scripts/check_deployment_manifests.sh", "netlify.toml", "deploy/cloud-run.yaml",
-                     "frontend/next.config.ts", "backend/Dockerfile", "backend/go.mod", ".dockerignore"]:
+        for name in ["scripts/check_deployment_manifests.sh", "deploy/cloud-run.yaml", "deploy/cloud-run-web.yaml",
+                     "frontend/next.config.ts", "frontend/Dockerfile", "frontend/package.json",
+                     "deploy/backup/Dockerfile",
+                     "backend/Dockerfile", "backend/go.mod", ".dockerignore"]:
             self.copy(name)
         mod = self.root / "backend/go.mod"
         docker = self.root / "backend/Dockerfile"
@@ -188,13 +190,42 @@ class DependencyWorkflowTests(unittest.TestCase):
         aligned = subprocess.run(command, capture_output=True, text=True)
         self.assertEqual(aligned.returncode, 0, aligned.stderr)
 
+        # The site image follows the Node version of frontend/package.json in the same way.
+        package = self.root / "frontend/package.json"
+        web_docker = self.root / "frontend/Dockerfile"
+        node = re.search(r'"node": "(\d+)\.x"', package.read_text())[1]
+        newer = str(int(node) + 2)
+        package.write_text(package.read_text().replace(f'"node": "{node}.x"', f'"node": "{newer}.x"'))
+        mismatch = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(mismatch.returncode, 0, "mismatched Node versions must fail")
+        web_docker.write_text(
+            web_docker.read_text()
+            .replace(f"node:{node}-bookworm-slim", f"node:{newer}-bookworm-slim")
+            .replace(f"nodejs{node}-debian12", f"nodejs{newer}-debian12")
+        )
+        aligned = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(aligned.returncode, 0, aligned.stderr)
+
+        # A site image that builds without its public values must be refused.
+        web_docker.write_text(web_docker.read_text().replace(
+            "ARG REQUIRE_FRONTEND_HOSTED_ENV=true", "ARG REQUIRE_FRONTEND_HOSTED_ENV=false"))
+        unguarded = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(unguarded.returncode, 0, "a site image without the value guard must fail")
+
     def test_selected_hosting_manifests_are_explicit_and_credential_free(self):
-        netlify = (ROOT / "netlify.toml").read_text()
         cloud_run = (ROOT / "deploy/cloud-run.yaml").read_text()
-        self.assertIn('base = "frontend"', netlify)
-        self.assertIn('command = "npm ci && npm run build"', netlify)
-        self.assertIn('REQUIRE_FRONTEND_HOSTED_ENV = "true"', netlify)
-        self.assertNotIn("@netlify/plugin-nextjs", netlify)
+        cloud_run_web = (ROOT / "deploy/cloud-run-web.yaml").read_text()
+        web_docker = (ROOT / "frontend/Dockerfile").read_text()
+        self.assertIn("ARG REQUIRE_FRONTEND_HOSTED_ENV=true", web_docker)
+        self.assertIn("RUN npm ci", web_docker)
+        self.assertIn("USER nonroot:nonroot", web_docker)
+        self.assertNotRegex(web_docker, r"(?im)^(?:ARG|ENV)\s.*(?:SECRET|TOKEN|PASSWORD|DATABASE_URL)")
+        self.assertIn('run.googleapis.com/minScale: "0"', cloud_run_web)
+        self.assertIn('run.googleapis.com/maxScale: "1"', cloud_run_web)
+        self.assertIn('run.googleapis.com/cpu-throttling: "true"', cloud_run_web)
+        self.assertIn("REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/ecommerce-web:TAG", cloud_run_web)
+        self.assertIn("path: /health", cloud_run_web)
+        self.assertNotRegex(cloud_run_web, r"(?m)^\s*(?:env|- name):")
         self.assertIn('run.googleapis.com/minScale: "0"', cloud_run)
         self.assertIn('run.googleapis.com/maxScale: "1"', cloud_run)
         self.assertIn('run.googleapis.com/cpu-throttling: "true"', cloud_run)

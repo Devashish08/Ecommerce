@@ -23,10 +23,18 @@ timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 backup_file="${BACKUP_DIR%/}/ecommerce-${timestamp}.dump"
 metadata_file="${backup_file}.json"
 
+# A managed database also holds the provider's own schemas, which a plain
+# PostgreSQL cannot restore. BACKUP_SCHEMA limits the copy to the application's.
+schema_args=()
+if [[ -n "${BACKUP_SCHEMA:-}" ]]; then
+  schema_args=(--schema="${BACKUP_SCHEMA}")
+fi
+
 pg_dump \
   --format=custom \
   --no-owner \
   --no-privileges \
+  "${schema_args[@]}" \
   --file="${backup_file}" \
   "${DATABASE_URL}"
 

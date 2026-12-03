@@ -48,6 +48,8 @@ if (hostedFrontendBuild) {
 }
 
 const nextConfig: NextConfig = {
+  // The container image runs `.next/standalone/server.js` without node_modules.
+  output: "standalone",
   images: {
     remotePatterns: [
       {

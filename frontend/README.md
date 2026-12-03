@@ -79,8 +79,18 @@ components the real English message files.
 
 `next dev` does not show every fault of a production build. A shop page is
 rendered ahead of the request, and a page there that reads the query string
-without a `Suspense` boundary answers HTTP 500 only after `npm run build` and
-`npx next start`. Open a new or changed page once that way.
+without a `Suspense` boundary answers HTTP 500 only in a production build.
+Open a new or changed page once in the server that the build makes:
+
+```bash
+npm run build
+cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
+PORT=3000 node .next/standalone/server.js
+```
+
+The build writes that server because `next.config.ts` sets
+`output: "standalone"` for the container image; `next start` warns that it
+does not work with such a build.
 
 `package.json` overrides `@grpc/grpc-js`. Firebase's Firestore package pins a
 version with security advisories. This app loads only Firebase sign-in, so the
@@ -89,7 +99,8 @@ Firebase asks for a fixed version itself.
 
 ## Deployment
 
-The site is deployed to Netlify from this folder. The values a production
-build needs are named in `.env.production.example`. The steps, and the checks
-for the first hosted deployment, are in
-[`../docs/deployment-runbook.md`](../docs/deployment-runbook.md).
+The site runs on Cloud Run from the image that `Dockerfile` builds. The seven
+values of `.env.production.example` are build arguments of that image, because
+Next.js compiles them into the pages; the build stops when one is missing. The
+steps, a trial build on a laptop, and the checks for the first deployment are
+in [`../docs/deployment-runbook.md`](../docs/deployment-runbook.md).

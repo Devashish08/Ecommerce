@@ -30,6 +30,10 @@ while [[ "$#" -gt 0 ]]; do
     --format=*|--no-owner|--no-privileges)
       shift
       ;;
+    --schema=*)
+      printf '%s\n' "${1#--schema=}" >"${PG_DUMP_SCHEMA_LOG:?}"
+      shift
+      ;;
     *)
       database_url="$1"
       shift
@@ -135,5 +139,23 @@ if [[ "$missing_status" -eq 0 ]]; then
   exit 1
 fi
 grep -q 'DATABASE_URL is required' "${tmp_dir}/missing-stderr"
+
+schema_log="${tmp_dir}/schema-log"
+if [[ -e "$schema_log" ]]; then
+  echo "a schema limit must not be set without BACKUP_SCHEMA" >&2
+  exit 1
+fi
+
+PATH="${fake_bin}:${PATH}" \
+  DATABASE_URL="postgres://backup-test" \
+  BACKUP_DIR="${tmp_dir}/schema-backups" \
+  BACKUP_SCHEMA="public" \
+  PG_DUMP_SCHEMA_LOG="$schema_log" \
+  "$SCRIPT_UNDER_TEST" >"${tmp_dir}/schema-stdout" 2>"${tmp_dir}/schema-stderr"
+
+if [[ "$(cat "$schema_log")" != "public" ]]; then
+  echo "BACKUP_SCHEMA must reach pg_dump as --schema" >&2
+  exit 1
+fi
 
 printf '{"event":"backup_postgres_tests_passed"}\n'
