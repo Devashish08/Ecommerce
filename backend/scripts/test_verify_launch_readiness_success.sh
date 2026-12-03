@@ -165,11 +165,12 @@ finish() {
   fi
 }
 
-frontend_health_body='{"status":"ok","service":"frontend","public_config":{"api_url":"https://api.shop.test/api","firebase_auth_domain":"shop-prod.firebaseapp.com","firebase_project_id":"shop-prod"}}'
+api_base="${FAKE_API_BASE:?}"
+frontend_health_body='{"status":"ok","service":"frontend","public_config":{"api_url":"'"${FAKE_SITE_API_URL:?}"'","firebase_auth_domain":"shop-prod.firebaseapp.com","firebase_project_id":"shop-prod"}}'
 frontend_headers='HTTP/2 200\r\nStrict-Transport-Security: max-age=31536000; includeSubDomains\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n\r\n'
 
 case "$url" in
-  https://api.shop.test/api/health)
+  "${api_base}/api/health")
     if [[ "$method" == "OPTIONS" ]]; then
       write_headers "HTTP/2 204\r\nAccess-Control-Allow-Origin: ${origin}\r\n\r\n"
       finish 204
@@ -183,7 +184,7 @@ case "$url" in
     write_body "$frontend_health_body"
     finish 200
     ;;
-  https://api.shop.test/api/auth/verify-token)
+  "${api_base}/api/auth/verify-token")
     case "$authorization" in
       super-token)
         write_body '{"success":true,"data":{"user":{"role":"super_admin"},"admin_shops":[]}}'
@@ -201,24 +202,24 @@ case "$url" in
     esac
     finish 200
     ;;
-  https://api.shop.test/api/super-admin/shops)
+  "${api_base}/api/super-admin/shops")
     write_body '{"success":true,"data":{"shops":[{"slug":"green-grocery","name":"Green Grocery","is_active":true},{"slug":"paper-trail","name":"Paper Trail","is_active":true}]}}'
     finish 200
     ;;
-  https://api.shop.test/api/admin/settings)
+  "${api_base}/api/admin/settings")
     write_body '{"success":true,"data":{"shop":{"slug":"green-grocery"}}}'
     finish 200
     ;;
-  https://api.shop.test/api/shops/green-grocery)
+  "${api_base}/api/shops/green-grocery")
     write_body '{"success":true,"data":{"slug":"green-grocery","name":"Green Grocery"}}'
     ;;
-  https://api.shop.test/api/shops/paper-trail)
+  "${api_base}/api/shops/paper-trail")
     write_body '{"success":true,"data":{"slug":"paper-trail","name":"Paper Trail"}}'
     ;;
-  https://api.shop.test/api/shops/green-grocery/products?limit=1)
+  "${api_base}/api/shops/green-grocery/products?limit=1")
     write_body '{"success":true,"data":{"products":[{"slug":"apples"}]}}'
     ;;
-  https://api.shop.test/api/shops/paper-trail/products?limit=1)
+  "${api_base}/api/shops/paper-trail/products?limit=1")
     write_body '{"success":true,"data":{"products":[{"slug":"notebooks"}]}}'
     ;;
   https://shop.test/green-grocery)
@@ -243,44 +244,71 @@ chmod +x "${fake_bin}/curl"
 stdout_file="${tmp_dir}/stdout"
 stderr_file="${tmp_dir}/stderr"
 
-set +e
-env -i \
-  PATH="${fake_bin}:${PATH}" \
-  DATABASE_URL=postgres://user:pass@db.shop.test:5432/ecommerce?sslmode=require \
+# Runs the script with the settings every deployment shares, plus the
+# addresses given as arguments.
+run_readiness() {
+  set +e
+  env -i \
+    PATH="${fake_bin}:${PATH}" \
+    DATABASE_URL=postgres://user:pass@db.shop.test:5432/ecommerce?sslmode=require \
+    NEXT_PUBLIC_FIREBASE_API_KEY=firebase-real-key \
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=shop-prod.firebaseapp.com \
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID=shop-prod \
+    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=shop-prod.appspot.com \
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=1234567890 \
+    NEXT_PUBLIC_FIREBASE_APP_ID=1:1234567890:web:abcdef \
+    SUPER_ADMIN_ID_TOKEN=super-token \
+    SHOP_ADMIN_ID_TOKENS=green-token,paper-token \
+    HOST_SERVICE_CONFIGURED=true \
+    SUPABASE_DATABASE_CONFIGURED=true \
+    FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED=true \
+    UPTIME_MONITOR_CONFIGURED=true \
+    BACKUPS_ENABLED_CONFIRMED=true \
+    BACKUP_RESTORE_DRILL_CONFIRMED=true \
+    "$@" \
+    "$SCRIPT_UNDER_TEST" >"$stdout_file" 2>"$stderr_file"
+  local status=$?
+  set -e
+
+  if [[ "$status" -ne 0 ]]; then
+    echo "launch readiness success fixture failed with ${status}" >&2
+    cat "$stderr_file" >&2
+    exit 1
+  fi
+}
+
+# The site and the API at two addresses, with a second deployment of the site.
+run_readiness \
+  FAKE_API_BASE=https://api.shop.test \
+  FAKE_SITE_API_URL=https://api.shop.test/api \
   FRONTEND_BASE_URL=https://shop.test \
   BACKEND_BASE_URL=https://api.shop.test \
   NEXT_PUBLIC_API_URL=https://api.shop.test/api \
-  PREVIEW_BASE_URL=https://preview.shop.test \
-  NEXT_PUBLIC_FIREBASE_API_KEY=firebase-real-key \
-  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=shop-prod.firebaseapp.com \
-  NEXT_PUBLIC_FIREBASE_PROJECT_ID=shop-prod \
-  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=shop-prod.appspot.com \
-  NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=1234567890 \
-  NEXT_PUBLIC_FIREBASE_APP_ID=1:1234567890:web:abcdef \
-  SUPER_ADMIN_ID_TOKEN=super-token \
-  SHOP_ADMIN_ID_TOKENS=green-token,paper-token \
-  CLOUD_RUN_SERVICE_CONFIGURED=true \
-  SUPABASE_DATABASE_CONFIGURED=true \
-  CLOUD_RUN_SITE_CONFIGURED=true \
-  FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED=true \
-  UPTIME_MONITOR_CONFIGURED=true \
-  BACKUPS_ENABLED_CONFIRMED=true \
-  BACKUP_RESTORE_DRILL_CONFIRMED=true \
-  "$SCRIPT_UNDER_TEST" >"$stdout_file" 2>"$stderr_file"
-status=$?
-set -e
-
-if [[ "$status" -ne 0 ]]; then
-  echo "launch readiness success fixture failed with ${status}" >&2
-  cat "$stderr_file" >&2
-  exit 1
-fi
+  PREVIEW_BASE_URL=https://preview.shop.test
 
 jq -e '
   .event == "launch_readiness_verified"
   and .frontend == "https://shop.test"
   and .backend == "https://api.shop.test"
   and .preview == "https://preview.shop.test"
+  and .active_shops == 2
+  and .active_products == 2
+  and .checked_product_images == 2
+' "$stdout_file" >/dev/null
+
+# One service holds the site and the API: one address, no second deployment.
+run_readiness \
+  FAKE_API_BASE=https://shop.test \
+  FAKE_SITE_API_URL=/api \
+  FRONTEND_BASE_URL=https://shop.test \
+  BACKEND_BASE_URL=https://shop.test \
+  NEXT_PUBLIC_API_URL=/api
+
+jq -e '
+  .event == "launch_readiness_verified"
+  and .frontend == "https://shop.test"
+  and .backend == "https://shop.test"
+  and .preview == ""
   and .active_shops == 2
   and .active_products == 2
   and .checked_product_images == 2

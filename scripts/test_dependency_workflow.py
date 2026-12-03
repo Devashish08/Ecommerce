@@ -59,7 +59,7 @@ class DependencyWorkflowTests(unittest.TestCase):
         self.assertNotRegex(workflow, r"\b(?:go|node)-version:")
         toolchain = re.search(r"^toolchain go(\S+)$", (ROOT / "backend/go.mod").read_text(), re.M)[1]
         self.assertGreaterEqual(tuple(map(int, toolchain.split("."))), (1, 27, 1))
-        self.assertIn(f"FROM golang:{toolchain}-bookworm AS build", (ROOT / "backend/Dockerfile").read_text())
+        self.assertIn(f"FROM golang:{toolchain}-bookworm AS api-build", (ROOT / "Dockerfile").read_text())
 
     def test_real_postgres_api_integration_job(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
@@ -172,69 +172,86 @@ class DependencyWorkflowTests(unittest.TestCase):
         self.assertIn("PYTHONDONTWRITEBYTECODE", (ROOT / "backend/scripts/run_api_integration.py").read_text())
 
     def test_manifest_guard_accepts_aligned_upgrade_and_rejects_drift(self):
-        for name in ["scripts/check_deployment_manifests.sh", "deploy/cloud-run.yaml", "deploy/cloud-run-web.yaml",
-                     "frontend/next.config.ts", "frontend/Dockerfile", "frontend/package.json",
-                     "deploy/backup/Dockerfile",
-                     "backend/Dockerfile", "backend/go.mod", ".dockerignore"]:
+        for name in ["scripts/check_deployment_manifests.sh", "render.yaml", "Dockerfile", "deploy/start.mjs",
+                     "frontend/next.config.ts", "frontend/package.json", "backend/go.mod", ".dockerignore"]:
             self.copy(name)
         mod = self.root / "backend/go.mod"
-        docker = self.root / "backend/Dockerfile"
+        docker = self.root / "Dockerfile"
+        blueprint = self.root / "render.yaml"
+        command = ["bash", str(self.root / "scripts/check_deployment_manifests.sh")]
+
+        def check():
+            return subprocess.run(command, capture_output=True, text=True)
+
+        self.assertEqual(check().returncode, 0, "the files as committed must pass")
+
         version = re.search(r"^toolchain go(\S+)$", mod.read_text(), re.M)[1]
         major, minor, patch = map(int, version.split("."))
         upgraded = f"{major}.{minor}.{patch + 1}"
         mod.write_text(mod.read_text().replace(f"toolchain go{version}", f"toolchain go{upgraded}"))
-        command = ["bash", str(self.root / "scripts/check_deployment_manifests.sh")]
-        mismatch = subprocess.run(command, capture_output=True, text=True)
-        self.assertNotEqual(mismatch.returncode, 0, "mismatched Go toolchains must fail")
+        self.assertNotEqual(check().returncode, 0, "mismatched Go toolchains must fail")
         docker.write_text(docker.read_text().replace(f"golang:{version}", f"golang:{upgraded}"))
-        aligned = subprocess.run(command, capture_output=True, text=True)
+        aligned = check()
         self.assertEqual(aligned.returncode, 0, aligned.stderr)
 
-        # The site image follows the Node version of frontend/package.json in the same way.
+        # The image follows the Node version of frontend/package.json in the same way.
         package = self.root / "frontend/package.json"
-        web_docker = self.root / "frontend/Dockerfile"
         node = re.search(r'"node": "(\d+)\.x"', package.read_text())[1]
         newer = str(int(node) + 2)
         package.write_text(package.read_text().replace(f'"node": "{node}.x"', f'"node": "{newer}.x"'))
-        mismatch = subprocess.run(command, capture_output=True, text=True)
-        self.assertNotEqual(mismatch.returncode, 0, "mismatched Node versions must fail")
-        web_docker.write_text(
-            web_docker.read_text()
+        self.assertNotEqual(check().returncode, 0, "mismatched Node versions must fail")
+        docker.write_text(
+            docker.read_text()
             .replace(f"node:{node}-bookworm-slim", f"node:{newer}-bookworm-slim")
             .replace(f"nodejs{node}-debian12", f"nodejs{newer}-debian12")
         )
-        aligned = subprocess.run(command, capture_output=True, text=True)
+        aligned = check()
         self.assertEqual(aligned.returncode, 0, aligned.stderr)
 
-        # A site image that builds without its public values must be refused.
-        web_docker.write_text(web_docker.read_text().replace(
-            "ARG REQUIRE_FRONTEND_HOSTED_ENV=true", "ARG REQUIRE_FRONTEND_HOSTED_ENV=false"))
-        unguarded = subprocess.run(command, capture_output=True, text=True)
-        self.assertNotEqual(unguarded.returncode, 0, "a site image without the value guard must fail")
+        good_docker = docker.read_text()
+        good_blueprint = blueprint.read_text()
+        drifts = [
+            ("an image that builds without its public values", docker, good_docker,
+             "ARG REQUIRE_FRONTEND_HOSTED_ENV=true", "ARG REQUIRE_FRONTEND_HOSTED_ENV=false"),
+            ("a site that sends /api to another port than the API's", docker, good_docker,
+             "ENV API_PROXY_TARGET=http://127.0.0.1:8081", "ENV API_PROXY_TARGET=http://127.0.0.1:9000"),
+            ("server pages that call another port than the API's", docker, good_docker,
+             "API_INTERNAL_URL=http://127.0.0.1:8081/api", "API_INTERNAL_URL=http://127.0.0.1:9000/api"),
+            ("an API that does not trust the site in front of it", docker, good_docker,
+             "    TRUSTED_PROXIES=127.0.0.1/32", "    TRUSTED_PROXIES="),
+            ("a secret build argument", docker, good_docker,
+             "ARG NEXT_PUBLIC_FIREBASE_API_KEY", "ARG CLOUDINARY_API_SECRET\nARG NEXT_PUBLIC_FIREBASE_API_KEY"),
+            ("a database address written into the service file", blueprint, good_blueprint,
+             "      - key: DATABASE_URL\n        sync: false",
+             "      - key: DATABASE_URL\n        value: postgresql://user:pass@db.invalid/postgres"),
+            ("a health check that does not reach the API", blueprint, good_blueprint,
+             "healthCheckPath: /api/health", "healthCheckPath: /health"),
+            ("a second service", blueprint, good_blueprint,
+             "services:\n", "services:\n  - type: worker\n    name: extra\n"),
+        ]
+        for label, path, good, old, new in drifts:
+            with self.subTest(drift=label):
+                self.assertIn(old, good)
+                path.write_text(good.replace(old, new))
+                self.assertNotEqual(check().returncode, 0, f"{label} must fail")
+                path.write_text(good)
+        restored = check()
+        self.assertEqual(restored.returncode, 0, restored.stderr)
 
     def test_selected_hosting_manifests_are_explicit_and_credential_free(self):
-        cloud_run = (ROOT / "deploy/cloud-run.yaml").read_text()
-        cloud_run_web = (ROOT / "deploy/cloud-run-web.yaml").read_text()
-        web_docker = (ROOT / "frontend/Dockerfile").read_text()
-        self.assertIn("ARG REQUIRE_FRONTEND_HOSTED_ENV=true", web_docker)
-        self.assertIn("RUN npm ci", web_docker)
-        self.assertIn("USER nonroot:nonroot", web_docker)
-        self.assertNotRegex(web_docker, r"(?im)^(?:ARG|ENV)\s.*(?:SECRET|TOKEN|PASSWORD|DATABASE_URL)")
-        self.assertIn('run.googleapis.com/minScale: "0"', cloud_run_web)
-        self.assertIn('run.googleapis.com/maxScale: "1"', cloud_run_web)
-        self.assertIn('run.googleapis.com/cpu-throttling: "true"', cloud_run_web)
-        self.assertIn("REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/ecommerce-web:TAG", cloud_run_web)
-        self.assertIn("path: /health", cloud_run_web)
-        self.assertNotRegex(cloud_run_web, r"(?m)^\s*(?:env|- name):")
-        self.assertIn('run.googleapis.com/minScale: "0"', cloud_run)
-        self.assertIn('run.googleapis.com/maxScale: "1"', cloud_run)
-        self.assertIn('run.googleapis.com/cpu-throttling: "true"', cloud_run)
-        self.assertIn("REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/ecommerce-api:TAG", cloud_run)
-        self.assertIn("startupProbe:", cloud_run)
-        self.assertIn("path: /api/health", cloud_run)
-        self.assertIn("port: 8080", cloud_run)
-        self.assertNotIn("- name: PORT", cloud_run)
-        self.assertNotRegex(cloud_run, r"(?im)^\s*(?:DATABASE_URL|GOOGLE_APPLICATION_CREDENTIALS|.*SECRET)\s*[:=]")
+        blueprint = (ROOT / "render.yaml").read_text()
+        docker = (ROOT / "Dockerfile").read_text()
+        self.assertIn("ARG REQUIRE_FRONTEND_HOSTED_ENV=true", docker)
+        self.assertIn("RUN npm ci", docker)
+        self.assertIn("USER nonroot:nonroot", docker)
+        self.assertNotRegex(docker, r"(?im)^(?:ARG|ENV)\s.*(?:SECRET|TOKEN|PASSWORD|DATABASE_URL)")
+        self.assertEqual(blueprint.count("  - type: "), 1)
+        self.assertIn("runtime: docker", blueprint)
+        self.assertIn("healthCheckPath: /api/health", blueprint)
+        self.assertNotIn("- key: PORT", blueprint)
+        # No value in the file for anything that is a credential.
+        self.assertNotRegex(blueprint, r"(?im)^\s*- key: .*(?:SECRET|TOKEN|PASSWORD|DATABASE_URL).*\n\s*value:")
+        self.assertNotRegex(blueprint, r"(?i)postgres(?:ql)?://")
 
     def test_scanner_fallback_and_failure_propagation(self):
         self.copy("scripts/check_dependency_vulnerabilities.sh")

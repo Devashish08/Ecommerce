@@ -1,0 +1,59 @@
+# Nightly copy of the database, as a GitHub Actions workflow.
+#
+# Put this file into a PRIVATE repository as .github/workflows/nightly-copy.yml.
+# Never run it in a public repository: every person who can read a repository
+# can download the files that its workflows store, and this copy holds the
+# names, phone numbers and addresses of customers.
+#
+# The private repository needs one secret, DATABASE_URL: the same session
+# pooler address that the API uses. docs/deployment-runbook.md has the steps.
+name: Nightly database copy
+
+on:
+  schedule:
+    # 20:30 UTC is 02:00 in India. GitHub can start a timed run late.
+    - cron: "30 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Get the copy script
+        uses: actions/checkout@v7
+        with:
+          repository: Devashish08/Ecommerce
+          ref: main
+          persist-credentials: false
+
+      - name: Copy the database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        # The tools must be at least as new as the database server. The copy
+        # holds the application's schema only: a plain PostgreSQL cannot
+        # restore the provider's own schemas.
+        run: |
+          mkdir -p "$RUNNER_TEMP/copy"
+          docker run --rm \
+            -e DATABASE_URL \
+            -e BACKUP_SCHEMA=public \
+            -e BACKUP_DIR=/copy \
+            -v "$RUNNER_TEMP/copy:/copy" \
+            -v "$GITHUB_WORKSPACE/backend/scripts:/scripts:ro" \
+            postgres:18-alpine \
+            bash /scripts/backup_postgres.sh
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/copy"
+
+      - name: Store the copy
+        uses: actions/upload-artifact@v7
+        with:
+          name: database-copy-${{ github.run_id }}
+          path: ${{ runner.temp }}/copy/
+          if-no-files-found: error
+          retention-days: 30
+          # A dump in custom format is compressed already.
+          compression-level: 0

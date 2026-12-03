@@ -11,6 +11,7 @@ common_env=(
   REQUIRE_FRONTEND_HOSTED_ENV=true
   # Explicit empties prevent Next.js dotenv loading from refilling missing values.
   VERCEL_ENV=
+  API_PROXY_TARGET=
   NEXT_PUBLIC_API_URL=
   NEXT_PUBLIC_FIREBASE_API_KEY=firebase-real-key
   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=shop-prod.firebaseapp.com
@@ -32,6 +33,7 @@ assert_build_fails() {
     cd "$FRONTEND_DIR"
     env \
       -u VERCEL_ENV \
+      -u API_PROXY_TARGET \
       -u NEXT_PUBLIC_API_URL \
       -u NEXT_PUBLIC_FIREBASE_API_KEY \
       -u NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN \
@@ -78,6 +80,32 @@ assert_build_fails \
   "private-api-host" \
   "NEXT_PUBLIC_API_URL must not point to a local or private host for hosted frontend builds" \
   NEXT_PUBLIC_API_URL=https://127.0.0.1/api
+
+assert_build_fails \
+  "site-path-without-api-beside-the-site" \
+  "NEXT_PUBLIC_API_URL must use https:// for hosted frontend builds" \
+  NEXT_PUBLIC_API_URL=/api
+
+assert_build_fails \
+  "other-address-with-api-beside-the-site" \
+  "NEXT_PUBLIC_API_URL must be /api when API_PROXY_TARGET is set" \
+  API_PROXY_TARGET=http://127.0.0.1:8081 \
+  NEXT_PUBLIC_API_URL=https://api.shop.test/api
+
+assert_build_fails \
+  "proxy-target-with-path" \
+  "API_PROXY_TARGET must be an origin such as http://127.0.0.1:8081, without a path" \
+  API_PROXY_TARGET=http://127.0.0.1:8081/api \
+  NEXT_PUBLIC_API_URL=/api
+
+# With the API beside the site every value is in place, so only the next
+# missing value may stop this build.
+assert_build_fails \
+  "site-path-with-api-beside-the-site" \
+  "NEXT_PUBLIC_FIREBASE_APP_ID is required for hosted frontend builds" \
+  API_PROXY_TARGET=http://127.0.0.1:8081 \
+  NEXT_PUBLIC_API_URL=/api \
+  NEXT_PUBLIC_FIREBASE_APP_ID=
 
 assert_build_fails \
   "placeholder-firebase-config" \

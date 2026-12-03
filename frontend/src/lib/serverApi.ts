@@ -2,7 +2,10 @@
 import { cache } from 'react';
 import type { Category, PaginatedResponse, Product, Shop } from '@/types';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+// Where the API runs in the same container, NEXT_PUBLIC_API_URL is a path for
+// the browser (/api), which a server cannot call. API_INTERNAL_URL is then the
+// direct address of the API.
+const API_URL = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
 
 // How long a rendered storefront page may be served before it is rebuilt.
 // Keep `export const revalidate` in the storefront route files at the same value.

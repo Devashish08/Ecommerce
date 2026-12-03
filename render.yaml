@@ -1,0 +1,55 @@
+# Render Blueprint: one free web service that holds the site and the API.
+# docs/deployment-runbook.md has the steps and every value.
+services:
+  - type: web
+    name: ecommerce-shops
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Through the site to the API and its database: all three must answer
+    # before Render sends visitors to a new version.
+    healthCheckPath: /api/health
+    # A new version goes live only when somebody starts the deploy.
+    autoDeployTrigger: "off"
+    envVars:
+      - key: ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      # The header that should carry the visitor's address on Render. Render's
+      # documentation does not name it: the first deployment checks it.
+      - key: TRUSTED_PLATFORM
+        value: CF-Connecting-IP
+      # Phone sign-in needs the paid Firebase plan.
+      - key: NEXT_PUBLIC_PHONE_SIGN_IN_ENABLED
+        value: "false"
+      # Public values of the Firebase web app. Render also gives them to the
+      # image build, where they are compiled into the pages.
+      - key: NEXT_PUBLIC_FIREBASE_API_KEY
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_APP_ID
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      # Secrets: typed into the Render dashboard, never into a file.
+      - key: DATABASE_URL
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      # Render makes this value once. The timed call sends the same value.
+      - key: JOBS_TOKEN
+        generateValue: true

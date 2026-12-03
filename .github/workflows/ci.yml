@@ -45,9 +45,6 @@ jobs:
       - name: Test backup helper
         run: bash backend/scripts/test_backup_postgres.sh
 
-      - name: Test bucket backup helper
-        run: bash backend/scripts/test_backup_to_bucket.sh
-
       - name: Test restore helper
         run: bash backend/scripts/test_verify_restore.sh
 
@@ -56,12 +53,6 @@ jobs:
 
       - name: Test launch readiness success fixture
         run: bash backend/scripts/test_verify_launch_readiness_success.sh
-
-      - name: Build backend container
-        run: docker build -f backend/Dockerfile -t ecommerce-api:ci .
-
-      - name: Build backup job container
-        run: docker build -f deploy/backup/Dockerfile -t ecommerce-backup:ci .
 
   api-integration:
     name: PostgreSQL API Integration
@@ -142,11 +133,10 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-      - name: Build site container
+      - name: Build the container of the site and the API
         # Values that pass the hosted-build guard without naming a real project.
         run: >
-          docker build -f frontend/Dockerfile -t ecommerce-web:ci
-          --build-arg NEXT_PUBLIC_API_URL=https://api.ci.invalid/api
+          docker build -t ecommerce-shops:ci
           --build-arg NEXT_PUBLIC_FIREBASE_API_KEY=ci-check
           --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=ci-check.invalid
           --build-arg NEXT_PUBLIC_FIREBASE_PROJECT_ID=ci-check

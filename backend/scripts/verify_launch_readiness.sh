@@ -55,8 +55,12 @@ fi
 require_env DATABASE_URL
 require_https_url FRONTEND_BASE_URL
 require_https_url BACKEND_BASE_URL
-require_https_url NEXT_PUBLIC_API_URL
-require_https_url PREVIEW_BASE_URL
+require_env NEXT_PUBLIC_API_URL
+# A second deployment of the site is checked only where the host offers one.
+PREVIEW_BASE_URL="${PREVIEW_BASE_URL:-}"
+if [[ -n "$PREVIEW_BASE_URL" ]]; then
+  require_https_url PREVIEW_BASE_URL
+fi
 require_env NEXT_PUBLIC_FIREBASE_API_KEY
 require_env NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
 require_env NEXT_PUBLIC_FIREBASE_PROJECT_ID
@@ -71,7 +75,9 @@ require_real_value DATABASE_URL
 require_real_value FRONTEND_BASE_URL
 require_real_value BACKEND_BASE_URL
 require_real_value NEXT_PUBLIC_API_URL
-require_real_value PREVIEW_BASE_URL
+if [[ -n "$PREVIEW_BASE_URL" ]]; then
+  require_real_value PREVIEW_BASE_URL
+fi
 require_real_value NEXT_PUBLIC_FIREBASE_API_KEY
 require_real_value NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
 require_real_value NEXT_PUBLIC_FIREBASE_PROJECT_ID
@@ -81,21 +87,26 @@ require_real_value NEXT_PUBLIC_FIREBASE_APP_ID
 require_real_value SUPER_ADMIN_ID_TOKEN
 require_real_value SHOP_ADMIN_ID_TOKENS
 
-require_true CLOUD_RUN_SERVICE_CONFIGURED
+require_true HOST_SERVICE_CONFIGURED
 require_true SUPABASE_DATABASE_CONFIGURED
-require_true CLOUD_RUN_SITE_CONFIGURED
 require_true FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED
 require_true UPTIME_MONITOR_CONFIGURED
 require_true BACKUPS_ENABLED_CONFIRMED
 require_true BACKUP_RESTORE_DRILL_CONFIRMED
 
 expected_api_url="${BACKEND_BASE_URL%/}/api"
-if [[ "${NEXT_PUBLIC_API_URL%/}" != "$expected_api_url" ]]; then
+if [[ "${NEXT_PUBLIC_API_URL%/}" == "/api" ]]; then
+  # The browser calls the site's own address, so the site must be the way to the API.
+  if [[ "${BACKEND_BASE_URL%/}" != "${FRONTEND_BASE_URL%/}" ]]; then
+    echo "NEXT_PUBLIC_API_URL is /api, so BACKEND_BASE_URL must equal FRONTEND_BASE_URL" >&2
+    exit 1
+  fi
+elif [[ "${NEXT_PUBLIC_API_URL%/}" != "$expected_api_url" ]]; then
   echo "NEXT_PUBLIC_API_URL must equal ${expected_api_url}" >&2
   exit 1
 fi
 
-if [[ "${PREVIEW_BASE_URL%/}" == "${FRONTEND_BASE_URL%/}" ]]; then
+if [[ -n "$PREVIEW_BASE_URL" && "${PREVIEW_BASE_URL%/}" == "${FRONTEND_BASE_URL%/}" ]]; then
   echo "PREVIEW_BASE_URL must be distinct from FRONTEND_BASE_URL" >&2
   exit 1
 fi
@@ -212,7 +223,9 @@ check_frontend_health_config() {
 }
 
 check_frontend_health_config "frontend" "$frontend_health_url"
-check_frontend_health_config "preview" "$preview_health_url"
+if [[ -n "$PREVIEW_BASE_URL" ]]; then
+  check_frontend_health_config "preview" "$preview_health_url"
+fi
 
 check_cors_origin() {
   local origin="$1"
@@ -254,7 +267,9 @@ check_cors_origin() {
 }
 
 check_cors_origin "${FRONTEND_BASE_URL%/}"
-check_cors_origin "${PREVIEW_BASE_URL%/}"
+if [[ -n "$PREVIEW_BASE_URL" ]]; then
+  check_cors_origin "${PREVIEW_BASE_URL%/}"
+fi
 
 check_html_success() {
   local label="$1"

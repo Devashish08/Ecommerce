@@ -10,94 +10,98 @@ for binary in grep; do
   fi
 done
 
-cloud_run_file="${ROOT_DIR}/deploy/cloud-run.yaml"
-cloud_run_web_file="${ROOT_DIR}/deploy/cloud-run-web.yaml"
+blueprint="${ROOT_DIR}/render.yaml"
 next_config="${ROOT_DIR}/frontend/next.config.ts"
-dockerfile="${ROOT_DIR}/backend/Dockerfile"
-web_dockerfile="${ROOT_DIR}/frontend/Dockerfile"
+dockerfile="${ROOT_DIR}/Dockerfile"
+start_file="${ROOT_DIR}/deploy/start.mjs"
 web_package="${ROOT_DIR}/frontend/package.json"
-backup_dockerfile="${ROOT_DIR}/deploy/backup/Dockerfile"
 dockerignore="${ROOT_DIR}/.dockerignore"
 go_mod="${ROOT_DIR}/backend/go.mod"
 
-for file in "$cloud_run_file" "$cloud_run_web_file" "$next_config" "$dockerfile" "$web_dockerfile" "$web_package" "$backup_dockerfile" "$dockerignore" "$go_mod"; do
+for file in "$blueprint" "$next_config" "$dockerfile" "$start_file" "$web_package" "$dockerignore" "$go_mod"; do
   if [[ ! -f "$file" ]]; then
     echo "required deployment file is missing: ${file}" >&2
     exit 1
   fi
 done
 
-grep -Fxq 'apiVersion: serving.knative.dev/v1' "$cloud_run_file"
-grep -Fxq 'kind: Service' "$cloud_run_file"
-grep -Fxq '    run.googleapis.com/minScale: "0"' "$cloud_run_file"
-grep -Fxq '    run.googleapis.com/maxScale: "1"' "$cloud_run_file"
-grep -Fxq '        run.googleapis.com/cpu-throttling: "true"' "$cloud_run_file"
-grep -Fxq '        - image: REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/ecommerce-api:TAG' "$cloud_run_file"
-grep -Fxq '            - containerPort: 8080' "$cloud_run_file"
-grep -Fxq '          startupProbe:' "$cloud_run_file"
-grep -Fxq '              path: /api/health' "$cloud_run_file"
-grep -Fxq '              port: 8080' "$cloud_run_file"
-grep -Fxq '            initialDelaySeconds: 0' "$cloud_run_file"
-grep -Fxq '            timeoutSeconds: 3' "$cloud_run_file"
-grep -Fxq '            periodSeconds: 10' "$cloud_run_file"
-grep -Fxq '            failureThreshold: 6' "$cloud_run_file"
-if grep -Fq '            - name: PORT' "$cloud_run_file"; then
-  echo "Cloud Run injects PORT; it must not be configured in deploy/cloud-run.yaml" >&2
+grep -Fxq '  - type: web' "$blueprint"
+grep -Fxq '    runtime: docker' "$blueprint"
+grep -Fxq '    dockerfilePath: ./Dockerfile' "$blueprint"
+grep -Fxq '    dockerContext: .' "$blueprint"
+# The check goes through the site to the API and its database.
+grep -Fxq '    healthCheckPath: /api/health' "$blueprint"
+grep -Fxq '      - key: ENV' "$blueprint"
+grep -Fxq '        value: production' "$blueprint"
+if [[ "$(grep -c '^  - type:' "$blueprint")" -ne 1 ]]; then
+  echo "render.yaml must define one service: the free hours cover one service that is always awake" >&2
   exit 1
 fi
-grep -Fxq '            - name: ENV' "$cloud_run_file"
-grep -Fxq '              value: production' "$cloud_run_file"
-
-grep -Fxq 'apiVersion: serving.knative.dev/v1' "$cloud_run_web_file"
-grep -Fxq 'kind: Service' "$cloud_run_web_file"
-grep -Fxq '    run.googleapis.com/minScale: "0"' "$cloud_run_web_file"
-grep -Fxq '    run.googleapis.com/maxScale: "1"' "$cloud_run_web_file"
-grep -Fxq '        run.googleapis.com/cpu-throttling: "true"' "$cloud_run_web_file"
-grep -Fxq '        - image: REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/ecommerce-web:TAG' "$cloud_run_web_file"
-grep -Fxq '            - containerPort: 8080' "$cloud_run_web_file"
-grep -Fxq '          startupProbe:' "$cloud_run_web_file"
-grep -Fxq '              path: /health' "$cloud_run_web_file"
-grep -Fxq '              port: 8080' "$cloud_run_web_file"
-if grep -Eq '^[[:space:]]*(env|- name):' "$cloud_run_web_file"; then
-  echo "the site takes its values at image build; deploy/cloud-run-web.yaml must not set environment values" >&2
+if grep -Fq -- '- key: PORT' "$blueprint"; then
+  echo "Render sets PORT; it must not be configured in render.yaml" >&2
   exit 1
 fi
-
-node_major="$(sed -nE 's/^[[:space:]]*"node": "([0-9]+)\.x",?$/\1/p' "$web_package")"
-if [[ -z "$node_major" ]] || ! grep -Fxq "FROM node:${node_major}-bookworm-slim AS build" "$web_dockerfile"; then
-  echo "frontend Docker builder must match the Node version in frontend/package.json" >&2
-  exit 1
-fi
-if ! grep -Fxq "FROM gcr.io/distroless/nodejs${node_major}-debian12:nonroot" "$web_dockerfile"; then
-  echo "frontend Docker runtime must match the Node version in frontend/package.json" >&2
-  exit 1
-fi
-grep -Fxq 'RUN npm ci' "$web_dockerfile"
-grep -Fxq 'RUN npm run build' "$web_dockerfile"
-# A build without its public values must stop, so the default stays true.
-grep -Fxq 'ARG REQUIRE_FRONTEND_HOSTED_ENV=true' "$web_dockerfile"
-grep -Fxq 'USER nonroot:nonroot' "$web_dockerfile"
-grep -Fxq 'CMD ["server.js"]' "$web_dockerfile"
-if grep -Eiq '^(ARG|ENV)[[:space:]].*(SECRET|TOKEN|PASSWORD|DATABASE_URL)' "$web_dockerfile"; then
-  echo "frontend/Dockerfile must not take a secret: every build value ends in the pages" >&2
-  exit 1
-fi
-grep -Fq 'output: "standalone"' "$next_config"
-
-grep -Eq '^FROM postgres:[0-9]+-alpine$' "$backup_dockerfile"
-grep -Fxq 'COPY backend/scripts/backup_postgres.sh backend/scripts/backup_to_bucket.sh /usr/local/bin/' "$backup_dockerfile"
-grep -Fxq 'USER nobody:nobody' "$backup_dockerfile"
-grep -Fxq 'ENTRYPOINT ["/usr/local/bin/backup_to_bucket.sh"]' "$backup_dockerfile"
+# A secret in this file would be public. Its value comes from the dashboard
+# (sync: false) or from Render (generateValue: true).
+secret_keys="$(sed -nE 's/^      - key: (.*(SECRET|TOKEN|PASSWORD|DATABASE_URL).*)$/\1/p' "$blueprint")"
+for key in DATABASE_URL CLOUDINARY_API_SECRET JOBS_TOKEN; do
+  if ! grep -Fxq "$key" <<<"$secret_keys"; then
+    echo "render.yaml must declare ${key}" >&2
+    exit 1
+  fi
+done
+while IFS= read -r key; do
+  next_line="$(grep -Fx -A1 "      - key: ${key}" "$blueprint" | tail -n 1)"
+  if [[ "$next_line" != '        sync: false' && "$next_line" != '        generateValue: true' ]]; then
+    echo "render.yaml must not hold a value for ${key}" >&2
+    exit 1
+  fi
+done <<<"$secret_keys"
 
 toolchain="$(sed -nE 's/^toolchain go([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' "$go_mod")"
-if [[ -z "$toolchain" ]] || ! grep -Fxq "FROM golang:${toolchain}-bookworm AS build" "$dockerfile"; then
-  echo "backend Docker builder must match the go.mod toolchain" >&2
+if [[ -z "$toolchain" ]] || ! grep -Fxq "FROM golang:${toolchain}-bookworm AS api-build" "$dockerfile"; then
+  echo "the API build stage must match the go.mod toolchain" >&2
   exit 1
 fi
 grep -Fxq 'RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/ecommerce-api ./cmd/server' "$dockerfile"
-grep -Fxq 'FROM gcr.io/distroless/static-debian12:nonroot' "$dockerfile"
+
+node_major="$(sed -nE 's/^[[:space:]]*"node": "([0-9]+)\.x",?$/\1/p' "$web_package")"
+if [[ -z "$node_major" ]] || ! grep -Fxq "FROM node:${node_major}-bookworm-slim AS site-build" "$dockerfile"; then
+  echo "the site build stage must match the Node version in frontend/package.json" >&2
+  exit 1
+fi
+if ! grep -Fxq "FROM gcr.io/distroless/nodejs${node_major}-debian12:nonroot" "$dockerfile"; then
+  echo "the runtime stage must match the Node version in frontend/package.json" >&2
+  exit 1
+fi
+grep -Fxq 'RUN npm ci' "$dockerfile"
+grep -Fxq 'RUN npm run build' "$dockerfile"
+# A build without its public values must stop, so the default stays true.
+grep -Fxq 'ARG REQUIRE_FRONTEND_HOSTED_ENV=true' "$dockerfile"
 grep -Fxq 'USER nonroot:nonroot' "$dockerfile"
-grep -Fxq 'ENTRYPOINT ["/ecommerce-api"]' "$dockerfile"
+grep -Fxq 'CMD ["start.mjs"]' "$dockerfile"
+if grep -Eiq '^(ARG|ENV)[[:space:]].*(SECRET|TOKEN|PASSWORD|DATABASE_URL)' "$dockerfile"; then
+  echo "Dockerfile must not take a secret: every build value ends in the pages" >&2
+  exit 1
+fi
+
+# One port for the API in three places: where the site sends /api at build,
+# where server pages call it, and where the API listens.
+api_port="$(sed -nE 's/^[[:space:]]*API_PORT=([0-9]+) \\$/\1/p' "$dockerfile")"
+if [[ -z "$api_port" ]]; then
+  echo "Dockerfile must set API_PORT" >&2
+  exit 1
+fi
+if ! grep -Eq "^ENV API_PROXY_TARGET=http://127\.0\.0\.1:${api_port} \\\\$" "$dockerfile" \
+  || ! grep -Eq "^[[:space:]]*API_INTERNAL_URL=http://127\.0\.0\.1:${api_port}/api \\\\$" "$dockerfile"; then
+  echo "API_PROXY_TARGET and API_INTERNAL_URL must use the port of API_PORT" >&2
+  exit 1
+fi
+grep -Eq '^[[:space:]]*NEXT_PUBLIC_API_URL=/api \\$' "$dockerfile"
+# The API sees every request come from the site, so it must trust that one address.
+grep -Fxq '    TRUSTED_PROXIES=127.0.0.1/32' "$dockerfile"
+grep -Fq "spawn('/app/ecommerce-api'" "$start_file"
+grep -Fq 'output: "standalone"' "$next_config"
 
 required_frontend_header_lines=(
   'key: "X-Content-Type-Options"'
