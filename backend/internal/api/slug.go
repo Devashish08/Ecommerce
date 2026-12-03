@@ -18,6 +18,11 @@ var reservedShopSlugs = map[string]struct{}{
 	"api":      {},
 	"cart":     {},
 	"checkout": {},
+	// Pages and endpoints of the site itself.
+	"privacy":     {},
+	"terms":       {},
+	"super-admin": {},
+	"health":      {},
 	// Language codes are URL prefixes on the storefront (/hi/<shop>).
 	"en": {},
 	"hi": {},
