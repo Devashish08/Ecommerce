@@ -136,7 +136,8 @@
     "filters": "फ़िल्टर",
     "filtersDescription": "सामान को क्रम में लगाएँ या कीमत और स्टॉक से छाँटें।",
     "empty": "कोई सामान नहीं मिला",
-    "emptyInCategory": "{name} में कोई सामान नहीं मिला"
+    "emptyInCategory": "{name} में कोई सामान नहीं मिला",
+    "metadataDescription": "{shop} का {name}। ऑनलाइन ऑर्डर करें, दुकान से लें या घर मँगाएँ।"
   },
   "Search": {
     "breadcrumb": "खोज",

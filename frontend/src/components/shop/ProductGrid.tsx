@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Pagination, Product } from '@/types';
+import type { PaginatedResponse, Pagination, Product } from '@/types';
 import { shopApi } from '@/lib/api';
+import { PRODUCT_LIST_PAGE_SIZE } from '@/lib/productList';
 import { ProductCard } from './ProductCard';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorDisplay } from '@/components/common/ErrorDisplay';
@@ -43,6 +44,8 @@ interface PaginatedProductGridProps {
   emptyMessage?: string;
   errorTitle?: string;
   disabled?: boolean;
+  // Page one of exactly this shop and query, already loaded (on the server). The list then starts with it.
+  initial?: PaginatedResponse<Product>;
 }
 
 export function PaginatedProductGrid(props: PaginatedProductGridProps) {
@@ -50,12 +53,14 @@ export function PaginatedProductGrid(props: PaginatedProductGridProps) {
   return <ProductResults key={`${props.shopSlug}?${props.query}`} {...props} />;
 }
 
-function ProductResults({ shopSlug, query, emptyMessage, errorTitle, disabled = false }: PaginatedProductGridProps) {
+function ProductResults({ shopSlug, query, emptyMessage, errorTitle, disabled = false, initial }: PaginatedProductGridProps) {
   const t = useTranslations('Common.productGrid');
   const tc = useTranslations('Common');
-  const [products, setProducts] = useState<Product[]>([]);
-  const [pagination, setPagination] = useState<Pagination | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // Only the value at mount counts: this component is remounted for every new shop or query.
+  const [seed] = useState(initial);
+  const [products, setProducts] = useState<Product[]>(seed?.items ?? []);
+  const [pagination, setPagination] = useState<Pagination | null>(seed?.pagination ?? null);
+  const [isLoading, setIsLoading] = useState(!seed);
   // An empty string is a failure without a server message; the screen then words it in the customer's language.
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
@@ -70,7 +75,7 @@ function ProductResults({ shopSlug, query, emptyMessage, errorTitle, disabled = 
     setError(null);
     const params = new URLSearchParams(query);
     params.set('page', String(page));
-    params.set('limit', '20');
+    params.set('limit', String(PRODUCT_LIST_PAGE_SIZE));
     try {
       const response = await shopApi.getProducts(shopSlug, params);
       if (id !== requestId.current) return;
@@ -92,12 +97,12 @@ function ProductResults({ shopSlug, query, emptyMessage, errorTitle, disabled = 
   }, [shopSlug, query]);
 
   useEffect(() => {
-    void loadPage(1);
+    if (!seed) void loadPage(1);
     return () => {
       requestId.current += 1;
       pending.current = false;
     };
-  }, [loadPage]);
+  }, [loadPage, seed]);
 
   if (!pagination) {
     return isLoading ? <PageLoader /> : (

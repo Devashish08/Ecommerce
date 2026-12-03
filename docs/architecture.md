@@ -129,17 +129,21 @@ src/app/[locale]/                     language segment (en, hi, kn)
 
 English URLs have no prefix; Hindi and Kannada use `/hi/...` and `/kn/...`.
 `src/proxy.ts` picks the language from the URL, then the `NEXT_LOCALE` cookie,
-then the browser. Texts are in `messages/{en,hi,kn}.json`; a key that is
+then the browser. Texts are in `messages/<language>/`, one file per area of
+the app (`common`, `storefront`, `account`, `admin`); `src/i18n/messages.ts`
+merges them, and a top-level key belongs to one file only. A key that is
 missing in Hindi or Kannada falls back to English. Components import `Link`,
 `useRouter`, `usePathname` and `redirect` from `@/i18n/navigation` so links
 keep the language.
 
 ### Rendering
 
-The shop layout, the shop home page and the product page are rendered on the
-server from the public API and cached for 60 seconds (`lib/serverApi.ts`), so
-a shared link opens with its content and a missing shop or product is a real
-404. Each such page is a thin server `page.tsx` plus a client view that takes
+The shop layout, the shop home page, the category page and the product page
+are rendered on the server from the public API and cached for 60 seconds
+(`lib/serverApi.ts`), so a shared link opens with its content and a missing
+shop, category or product is a real 404. A product list starts with the page
+the server loaded and the browser loads the following pages
+(`lib/productList.ts` holds the order and page size both sides use). Each such page is a thin server `page.tsx` plus a client view that takes
 the server data as `initial*` props and can also load it itself. Cart, wishlist
 and sign-in state are client state (zustand stores) because they belong to one
 visitor.
@@ -159,6 +163,10 @@ client store's refreshed copy once it exists.
 - The storefront is built for phones first: 44 px controls, one always-visible
   search field, a cart bar fixed to the bottom of the screen, and a fixed
   action row on the product, cart and checkout pages.
+- The admin area is built for a phone too: a bottom navigation with the four
+  daily screens, lists as cards, and a count of orders that wait. While the
+  admin area is open it asks for that count every 30 seconds and announces a
+  new order with a message and a sound (`components/admin/usePendingOrderCount.ts`).
 
 ## Data model
 

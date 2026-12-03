@@ -1,256 +1,58 @@
-'use client';
-
-import { useEffect, useId, useMemo, useState, use } from 'react';
-import { useTranslations } from 'next-intl';
-import { useShop } from '@/components/shop/ShopContext';
-import { rupeesToPaise } from '@/lib/utils';
-import { PaginatedProductGrid } from '@/components/shop/ProductGrid';
-import { Breadcrumb } from '@/components/common/Breadcrumb';
-import { PageLoader } from '@/components/common/LoadingSpinner';
-import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { SlidersHorizontal } from 'lucide-react';
-import type { Category } from '@/types';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { hasLocale } from 'next-intl';
+import { getTranslations } from 'next-intl/server';
+import { routing } from '@/i18n/routing';
+import { fetchCategories, fetchProducts, fetchShop } from '@/lib/serverApi';
+import { DEFAULT_PRODUCT_SORT, PRODUCT_LIST_PAGE_SIZE } from '@/lib/productList';
+import { CategoryView } from './CategoryView';
 
 interface CategoryPageProps {
-  params: Promise<{ shop: string; slug: string }>;
+  params: Promise<{ locale: string; shop: string; slug: string }>;
 }
 
-type SortOption = 'newest' | 'price_asc' | 'price_desc';
+// "all" is the list of every product of the shop, not a category of its own.
+const ALL_PRODUCTS = 'all';
 
-type FilterControlsProps = {
-  sortBy: SortOption;
-  onSortByChange: (value: SortOption) => void;
-  minPrice: string;
-  onMinPriceChange: (value: string) => void;
-  maxPrice: string;
-  onMaxPriceChange: (value: string) => void;
-  inStockOnly: boolean;
-  onInStockOnlyChange: (value: boolean) => void;
-  onReset: () => void;
-  priceError: string | null;
-};
+export const revalidate = 60;
 
-function FilterControls({
-  sortBy,
-  onSortByChange,
-  minPrice,
-  onMinPriceChange,
-  maxPrice,
-  onMaxPriceChange,
-  inStockOnly,
-  onInStockOnlyChange,
-  onReset,
-  priceError,
-}: FilterControlsProps) {
-  const t = useTranslations('Category');
-  const stockId = useId();
-  return (
-    <div className="space-y-6">
-      {/* Sort */}
-      <div>
-        <Label className="mb-2 block">{t('sortBy')}</Label>
-        <Select value={sortBy} onValueChange={(v) => onSortByChange(v as SortOption)}>
-          <SelectTrigger aria-label={t('sortByLabel')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="newest">{t('sortNewest')}</SelectItem>
-            <SelectItem value="price_asc">{t('sortPriceAsc')}</SelectItem>
-            <SelectItem value="price_desc">{t('sortPriceDesc')}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Price Range */}
-      <div>
-        <Label className="mb-2 block">{t('priceRange')}</Label>
-        <div className="flex gap-2">
-          <Input
-            type="number"
-            aria-label={t('minPriceLabel')}
-            aria-invalid={Boolean(priceError)}
-            min="0"
-            step="0.01"
-            placeholder={t('min')}
-            value={minPrice}
-            onChange={(e) => onMinPriceChange(e.target.value)}
-            className="w-full"
-          />
-          <Input
-            type="number"
-            aria-label={t('maxPriceLabel')}
-            aria-invalid={Boolean(priceError)}
-            min="0"
-            step="0.01"
-            placeholder={t('max')}
-            value={maxPrice}
-            onChange={(e) => onMaxPriceChange(e.target.value)}
-            className="w-full"
-          />
-        </div>
-        {priceError && <p role="alert" className="mt-2 text-sm text-destructive">{priceError}</p>}
-      </div>
-
-      {/* In Stock Only */}
-      <div className="flex items-center space-x-2">
-        <Checkbox
-          id={stockId}
-          checked={inStockOnly}
-          onCheckedChange={(checked) => onInStockOnlyChange(checked === true)}
-        />
-        <Label htmlFor={stockId}>{t('inStockOnly')}</Label>
-      </div>
-
-      {/* Reset */}
-      <Button
-        variant="outline"
-        className="w-full"
-        onClick={onReset}
-      >
-        {t('resetFilters')}
-      </Button>
-    </div>
-  );
+// No category is built ahead of time; each page is rendered on its first visit and then cached.
+export function generateStaticParams() {
+  return [];
 }
 
-export default function CategoryPage({ params }: CategoryPageProps) {
-  const t = useTranslations('Category');
-  const { shop: shopSlug, slug: categorySlug } = use(params);
+export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
+  const { locale, shop: shopSlug, slug } = await params;
+  if (!hasLocale(routing.locales, locale)) return {};
+  const t = await getTranslations({ locale, namespace: 'Category' });
+  // A failed lookup must not break the page head.
+  const [shop, categories] = await Promise.all([
+    fetchShop(shopSlug).catch(() => null),
+    fetchCategories(shopSlug).catch(() => null),
+  ]);
+  const name = slug === ALL_PRODUCTS ? t('allProducts') : categories?.find((category) => category.slug === slug)?.name;
+  if (!name) return {};
 
-  const { currentShop, categories } = useShop();
-
-  // Filters
-  const [sortBy, setSortBy] = useState<SortOption>('newest');
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [inStockOnly, setInStockOnly] = useState(false);
-  const [prices, setPrices] = useState<{ min?: number; max?: number }>({});
-
-  const min = minPrice === '' ? undefined : rupeesToPaise(Number(minPrice));
-  const max = maxPrice === '' ? undefined : rupeesToPaise(Number(maxPrice));
-  const priceError = Number(minPrice) < 0 || Number(maxPrice) < 0 || [min, max].some((value) => value !== undefined && (!Number.isSafeInteger(value) || value < 0))
-    ? t('priceInvalid')
-    : min !== undefined && max !== undefined && min > max
-      ? t('priceOrder') : null;
-
-  useEffect(() => {
-    if (priceError || (min === prices.min && max === prices.max)) return;
-    const timer = setTimeout(() => setPrices({ min, max }), 400);
-    return () => clearTimeout(timer);
-  }, [min, max, priceError, prices.min, prices.max]);
-
-  const resetFilters = () => {
-    setSortBy('newest');
-    setMinPrice('');
-    setMaxPrice('');
-    setPrices({});
-    setInStockOnly(false);
+  return {
+    title: shop ? `${name} | ${shop.name}` : name,
+    description: t('metadataDescription', { name, shop: shop?.name ?? '' }),
   };
-  const query = new URLSearchParams({ sort: sortBy });
-  if (categorySlug !== 'all') query.set('category', categorySlug);
-  if (prices.min !== undefined) query.set('min_price', String(prices.min));
-  if (prices.max !== undefined) query.set('max_price', String(prices.max));
-  if (inStockOnly) query.set('in_stock', 'true');
+}
 
-  const category: Category | null = useMemo(() => {
-    if (categorySlug === 'all') {
-      return {
-        id: 'all',
-        name: t('allProducts'),
-        slug: 'all',
-        sort_order: 0,
-        is_active: true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-    }
+export default async function CategoryPage({ params }: CategoryPageProps) {
+  const { shop, slug } = await params;
 
-    return categories.find((c) => c.slug === categorySlug) || null;
-  }, [categorySlug, categories, t]);
-
-  if (!currentShop) {
-    return <PageLoader />;
+  // A category that the shop does not have is "not found". When the list of categories
+  // cannot be read, the browser loads the page and can retry.
+  const categories = await fetchCategories(shop).catch(() => undefined);
+  if (slug !== ALL_PRODUCTS && categories && !categories.some((category) => category.slug === slug)) {
+    notFound();
   }
 
-  return (
-    <div className="container mx-auto px-4 py-8">
-      {/* Breadcrumb */}
-      <Breadcrumb
-        items={[
-          { label: currentShop.name, href: `/${shopSlug}` },
-          { label: category?.name || t('categoryFallback') },
-        ]}
-        className="mb-6"
-      />
+  // Page one in the same order and size as the list in the browser asks for.
+  const query: Record<string, string> = { sort: DEFAULT_PRODUCT_SORT, page: '1', limit: String(PRODUCT_LIST_PAGE_SIZE) };
+  if (slug !== ALL_PRODUCTS) query.category = slug;
+  const products = await fetchProducts(shop, query).catch(() => null);
 
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold">{category?.name || t('productsFallback')}</h1>
-        </div>
-
-        {/* Mobile Filter Button */}
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button variant="outline" className="md:hidden">
-              <SlidersHorizontal className="h-4 w-4 mr-2" />
-              {t('filters')}
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="w-[300px]">
-            <SheetTitle>{t('filters')}</SheetTitle>
-            <SheetDescription>{t('filtersDescription')}</SheetDescription>
-            <FilterControls
-              sortBy={sortBy}
-              onSortByChange={setSortBy}
-              minPrice={minPrice}
-              onMinPriceChange={setMinPrice}
-              maxPrice={maxPrice}
-              onMaxPriceChange={setMaxPrice}
-              inStockOnly={inStockOnly}
-              onInStockOnlyChange={setInStockOnly}
-              onReset={resetFilters}
-              priceError={priceError}
-            />
-          </SheetContent>
-        </Sheet>
-      </div>
-
-      <div className="flex gap-8">
-        {/* Desktop Filters Sidebar */}
-        <aside className="hidden md:block w-64 shrink-0">
-          <div className="sticky top-24 p-4 border rounded-lg">
-            <h2 className="font-semibold mb-4">{t('filters')}</h2>
-            <FilterControls
-              sortBy={sortBy}
-              onSortByChange={setSortBy}
-              minPrice={minPrice}
-              onMinPriceChange={setMinPrice}
-              maxPrice={maxPrice}
-              onMaxPriceChange={setMaxPrice}
-              inStockOnly={inStockOnly}
-              onInStockOnlyChange={setInStockOnly}
-              onReset={resetFilters}
-              priceError={priceError}
-            />
-          </div>
-        </aside>
-
-        {/* Products Grid */}
-        <div className="flex-1">
-          <PaginatedProductGrid
-            shopSlug={shopSlug}
-            query={query.toString()}
-            disabled={Boolean(priceError) || min !== prices.min || max !== prices.max}
-            emptyMessage={category ? t('emptyInCategory', { name: category.name }) : t('empty')}
-          />
-        </div>
-      </div>
-    </div>
-  );
+  return <CategoryView params={params} initialProducts={products ?? undefined} />;
 }

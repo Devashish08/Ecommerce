@@ -136,7 +136,8 @@
     "filters": "Filters",
     "filtersDescription": "Sort products and filter by price or stock.",
     "empty": "No products found",
-    "emptyInCategory": "No products found in {name}"
+    "emptyInCategory": "No products found in {name}",
+    "metadataDescription": "{name} from {shop}. Order online for pickup or delivery."
   },
   "Search": {
     "breadcrumb": "Search",
