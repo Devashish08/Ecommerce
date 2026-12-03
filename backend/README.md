@@ -337,6 +337,9 @@ intentional stock changes require `expected_stock`.
   delta that would take the stock below 0 gives 409 `INSUFFICIENT_STOCK` with the
   current stock in `details.stock`. The answer is `{"id", "stock"}`, and an audit row
   `admin.product.stock.update` records `{from, to}`.
+- **Refund note.** The public shop setting `refund_policy_note` (text, at most 1000
+  characters) holds the shop's own words on returns, refunds and cancellation. The
+  storefront shows it on the shop's refund policy page.
 
 Run `backend/scripts/test_shop_controls_api.py` with the same local environment as the
 other order suites.

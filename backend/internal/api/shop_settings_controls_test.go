@@ -79,6 +79,8 @@ func TestShopControlTextAndBoolSettingLimits(t *testing.T) {
 		{"pause message over the limit", "orders_paused_message", strings.Repeat("界", 201), false},
 		{"pause message is trimmed before counting", "orders_paused_message", "  " + strings.Repeat("x", 200) + "  ", true},
 		{"pause message must be text", "orders_paused_message", 5, false},
+		{"refund note at the limit", "refund_policy_note", strings.Repeat("x", 1000), true},
+		{"refund note over the limit", "refund_policy_note", strings.Repeat("x", 1001), false},
 		{"payee name at the limit", "upi_payee_name", strings.Repeat("x", 80), true},
 		{"payee name over the limit", "upi_payee_name", strings.Repeat("x", 81), false},
 		{"payee name must be text", "upi_payee_name", false, false},

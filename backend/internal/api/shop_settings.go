@@ -32,6 +32,7 @@ var adminShopSettingTextLimits = map[string]int{
 
 	"orders_paused_message": 200,
 	"upi_payee_name":        80,
+	"refund_policy_note":    1000,
 }
 
 // A UPI address: a handle and a payment service provider, as in name@bank.
@@ -56,6 +57,9 @@ var shopSettingSpecs = map[string]shopSettingSpec{
 	// service never calls a payment provider; the shop marks the order paid.
 	"upi_id":         {public: true, normalize: normalizeUPIIDSetting},
 	"upi_payee_name": {public: true, normalize: normalizeTextSetting},
+	// The shop's own words on returns, refunds and cancellation, shown on its
+	// refund policy page above the general text.
+	"refund_policy_note": {public: true, normalize: normalizeTextSetting},
 }
 
 func normalizeBoolSetting(key string, value interface{}) (interface{}, error) {

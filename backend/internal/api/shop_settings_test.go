@@ -78,7 +78,7 @@ func TestPublicShopSettingsKeys(t *testing.T) {
 	want := []string{
 		"banner_url", "delivery_charge", "delivery_enabled", "free_delivery_above", "logo_url",
 		"orders_paused", "orders_paused_message",
-		"pickup_enabled", "pickup_hours", "serviceable_pincodes", "short_description", "store_address",
+		"pickup_enabled", "pickup_hours", "refund_policy_note", "serviceable_pincodes", "short_description", "store_address",
 		"upi_id", "upi_payee_name",
 	}
 	if !reflect.DeepEqual(public, want) {
