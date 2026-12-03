@@ -44,7 +44,8 @@ class DependencyWorkflowTests(unittest.TestCase):
                    ".playwright-mcp/probe", "backend/.env", "backend/.env.production",
                    "frontend/.env.local", "backups/local.dump", "database.dump",
                    "backend/bin/server", "frontend/node_modules/probe", "frontend/.next/probe",
-                   "frontend/next-env.d.ts", "frontend/tsconfig.tsbuildinfo", "server.log"]
+                   "frontend/next-env.d.ts", "frontend/tsconfig.tsbuildinfo", "server.log",
+                   "frontend/test-results/trace.zip", "frontend/playwright-report/index.html"]
         for path in visible + private:
             with self.subTest(path=path):
                 result = subprocess.run(["git", "check-ignore", "-q", path], cwd=self.root)
@@ -54,8 +55,11 @@ class DependencyWorkflowTests(unittest.TestCase):
         package = json.loads((ROOT / "frontend/package.json").read_text())
         self.assertEqual(package.get("engines", {}).get("node"), "24.x")
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
-        self.assertEqual(workflow.count("go-version-file: backend/go.mod"), 3)
-        self.assertEqual(workflow.count("node-version-file: frontend/package.json"), 2)
+        # One for each job that sets the tool up; the browser tests need both.
+        self.assertEqual(workflow.count("go-version-file: backend/go.mod"), workflow.count("uses: actions/setup-go@"))
+        self.assertEqual(workflow.count("node-version-file: frontend/package.json"), workflow.count("uses: actions/setup-node@"))
+        self.assertEqual(workflow.count("uses: actions/setup-go@"), 4)
+        self.assertEqual(workflow.count("uses: actions/setup-node@"), 3)
         self.assertNotRegex(workflow, r"\b(?:go|node)-version:")
         toolchain = re.search(r"^toolchain go(\S+)$", (ROOT / "backend/go.mod").read_text(), re.M)[1]
         self.assertGreaterEqual(tuple(map(int, toolchain.split("."))), (1, 27, 1))
@@ -93,6 +97,39 @@ class DependencyWorkflowTests(unittest.TestCase):
                 )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("Refusing", result.stderr)
+
+    def test_browser_tests_job_and_runner(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn("browser-tests:", workflow)
+        self.assertIn("pg_isready -U ecommerce -d ecommerce_e2e", workflow)
+        self.assertIn("npx playwright install --with-deps chromium", workflow)
+        self.assertIn("python3 scripts/run_e2e.py", workflow)
+
+        runner = ROOT / "scripts/run_e2e.py"
+        source = runner.read_text()
+        # The same safety checks as the API suites, not a second copy of them.
+        self.assertIn("runner.validate_targets(database_url, api_base_url)", source)
+        self.assertIn("runner.ensure_database_is_empty(api_environment)", source)
+        self.assertLess(source.index("runner.ensure_database_is_empty"), source.index("runner.prepare_database"))
+        self.assertIn('"NEXT_PUBLIC_API_URL": "/api"', source)
+
+        for label, environment in [
+            ("a database on another host", {"DATABASE_URL": "postgres://user:pass@db.example.com/shop"}),
+            ("no database", {"DATABASE_URL": ""}),
+            ("one port for the site and the API",
+             {"DATABASE_URL": "postgres://user:pass@127.0.0.1/shop", "E2E_API_PORT": "13100"}),
+        ]:
+            with self.subTest(refused=label):
+                result = subprocess.run(
+                    ["python3", str(runner)],
+                    env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", **environment),
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertNotIn("npm run build", result.stdout)
 
     def test_integration_runner_rejects_populated_database(self):
         runner = self.load_integration_runner()
@@ -219,6 +256,11 @@ class DependencyWorkflowTests(unittest.TestCase):
              "API_INTERNAL_URL=http://127.0.0.1:8081/api", "API_INTERNAL_URL=http://127.0.0.1:9000/api"),
             ("an API that does not trust the site in front of it", docker, good_docker,
              "    TRUSTED_PROXIES=127.0.0.1/32", "    TRUSTED_PROXIES="),
+            ("an image that knows the development sign-in", docker, good_docker,
+             "ARG NEXT_PUBLIC_FIREBASE_API_KEY", "ARG NEXT_PUBLIC_DEV_AUTH\nARG NEXT_PUBLIC_FIREBASE_API_KEY"),
+            ("a service that turns the development sign-in on", blueprint, good_blueprint,
+             "      - key: DATABASE_URL\n        sync: false",
+             "      - key: NEXT_PUBLIC_DEV_AUTH\n        value: \"true\"\n      - key: DATABASE_URL\n        sync: false"),
             ("a secret build argument", docker, good_docker,
              "ARG NEXT_PUBLIC_FIREBASE_API_KEY", "ARG CLOUDINARY_API_SECRET\nARG NEXT_PUBLIC_FIREBASE_API_KEY"),
             ("a database address written into the service file", blueprint, good_blueprint,

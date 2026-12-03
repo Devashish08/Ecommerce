@@ -104,6 +104,22 @@ API_BASE_URL=http://127.0.0.1:18080/api \
 python3 backend/scripts/run_api_integration.py
 ```
 
+Browser tests (Playwright, `frontend/e2e`). The runner builds the site and the
+API the way the deployed image does, starts both against a database that must
+be local and empty, and runs the tests in Chromium:
+
+```bash
+cd frontend && npx playwright install chromium && cd ..
+DATABASE_URL='postgresql://postgres:postgres@127.0.0.1:55433/<empty database>?sslmode=disable' \
+python3 scripts/run_e2e.py
+```
+
+`python3 scripts/run_e2e.py --serve` keeps the stack up, so that you can run
+`npx playwright test` from `frontend/` again and again while you write a test.
+The tests sign in with development tokens (`NEXT_PUBLIC_DEV_AUTH=true` in the
+site, `DEV_AUTH_ENABLED=true` in the API). A hosted build of the site and an
+API in production both refuse these values.
+
 Frontend:
 
 ```bash

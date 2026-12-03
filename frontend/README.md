@@ -92,6 +92,13 @@ The build writes that server because `next.config.ts` sets
 `output: "standalone"` for the container image; `next start` warns that it
 does not work with such a build.
 
+The browser tests are in `e2e/`. They need the site, the API and a database,
+so `scripts/run_e2e.py` in the repository root starts them (see the root
+README). `npm test` does not run them. A test signs in with
+`signInAs(context, token)` from `e2e/fixtures.ts`: the site reads the token
+from the browser's local storage through `src/lib/devAuth.ts`, and only when
+it was built with `NEXT_PUBLIC_DEV_AUTH=true`.
+
 `package.json` overrides `@grpc/grpc-js`. Firebase's Firestore package pins a
 version with security advisories. This app loads only Firebase sign-in, so the
 override changes nothing that runs; it keeps `npm audit` clean. Remove it when

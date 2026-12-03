@@ -93,6 +93,61 @@ jobs:
           API_BASE_URL: http://127.0.0.1:18080/api
         run: python3 backend/scripts/run_api_integration.py
 
+  browser-tests:
+    name: Browser Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ecommerce_e2e
+          POSTGRES_USER: ecommerce
+          POSTGRES_PASSWORD: integration-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ecommerce -d ecommerce_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/package.json
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install the browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the browser tests against the site, the API and PostgreSQL
+        env:
+          DATABASE_URL: postgresql://ecommerce:integration-only@127.0.0.1:5432/ecommerce_e2e?sslmode=disable
+        run: python3 scripts/run_e2e.py
+
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-traces
+          path: frontend/test-results
+          retention-days: 7
+
   frontend:
     name: Frontend Checks
     runs-on: ubuntu-latest

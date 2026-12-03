@@ -205,5 +205,12 @@ client store's refreshed copy once it exists.
   server against an empty PostgreSQL database and exercise it over HTTP.
 - Frontend tests use Vitest and Testing Library; they assert the shipped
   English texts.
+- Browser tests (`frontend/e2e`, started by `scripts/run_e2e.py`) drive
+  Chromium against the standalone site, the real API and PostgreSQL: guest and
+  signed-in orders, the shop admin area, and the platform owner page. They sign
+  in through `frontend/src/lib/devAuth.ts`, which reads a development token
+  from the browser's local storage when the site was built with
+  `NEXT_PUBLIC_DEV_AUTH=true`. No picture upload and no real Firebase sign-in
+  is tested.
 - CI (`.github/workflows/ci.yml`) runs all of these, the container build and a
   dependency vulnerability check.
