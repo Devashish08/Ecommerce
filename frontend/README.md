@@ -1,64 +1,85 @@
-# Frontend (Next.js App Router)
+# Frontend
+
+The storefront, the customer account pages and the shop admin area. Next.js
+App Router, React, Tailwind and next-intl. How the parts fit together is in
+[`../docs/architecture.md`](../docs/architecture.md); read that first.
+
+`AGENTS.md` in this folder says that this Next.js version differs from older
+ones. Read the guide in `node_modules/next/dist/docs/` for a feature before you
+use it.
 
 ## Local setup
 
-1) Install dependencies:
+Node 24 is required (`engines` in `package.json`).
 
 ```bash
 npm install
-```
-
-2) Create local env:
-
-```bash
 cp .env.local.example .env.local
-```
-
-3) Set env values:
-
-- `NEXT_PUBLIC_API_URL=http://localhost:8080/api`
-- `NEXT_PUBLIC_FIREBASE_API_KEY`
-- `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
-- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
-- `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`
-- `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
-- `NEXT_PUBLIC_FIREBASE_APP_ID`
-
-4) Start dev server:
-
-```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Set these in `.env.local`:
 
-## Main app routes
+- `NEXT_PUBLIC_API_URL`, for example `http://localhost:8080/api`
+- the six `NEXT_PUBLIC_FIREBASE_*` values of the Firebase web app
 
-- `/[shop]`: storefront home.
-- `/[shop]/category/[slug]`: category/product listing.
-- `/[shop]/product/[slug]`: product detail.
-- `/[shop]/cart`: shop cart.
-- `/[shop]/checkout`: checkout.
-- `/[shop]/orders/[orderId]`: shop order detail.
-- `/auth/login` and `/auth/register`: customer/admin auth entry.
-- `/account`: customer account area.
-- `/admin`: shop-admin area.
+The site opens at <http://localhost:3000>. The backend seed script creates
+sample shops such as `/green-grocery`.
 
-The local seed script creates sample public shops such as `/green-grocery`.
+## Routes
 
-## Verification
+English has no prefix; Hindi and Kannada use `/hi/...` and `/kn/...`.
+
+| Path | What it is |
+|---|---|
+| `/` | list of shops |
+| `/<shop>` | shop home |
+| `/<shop>/category/<slug>`, `/<shop>/category/all` | products of a category, or all |
+| `/<shop>/product/<slug>` | one product |
+| `/<shop>/search?q=` | search in one shop |
+| `/<shop>/cart`, `/<shop>/checkout` | cart and order placement, for guests and signed-in customers |
+| `/<shop>/orders`, `/<shop>/orders/<id>` | a customer's orders in this shop |
+| `/<shop>/contact`, `/<shop>/policies/<terms\|privacy\|refund>` | contact with a message form, and policies |
+| `/account/...`, `/auth/login`, `/auth/register` | customer account and sign-in |
+| `/admin/...` | shop administration |
+| `/super-admin/...` | shops and their administrators |
+| `/manifests/<shop>.webmanifest` | lets a phone install a shop as an app |
+
+## Rules of this code base
+
+- **Texts** are never written in a component. They are in
+  `messages/<language>/<area>.json` (`common`, `storefront`, `account`,
+  `admin`) and are read with `useTranslations`. A new key goes into all three
+  languages; a test for each area fails when the files differ.
+- **Links and navigation** come from `@/i18n/navigation`, not from
+  `next/link` or `next/navigation`, so that the language stays.
+- **Pages that a customer opens from a shared link** (shop home, category,
+  product) are a server `page.tsx` that loads the data and a client view that
+  takes it as `initial*` props. The server fetchers are in `lib/serverApi.ts`.
+- **Pictures** go through `components/common/SafeImage.tsx`. Give it the
+  `width` at which the picture is shown.
+- **Order statuses and their steps** come from `lib/orderStatus.ts`, which
+  mirrors the backend. No page keeps its own list.
+- **Phones first.** Controls are at least 44 px high, a page never scrolls
+  sideways at 390 px, and a list is a list of cards on a phone, not a wide
+  table.
+
+## Checks
 
 ```bash
+npm run typecheck
 npm run lint
-npm test
+TZ=UTC npm test
 npm run build
 ```
 
-## Production deploy
+After you add, move or remove a route, run `npx next typegen` before the type
+check. The tests assert the shipped English texts: `src/test/setup.ts` gives
+components the real English message files.
 
-Deploy `frontend/` as the Next.js project root on Vercel or an equivalent
-Next.js hosting provider.
+## Deployment
 
-Required production env names are listed in `.env.production.example`. After
-preview and production are configured, run the launch verifier from the repo
-root as documented in `../docs/deployment-runbook.md`.
+The site is deployed to Netlify from this folder. The values a production
+build needs are named in `.env.production.example`. The steps, and the checks
+for the first hosted deployment, are in
+[`../docs/deployment-runbook.md`](../docs/deployment-runbook.md).
