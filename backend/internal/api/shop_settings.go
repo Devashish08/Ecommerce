@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"ecommerce/backend/internal/httpapi"
@@ -28,7 +29,13 @@ var adminShopSettingTextLimits = map[string]int{
 	"short_description": 300,
 	"logo_url":          2048,
 	"banner_url":        2048,
+
+	"orders_paused_message": 200,
+	"upi_payee_name":        80,
 }
+
+// A UPI address: a handle and a payment service provider, as in name@bank.
+var upiIDPattern = regexp.MustCompile(`^[a-z0-9._-]{2,256}@[a-z]{2,64}$`)
 
 var shopSettingSpecs = map[string]shopSettingSpec{
 	"delivery_enabled":     {public: true, normalize: normalizeBoolSetting},
@@ -41,6 +48,14 @@ var shopSettingSpecs = map[string]shopSettingSpec{
 	"logo_url":             {public: true, normalize: normalizeImageURLSetting},
 	"banner_url":           {public: true, normalize: normalizeImageURLSetting},
 	"serviceable_pincodes": {public: true, normalize: normalizePincodesSetting},
+
+	// The shop stops taking new orders; carts and browsing stay open.
+	"orders_paused":         {public: true, normalize: normalizeBoolSetting},
+	"orders_paused_message": {public: true, normalize: normalizeTextSetting},
+	// The shop's own UPI address, shown to the customer who pays by UPI. The
+	// service never calls a payment provider; the shop marks the order paid.
+	"upi_id":         {public: true, normalize: normalizeUPIIDSetting},
+	"upi_payee_name": {public: true, normalize: normalizeTextSetting},
 }
 
 func normalizeBoolSetting(key string, value interface{}) (interface{}, error) {
@@ -66,6 +81,18 @@ func normalizeTextSetting(key string, value interface{}) (interface{}, error) {
 	text = strings.TrimSpace(text)
 	if limit, limited := adminShopSettingTextLimits[key]; limited && len([]rune(text)) > limit {
 		return nil, fmt.Errorf("%s is too long", key)
+	}
+	return text, nil
+}
+
+func normalizeUPIIDSetting(key string, value interface{}) (interface{}, error) {
+	text, ok := value.(string)
+	if !ok {
+		return nil, fmt.Errorf("%s must be a string", key)
+	}
+	text = strings.ToLower(strings.TrimSpace(text))
+	if !upiIDPattern.MatchString(text) {
+		return nil, fmt.Errorf("%s must be a UPI address such as name@bank", key)
 	}
 	return text, nil
 }
@@ -212,6 +239,27 @@ func lockAndMergeShopSettings(ctx context.Context, tx *sql.Tx, shopID string, pa
 		return "", httpapi.DBError("failed to encode shop settings", err)
 	}
 	return string(mergedJSON), nil
+}
+
+// readShopSettingsForOrderTx returns the stored settings of the shop from inside
+// an order transaction. The share lock on the shop row makes the read wait for a
+// settings change that is still open, so once the shop has paused orders, no
+// order that starts afterwards is placed. Orders do not wait for each other. The
+// error is ready for httpapi.Respond.
+func readShopSettingsForOrderTx(ctx context.Context, tx *sql.Tx, shopID string) (map[string]interface{}, error) {
+	var storedText string
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(settings::text, '{}') FROM shops WHERE id = $1 FOR SHARE`, shopID).Scan(&storedText)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, httpapi.NewError(http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+	}
+	if err != nil {
+		return nil, httpapi.DBError("failed to load shop settings", err)
+	}
+	settings := map[string]interface{}{}
+	if err := json.Unmarshal([]byte(storedText), &settings); err != nil {
+		return nil, httpapi.DBError("stored shop settings are not a JSON object", err)
+	}
+	return settings, nil
 }
 
 func filterPublicShopSettings(settings map[string]interface{}) map[string]interface{} {

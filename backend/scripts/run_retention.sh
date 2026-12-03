@@ -55,7 +55,7 @@ if [[ "${APPLY_RETENTION:-}" != "1" ]]; then
 SELECT 'guest_order_token_hashes_to_clear=' || COUNT(*)
 FROM orders
 WHERE guest_access_token_hash IS NOT NULL
-  AND status IN ('delivered', 'cancelled')
+  AND status IN ('delivered', 'cancelled', 'not_collected')
   AND updated_at < NOW() - (:'guest_order_token_days'::int * INTERVAL '1 day')
 UNION ALL
 SELECT 'abandoned_guest_carts_to_delete=' || COUNT(*)
@@ -83,7 +83,7 @@ WITH cleared_guest_tokens AS (
   SET guest_access_token_hash = NULL,
       updated_at = NOW()
   WHERE guest_access_token_hash IS NOT NULL
-    AND status IN ('delivered', 'cancelled')
+    AND status IN ('delivered', 'cancelled', 'not_collected')
     AND updated_at < NOW() - (:'guest_order_token_days'::int * INTERVAL '1 day')
   RETURNING 1
 ),

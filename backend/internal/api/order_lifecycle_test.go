@@ -51,7 +51,7 @@ func TestOrderStatusRules(t *testing.T) {
 		if got := isCancellableOrderStatus(status); got != wantCancellable {
 			t.Errorf("isCancellableOrderStatus(%q) = %v, want %v", status, got, wantCancellable)
 		}
-		if got := orderStatusRestoresStock(status); got != (status == orderStatusCancelled) {
+		if got := orderStatusRestoresStock(status); got != (status == orderStatusCancelled || status == orderStatusNotCollected) {
 			t.Errorf("orderStatusRestoresStock(%q) = %v", status, got)
 		}
 	}

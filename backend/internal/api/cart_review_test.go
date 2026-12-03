@@ -65,6 +65,7 @@ func TestCreateOrderRejectsChangedCart(t *testing.T) {
 			mock.ExpectBegin()
 			expectFindCartByUser(mock, shopID, userID, "cart-1")
 			expectLockCart(mock, "cart-1", shopID)
+			expectOrderShopSettings(mock, shopID, pickupShopSettings)
 			mock.ExpectQuery("LEFT JOIN products p").WithArgs("cart-1").WillReturnRows(
 				sqlmock.NewRows([]string{"id", "product_id", "quantity", "name", "price", "stock", "active", "shop_id"}).
 					AddRow("item-1", productID, 2, "Widget", 1000, 10, true, shopID))

@@ -25,12 +25,12 @@ func (s *Server) AdminDashboard(c *gin.Context) {
 	if err := s.deps.DB.QueryRowContext(ctx, `
 SELECT
   COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int,
-  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata' AND status <> 'cancelled'), 0)::int,
+  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata' AND status NOT IN ('cancelled', 'not_collected')), 0)::int,
   COUNT(*) FILTER (WHERE status IN ('pending', 'confirmed', 'processing'))::int,
   COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('week', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int,
   COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('month', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int,
-  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('week', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata' AND status <> 'cancelled'), 0)::int,
-  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('month', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata' AND status <> 'cancelled'), 0)::int
+  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('week', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata' AND status NOT IN ('cancelled', 'not_collected')), 0)::int,
+  COALESCE(SUM(total) FILTER (WHERE created_at >= DATE_TRUNC('month', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata' AND status NOT IN ('cancelled', 'not_collected')), 0)::int
 FROM orders
 WHERE shop_id = $1
 `, shopID).Scan(&ordersToday, &revenueToday, &pending, &ordersThisWeek, &ordersThisMonth, &revenueThisWeek, &revenueThisMonth); err != nil {

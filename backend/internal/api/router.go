@@ -122,6 +122,7 @@ func NewRouter(deps RouterDeps) (*gin.Engine, error) {
 			admin.POST("/products", srv.AdminCreateProduct)
 			admin.PUT("/products/:id", srv.AdminUpdateProduct)
 			admin.DELETE("/products/:id", srv.AdminDeleteProduct)
+			admin.PATCH("/products/:id/stock", srv.AdminChangeProductStock)
 
 			admin.GET("/categories", srv.AdminListCategories)
 			admin.POST("/categories", srv.AdminCreateCategory)

@@ -305,6 +305,12 @@ FOR UPDATE
 		})
 		return
 	}
+	if req.Status == orderStatusNotCollected && paymentStatus == "paid" {
+		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "paid orders cannot be marked not collected without a refund workflow", map[string]interface{}{
+			"payment_status": paymentStatus,
+		})
+		return
+	}
 
 	if !isAllowedStatusTransitionForDeliveryMethod(current, req.Status, deliveryMethod) {
 		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "invalid status transition", map[string]interface{}{
@@ -390,6 +396,13 @@ FOR UPDATE
 	}
 	if status == orderStatusCancelled {
 		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "cannot mark a cancelled order as paid", map[string]interface{}{
+			"status": status,
+		})
+		return
+	}
+	// The goods went back to stock, so there is nothing to be paid for.
+	if status == orderStatusNotCollected {
+		httpapi.Fail(c, http.StatusBadRequest, "STATUS_NOT_ALLOWED", "cannot mark a not collected order as paid", map[string]interface{}{
 			"status": status,
 		})
 		return

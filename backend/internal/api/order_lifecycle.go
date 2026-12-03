@@ -16,6 +16,9 @@ const (
 	orderStatusOutForDelivery = "out_for_delivery"
 	orderStatusDelivered      = "delivered"
 	orderStatusCancelled      = "cancelled"
+	// The customer did not come for a pickup order, or could not be reached for a
+	// delivery. The order ends here and its stock returns.
+	orderStatusNotCollected = "not_collected"
 )
 
 // Why an order was cancelled, as the orders.cancel_reason CHECK constraint lists them.
@@ -47,6 +50,7 @@ var orderStatuses = []string{
 	orderStatusOutForDelivery,
 	orderStatusDelivered,
 	orderStatusCancelled,
+	orderStatusNotCollected,
 }
 
 // The single forward step that each status allows, per delivery method.
@@ -64,6 +68,14 @@ var orderStatusFlow = map[string]map[string]string{
 		orderStatusShipped:        orderStatusOutForDelivery,
 		orderStatusOutForDelivery: orderStatusDelivered,
 	},
+}
+
+// The one status per delivery method from which the shop may mark the order not
+// collected. It is a second way out of that status, next to its forward step in
+// orderStatusFlow: the customer is the one who has to act there.
+var orderStatusNotCollectedFrom = map[string]string{
+	"pickup":   orderStatusReady,
+	"delivery": orderStatusOutForDelivery,
 }
 
 func isKnownOrderStatus(status string) bool {
@@ -96,7 +108,7 @@ func nullableString(value sql.NullString) *string {
 
 // Entering one of these statuses returns the order's items to stock.
 func orderStatusRestoresStock(status string) bool {
-	return status == orderStatusCancelled
+	return status == orderStatusCancelled || status == orderStatusNotCollected
 }
 
 func isAllowedStatusTransitionForDeliveryMethod(from, to, deliveryMethod string) bool {
@@ -105,6 +117,10 @@ func isAllowedStatusTransitionForDeliveryMethod(from, to, deliveryMethod string)
 	}
 	if to == orderStatusCancelled {
 		return isCancellableOrderStatus(from)
+	}
+	if to == orderStatusNotCollected {
+		allowedFrom, ok := orderStatusNotCollectedFrom[deliveryMethod]
+		return ok && from == allowedFrom
 	}
 	steps, ok := orderStatusFlow[deliveryMethod]
 	if !ok {

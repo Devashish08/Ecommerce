@@ -295,6 +295,52 @@ before retrying. For older clients that omit this field, the submitted `stock`
 is used as the expected value; unchanged-stock edits remain compatible, but
 intentional stock changes require `expected_stock`.
 
+## Shop controls
+
+- **Pause orders.** The shop settings `orders_paused` (boolean) and
+  `orders_paused_message` (text, at most 200 characters) are public. While
+  `orders_paused` is true, `POST /api/shops/:slug/orders` answers 409
+  `SHOP_ORDERS_PAUSED` with the message, or "This shop is not taking orders right
+  now. Please try again later." when there is none. Browsing and carts stay open.
+  The check runs inside the order transaction, after both idempotency lookups, so a
+  replay of an order that was placed before the pause is still answered. It reads
+  the shop row with a share lock, so an order that starts after the settings change
+  commits sees the pause. `PUT /api/admin/settings` and `PUT /api/super-admin/shops/:id`
+  set it like any other setting.
+- **Manual UPI payment.** Payment method `upi` is valid for pickup and for delivery.
+  The shop settings `upi_id` (a UPI address such as `name@bank`: trimmed, lower-cased,
+  `^[a-z0-9._-]{2,256}@[a-z]{2,64}$`; send `null` to remove it) and `upi_payee_name`
+  (text, at most 80 characters) are public, so the storefront can show where to pay.
+  A `upi` order is refused with 400 `VALIDATION_ERROR` ("This shop does not accept UPI
+  payments") when the shop has no `upi_id`; this is checked after the idempotency
+  lookups too. The order starts with `payment_status` `pending`. The service calls no
+  payment provider and takes no reference from the customer: the shop sees the money in
+  its own UPI app and calls `PUT /api/admin/orders/:id/payment`, which writes a
+  `payments` row with method `upi`. Migration `012_upi_and_not_collected.sql` widens the
+  `orders.payment_method` and `payments.method` CHECK constraints.
+- **Status `not_collected`.** The shop sets it with
+  `PUT /api/admin/orders/:id/status`: a pickup order from `ready`, a delivery order
+  from `out_for_delivery`, when the customer did not come or could not be reached.
+  It is terminal. In one transaction the order's items return to stock, as for a cancel,
+  and the usual `admin.order.status_update` audit row is written. A paid order cannot
+  be marked `not_collected` (400 `STATUS_NOT_ALLOWED`), and a `not_collected` order
+  cannot be marked paid. Customers cannot set it, and `POST /api/orders/:id/cancel` is
+  unchanged. The rules live in `internal/api/order_lifecycle.go`
+  (`orderStatusNotCollectedFrom`); the same migration widens the `orders.status` CHECK
+  constraint. The dashboard revenue figures leave these orders out like cancelled ones,
+  and `run_retention.sh` treats the status as final, like `delivered` and `cancelled`.
+- **Quick stock change.** `PATCH /api/admin/products/:id/stock` takes exactly one of
+  `{"stock": n}` (set, n from 0 to 2147483647) or `{"delta": n}` (add; n is not 0 and
+  may be negative). Any other field, both fields or neither give 400 `VALIDATION_ERROR`.
+  The product row of the shop is locked `FOR UPDATE` (404 `PRODUCT_NOT_FOUND` when it
+  is not the shop's product), so an order that places in between is not overwritten. A
+  delta that would take the stock below 0 gives 409 `INSUFFICIENT_STOCK` with the
+  current stock in `details.stock`. The answer is `{"id", "stock"}`, and an audit row
+  `admin.product.stock.update` records `{from, to}`.
+
+Run `backend/scripts/test_shop_controls_api.py` with the same local environment as the
+other order suites.
+
 ## PostgreSQL integration checks
 
 The CI `api-integration` job starts PostgreSQL 16, applies and replays migrations,

@@ -333,6 +333,7 @@ func TestCreateOrderWithKeyStoresKeyHash(t *testing.T) {
 			}
 			expectLockCart(mock, idemCartID, idemShopID)
 			expectReplayLookup(mock, idemKey, "none", nil)
+			expectOrderShopSettings(mock, idemShopID, pickupShopSettings)
 			if tt.userID == "" {
 				expectGuestLimitCheck(mock, idemShopID, "9876543210", 0)
 			}
@@ -374,6 +375,7 @@ func TestCreateOrderInsertKeyConflictAnswers409(t *testing.T) {
 	expectFindCartByUser(mock, idemShopID, idemUserID, idemCartID)
 	expectLockCart(mock, idemCartID, idemShopID)
 	expectReplayLookup(mock, idemKey, "none", nil)
+	expectOrderShopSettings(mock, idemShopID, pickupShopSettings)
 	expectCartItemsAndOrderNumber(mock)
 	mock.ExpectQuery("INSERT INTO orders").
 		WillReturnError(&pgconn.PgError{Code: "23505", ConstraintName: "orders_shop_idempotency_key_idx"})
@@ -391,6 +393,7 @@ func TestCreateOrderWithoutKeyRunsNoLookup(t *testing.T) {
 	mock.ExpectBegin()
 	expectFindCartByUser(mock, idemShopID, idemUserID, idemCartID)
 	expectLockCart(mock, idemCartID, idemShopID)
+	expectOrderShopSettings(mock, idemShopID, pickupShopSettings)
 	expectCartItemsAndOrderNumber(mock)
 	mock.ExpectQuery("INSERT INTO orders").
 		WithArgs(idemShopID, idemUserID, "000007", 2000, 0, 0, 2000, "cod", "pickup", "null", "", "", "", "", "Customer", "9876543210", nil).
@@ -467,6 +470,7 @@ func TestCreateOrderRefusesGuestOverTheLimit(t *testing.T) {
 					if withKey {
 						expectReplayLookup(mock, key, "none", nil)
 					}
+					expectOrderShopSettings(mock, idemShopID, pickupShopSettings)
 					expectGuestLimitCheck(mock, idemShopID, "9876543210", pending)
 					// No cart load and no insert follow: the next statement would fail the mock.
 					mock.ExpectRollback()
@@ -509,6 +513,7 @@ func TestCreateOrderAcceptsGuestBelowTheLimit(t *testing.T) {
 	mock.ExpectBegin()
 	expectFindCartBySession(mock, idemShopID, idemSessionID, idemCartID)
 	expectLockCart(mock, idemCartID, idemShopID)
+	expectOrderShopSettings(mock, idemShopID, pickupShopSettings)
 	expectGuestLimitCheck(mock, idemShopID, "9876543210", 1)
 	expectCartItemsAndOrderNumber(mock)
 	mock.ExpectQuery("INSERT INTO orders").
@@ -536,6 +541,7 @@ func TestCreateOrderSignedInUserRunsNoGuestLimitCheck(t *testing.T) {
 	mock.ExpectBegin()
 	expectFindCartByUser(mock, idemShopID, idemUserID, idemCartID)
 	expectLockCart(mock, idemCartID, idemShopID)
+	expectOrderShopSettings(mock, idemShopID, pickupShopSettings)
 	expectCartItemsAndOrderNumber(mock)
 	mock.ExpectQuery("INSERT INTO orders").
 		WithArgs(idemShopID, idemUserID, "000007", 2000, 0, 0, 2000, "cod", "pickup", "null", "", "", "", "", "Customer", "9876543210", nil).

@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -555,6 +557,117 @@ WHERE id = $1 AND shop_id = $2
 	}
 
 	httpapi.OK(c, gin.H{"id": productID})
+}
+
+// adminStockPayload is the body of a quick stock change: exactly one of the two
+// fields. A pointer tells a field that was sent from one that was not.
+type adminStockPayload struct {
+	Stock *int `json:"stock"`
+	Delta *int `json:"delta"`
+}
+
+// decodeAdminStockPayload reads the body strictly: a field that is not listed,
+// a second JSON value after the first, and a body with both fields or neither
+// are all refused, because a typo must not become a silent no-op on stock.
+func decodeAdminStockPayload(c *gin.Context) (adminStockPayload, error) {
+	var req adminStockPayload
+	decoder := json.NewDecoder(c.Request.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil {
+		return adminStockPayload{}, fmt.Errorf("invalid json: %w", err)
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return adminStockPayload{}, errors.New("invalid json: unexpected data after the object")
+	}
+	switch {
+	case req.Stock != nil && req.Delta != nil:
+		return adminStockPayload{}, errors.New("send either stock or delta, not both")
+	case req.Stock == nil && req.Delta == nil:
+		return adminStockPayload{}, errors.New("send stock or delta")
+	case req.Stock != nil && (*req.Stock < 0 || *req.Stock > math.MaxInt32):
+		return adminStockPayload{}, errors.New("stock must be between 0 and 2147483647")
+	case req.Delta != nil && *req.Delta == 0:
+		return adminStockPayload{}, errors.New("delta must not be 0")
+	}
+	return req, nil
+}
+
+// AdminChangeProductStock sets a product's stock, or adds to it, in one
+// transaction that holds the product row locked and writes the audit row. A
+// change in the stock that an order made in between is therefore not lost,
+// which a full product update would do.
+func (s *Server) AdminChangeProductStock(c *gin.Context) {
+	shopID, ok := middleware.ShopID(c)
+	if !ok {
+		httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "shop context missing", nil)
+		return
+	}
+
+	productID, ok := requireUUIDParam(c, "id")
+	if !ok {
+		return
+	}
+
+	req, err := decodeAdminStockPayload(c)
+	if err != nil {
+		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), nil)
+		return
+	}
+
+	ctx := c.Request.Context()
+	var newStock int
+	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		var current int
+		err := tx.QueryRowContext(ctx, `
+SELECT stock
+FROM products
+WHERE id = $1 AND shop_id = $2
+FOR UPDATE
+`, productID, shopID).Scan(&current)
+		if errors.Is(err, sql.ErrNoRows) {
+			return httpapi.NewError(http.StatusNotFound, "PRODUCT_NOT_FOUND", "product not found", nil)
+		}
+		if err != nil {
+			return httpapi.DBError("failed to load product stock", err)
+		}
+
+		if req.Stock != nil {
+			newStock = *req.Stock
+		} else {
+			// int is 64 bits, so the sum of two values of the column's range cannot overflow.
+			newStock = current + *req.Delta
+			if newStock < 0 {
+				return httpapi.NewError(http.StatusConflict, "INSUFFICIENT_STOCK", "stock cannot go below 0", map[string]interface{}{
+					"stock": current,
+					"delta": *req.Delta,
+				})
+			}
+			if newStock > math.MaxInt32 {
+				return orderValidationError("stock must be between 0 and 2147483647")
+			}
+		}
+
+		if _, err := tx.ExecContext(ctx, `
+UPDATE products
+SET stock = $1, updated_at = NOW()
+WHERE id = $2 AND shop_id = $3
+`, newStock, productID, shopID); err != nil {
+			return httpapi.DBError("failed to update stock", err)
+		}
+		if err := s.audit(c, tx, shopID, "admin.product.stock.update", "product", productID, map[string]interface{}{
+			"from": current,
+			"to":   newStock,
+		}); err != nil {
+			return httpapi.DBError("failed to write audit log", err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		httpapi.Respond(c, txErr)
+		return
+	}
+
+	httpapi.OK(c, gin.H{"id": productID, "stock": newStock})
 }
 
 func validateAdminProductImageURLs(rawURLs []string) ([]string, error) {

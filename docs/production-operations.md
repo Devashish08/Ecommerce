@@ -22,7 +22,7 @@ Current backend rate limiting is in-memory per API process. It is acceptable onl
 
 ## Data retention
 
-Guest cart session IDs are browser-local. Guest order access tokens are stored client-side by order ID; the backend stores only their hashes. Retain delivered/cancelled guest token hashes for 90 days, abandoned carts for 30 days, orders for 7 years unless law requires longer, closed inquiries for 180 days unless disputed, and audit logs for at least 1 year.
+Guest cart session IDs are browser-local. Guest order access tokens are stored client-side by order ID; the backend stores only their hashes. Retain delivered/cancelled/not_collected guest token hashes for 90 days, abandoned carts for 30 days, orders for 7 years unless law requires longer, closed inquiries for 180 days unless disputed, and audit logs for at least 1 year.
 
 Supply `DATABASE_URL` through the approved environment/secret mechanism. Run
 the retention helper in dry-run mode first:

@@ -77,7 +77,9 @@ func TestPublicShopSettingsKeys(t *testing.T) {
 	sort.Strings(public)
 	want := []string{
 		"banner_url", "delivery_charge", "delivery_enabled", "free_delivery_above", "logo_url",
+		"orders_paused", "orders_paused_message",
 		"pickup_enabled", "pickup_hours", "serviceable_pincodes", "short_description", "store_address",
+		"upi_id", "upi_payee_name",
 	}
 	if !reflect.DeepEqual(public, want) {
 		t.Fatalf("public settings = %v, want %v", public, want)

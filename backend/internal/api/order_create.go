@@ -27,10 +27,21 @@ const (
 	orderIdempotencyIndexName = "orders_shop_idempotency_key_idx"
 )
 
+// The payment methods, as the orders.payment_method CHECK constraint lists them.
+// UPI is paid outside the service, to the shop's own UPI address; the shop marks
+// the order paid after it sees the money.
+const (
+	paymentMethodCOD        = "cod"
+	paymentMethodPayAtStore = "pay_at_store"
+	paymentMethodUPI        = "upi"
+)
+
+const ordersPausedDefaultMessage = "This shop is not taking orders right now. Please try again later."
+
 type orderCreateRequest struct {
 	ExpectedCart    *expectedCart          `json:"expected_cart"`
 	DeliveryMethod  string                 `json:"delivery_method"` // pickup | delivery
-	PaymentMethod   string                 `json:"payment_method"`  // cod | pay_at_store
+	PaymentMethod   string                 `json:"payment_method"`  // cod | pay_at_store | upi
 	ShippingAddress map[string]interface{} `json:"shipping_address"`
 	Notes           string                 `json:"notes"`
 	GuestName       string                 `json:"guest_name"`
@@ -150,17 +161,18 @@ func (s *Server) newOrderDraft(c *gin.Context, shop shopRow, req orderCreateRequ
 		return orderDraft{}, orderValidationError("delivery_method must be pickup or delivery")
 	}
 
-	// MVP payment rules
-	if req.DeliveryMethod == "delivery" && req.PaymentMethod != "cod" {
-		return orderDraft{}, orderValidationError("delivery orders must use COD in MVP")
+	// Payment rules. Whether the shop accepts UPI depends on its stored settings,
+	// so placeOrderTx checks that, after the idempotency replay.
+	if req.DeliveryMethod == "delivery" && req.PaymentMethod != paymentMethodCOD && req.PaymentMethod != paymentMethodUPI {
+		return orderDraft{}, orderValidationError("delivery orders must use cod or upi")
 	}
 	if req.DeliveryMethod == "pickup" && req.PaymentMethod == "" {
-		req.PaymentMethod = "cod"
+		req.PaymentMethod = paymentMethodCOD
 	}
-	if req.PaymentMethod != "cod" && req.PaymentMethod != "pay_at_store" {
-		return orderDraft{}, orderValidationError("payment_method must be cod or pay_at_store")
+	if req.PaymentMethod != paymentMethodCOD && req.PaymentMethod != paymentMethodPayAtStore && req.PaymentMethod != paymentMethodUPI {
+		return orderDraft{}, orderValidationError("payment_method must be cod, pay_at_store or upi")
 	}
-	if req.DeliveryMethod == "delivery" && req.PaymentMethod == "pay_at_store" {
+	if req.DeliveryMethod == "delivery" && req.PaymentMethod == paymentMethodPayAtStore {
 		return orderDraft{}, orderValidationError("pay_at_store is only valid for pickup")
 	}
 
@@ -295,8 +307,8 @@ func idempotencyConflictError() *httpapi.Error {
 // placeOrderTx does the database work of one order. With an Idempotency-Key it
 // first looks for an order that already carries the key, and again after the
 // cart lock, because a concurrent request with the same key waits on that lock.
-// A guest order is then checked against the per-phone limit, so a replay is
-// never refused by it.
+// The shop's pause and its UPI setting are checked next, and then a guest order
+// against the per-phone limit, so a replay is never refused by any of them.
 func (s *Server) placeOrderTx(ctx context.Context, tx *sql.Tx, shop shopRow, draft orderDraft) (placedOrder, error) {
 	req := draft.req
 
@@ -322,6 +334,10 @@ func (s *Server) placeOrderTx(ctx context.Context, tx *sql.Tx, shop shopRow, dra
 		if replay, found, err := draft.replayTx(ctx, tx, shop.ID); err != nil || found {
 			return replay, err
 		}
+	}
+
+	if err := checkShopTakesOrderTx(ctx, tx, shop.ID, req.PaymentMethod); err != nil {
+		return placedOrder{}, err
 	}
 
 	if !draft.hasUser {
@@ -460,6 +476,26 @@ RETURNING id::text
 		CreatedAt:        time.Now().UTC(),
 		GuestAccessToken: draft.guestAccessToken,
 	}, nil
+}
+
+// checkShopTakesOrderTx refuses an order when the shop has paused orders, or
+// when the order is paid by UPI and the shop has no UPI address. It reads the
+// shop's settings inside the order transaction (see readShopSettingsForOrderTx).
+func checkShopTakesOrderTx(ctx context.Context, tx *sql.Tx, shopID, paymentMethod string) error {
+	settings, err := readShopSettingsForOrderTx(ctx, tx, shopID)
+	if err != nil {
+		return err
+	}
+	if paused, _ := settings["orders_paused"].(bool); paused {
+		message, _ := settings["orders_paused_message"].(string)
+		return httpapi.NewError(http.StatusConflict, "SHOP_ORDERS_PAUSED", cmp.Or(strings.TrimSpace(message), ordersPausedDefaultMessage), nil)
+	}
+	if paymentMethod == paymentMethodUPI {
+		if upiID, _ := settings["upi_id"].(string); upiID == "" {
+			return orderValidationError("This shop does not accept UPI payments")
+		}
+	}
+	return nil
 }
 
 // guestOrderLimitTx refuses a guest order when the phone number already has the

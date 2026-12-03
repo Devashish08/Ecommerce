@@ -520,6 +520,7 @@ func TestCreateGuestOrderTransaction(t *testing.T) {
 	mock.ExpectBegin()
 	expectFindCartBySession(mock, shopID, sessionID, cartID)
 	expectLockCart(mock, cartID, shopID)
+	expectOrderShopSettings(mock, shopID, pickupShopSettings)
 	expectGuestLimitCheck(mock, shopID, "9876543210", 0)
 	mock.ExpectQuery("LEFT JOIN products p").
 		WithArgs(cartID).
@@ -650,6 +651,7 @@ func TestCreateLoggedInOrderTransaction(t *testing.T) {
 	mock.ExpectBegin()
 	expectFindCartByUser(mock, shopID, userID, cartID)
 	expectLockCart(mock, cartID, shopID)
+	expectOrderShopSettings(mock, shopID, pickupShopSettings)
 	mock.ExpectQuery("LEFT JOIN products p").
 		WithArgs(cartID).
 		WillReturnRows(sqlmock.NewRows([]string{
