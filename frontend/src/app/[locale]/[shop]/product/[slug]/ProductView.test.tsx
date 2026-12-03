@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Suspense } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import ProductPage from './page';
+import { ProductView as ProductPage } from './ProductView';
 import { shopApi } from '@/lib/api';
 import { useCartStore, useShopStore } from '@/store';
 import { toast } from 'sonner';
@@ -65,5 +65,27 @@ describe('product information', () => {
     expect(related).toHaveLength(4);
     expect(related[0].textContent).toBe('Same category');
     expect(related.map((item) => item.textContent)).not.toContain('Tea');
+  });
+
+  it('shows the product that the server loaded without asking the API again', async () => {
+    useShopStore.setState({ currentShop: { id: 'shop-1', slug: 'main', name: 'Main Shop', settings: {}, is_active: true } });
+    const related = { ...product, id: 'product-2', name: 'Coffee', slug: 'coffee' };
+
+    await act(async () => {
+      render(
+        <Suspense fallback={null}>
+          <ProductPage
+            params={Promise.resolve({ shop: 'main', slug: 'tea' })}
+            initialProduct={product}
+            initialRelatedProducts={[related]}
+          />
+        </Suspense>,
+      );
+    });
+
+    expect(screen.getByRole('heading', { name: 'Tea' })).toBeTruthy();
+    expect(screen.getByTestId('related-product').textContent).toBe('Coffee');
+    expect(shopApi.getProduct).not.toHaveBeenCalled();
+    expect(shopApi.getProducts).not.toHaveBeenCalled();
   });
 });
