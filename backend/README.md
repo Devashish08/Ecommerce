@@ -113,11 +113,14 @@ See [Gin's proxy documentation](https://gin-gonic.com/en/docs/server-config/trus
 - **Site in front of the API in one container (Render):** every API request
   comes from the site on `127.0.0.1`. The root `Dockerfile` sets
   `TRUSTED_PROXIES=127.0.0.1/32`, so the API reads the visitor's address from a
-  header, and `render.yaml` sets `TRUSTED_PLATFORM=CF-Connecting-IP`. Render's
-  pages do not document which header carries the visitor's address, so this
-  is not confirmed. The first deployment must check the `client_ip` field of the
-  API log from two networks. If it shows `127.0.0.1` for both, all visitors
-  share each rate limit. Do not trust `/0` or guess provider CIDRs.
+  header. `render.yaml` leaves `TRUSTED_PLATFORM` empty: the API takes the last
+  address of X-Forwarded-For, which the host's front end wrote and a visitor
+  cannot forge. Render's pages do not say whether that entry is the visitor or
+  one of its own machines; if it is a machine, visitors share rate limits. The
+  first deployment checks the `client_ip` field of the API log, and names
+  `CF-Connecting-IP` only when a forged value of that header does not reach
+  the log (`docs/deployment-runbook.md`). Do not trust `/0` or guess provider
+  CIDRs.
 
 ## API base
 - `http://localhost:${PORT}/api`

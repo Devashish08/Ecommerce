@@ -47,8 +47,9 @@ WORKDIR /app
 # Without HOSTNAME the site listens only on the container's own name. The
 # host sets PORT for the site; the API gets API_PORT from deploy/start.mjs.
 # Every API request comes from the site on 127.0.0.1, so the API must trust
-# that address to read the visitor's address from a header. Which header the
-# host sets is the host's fact: TRUSTED_PLATFORM comes from its settings.
+# that address to read the visitor's address from a header. Without
+# TRUSTED_PLATFORM that is the last address of X-Forwarded-For, the one that
+# the host's own front end wrote.
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \

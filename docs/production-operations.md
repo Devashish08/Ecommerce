@@ -116,14 +116,18 @@ use development sign-in or the development seed data in production.
   limits to a shared store or to the edge.
 - **Client address.** Every API request comes from the site on 127.0.0.1, so
   the image sets `TRUSTED_PROXIES=127.0.0.1/32` and the API reads the
-  visitor's address from a header. `render.yaml` sets
-  `TRUSTED_PLATFORM=CF-Connecting-IP`. Render's pages do not document which
-  header carries the visitor's address, so this is not confirmed. The first
-  deployment must check the `client_ip` field of the API log from two networks
-  (`docs/deployment-runbook.md`). If it shows `127.0.0.1` for both, all
-  customers share each limit, and 120 cart changes per minute is then a limit
-  for the whole site. Set `TRUSTED_PROXIES` only to address ranges that the
-  provider documents; the API refuses "all addresses".
+  visitor's address from a header. `render.yaml` names no header
+  (`TRUSTED_PLATFORM` is empty), so the API takes the last address of
+  `X-Forwarded-For`: the address that the front end before the container
+  wrote. A visitor cannot forge that entry. Render's pages do not say what its
+  front end writes there. If it is the address of a Render or Cloudflare
+  machine and not of the visitor, many customers share each limit, and 120
+  cart changes per minute is then a limit for a large part of the site. The
+  first deployment checks this, and the same check says when another header
+  is safe to name (`docs/deployment-runbook.md`). Never name a header that a
+  visitor can set: each request could then pick its own address and the
+  limits would stop nobody. Set `TRUSTED_PROXIES` only to address ranges that
+  the provider documents; the API refuses "all addresses".
 - **Sign-in.** The API checks Firebase ID tokens with Firebase's public keys.
   It needs no service account. It does not ask Firebase whether a token was
   revoked, so an account that you disable stays signed in until its token

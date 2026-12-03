@@ -305,13 +305,23 @@ on the first deployment:
 7. On an Android phone open a shop in Chrome and choose "Add to Home screen".
    The icon must carry the shop's name and open the shop without the address
    bar. Do the same for `/admin` after a shop administrator signed in.
-8. Client address for the rate limits. Open the site from two networks, for
-   example home Wi-Fi and mobile data, add a product to the cart on each, then
-   read the `client_ip` field of the API request lines in the Render log. Each
-   must show the public address of its network. If both show `127.0.0.1`,
-   Render does not send the header that `TRUSTED_PLATFORM` names, and all
-   customers share each rate limit (`docs/production-operations.md`, "Limits to
-   know"). Render's documentation does not name the header, so this check is
+8. Client address for the rate limits. `render.yaml` names no header, so the
+   API takes the last address of `X-Forwarded-For`, which a visitor cannot
+   forge. Open the site from two networks, for example home Wi-Fi and mobile
+   data, add a product to the cart on each, then read the `client_ip` field of
+   the API request lines in the Render log.
+   - Each line shows the public address of its network: nothing to change.
+   - The lines show `127.0.0.1`, or the same address for both networks:
+     visitors share rate limits (`docs/production-operations.md`, "Limits to
+     know"). Then try the header `CF-Connecting-IP`: set
+     `TRUSTED_PLATFORM=CF-Connecting-IP` in the Render dashboard, deploy, and
+     send one request with a forged value,
+     `curl -H 'CF-Connecting-IP: 203.0.113.9' https://<site-address>/api/health`.
+     Keep the setting only if the log shows your real address for that
+     request. If it shows `203.0.113.9`, a visitor can choose the address, and
+     the rate limits would stop nobody: remove the setting again.
+
+   Render's documentation does not describe these headers, so this check is
    the only proof.
 9. The first request after a sleep. Leave the site alone outside the hours of
    the timed call, then time a shop page. This is the slowest a customer will

@@ -18,10 +18,10 @@ services:
         value: production
       - key: LOG_LEVEL
         value: info
-      # The header that should carry the visitor's address on Render. Render's
-      # documentation does not name it: the first deployment checks it.
-      - key: TRUSTED_PLATFORM
-        value: CF-Connecting-IP
+      # TRUSTED_PLATFORM is left out on purpose. The API then takes the last
+      # address of X-Forwarded-For, which a visitor cannot forge. Name another
+      # header only after the check in docs/deployment-runbook.md proves that
+      # Render overwrites it.
       # Phone sign-in needs the paid Firebase plan.
       - key: NEXT_PUBLIC_PHONE_SIGN_IN_ENABLED
         value: "false"
