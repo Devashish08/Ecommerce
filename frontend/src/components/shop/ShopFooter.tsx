@@ -4,11 +4,11 @@ import { Link } from '@/i18n/navigation';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { useParams } from 'next/navigation';
 import { Phone, MapPin, MessageCircle } from 'lucide-react';
-import { useShopStore } from '@/store';
+import { useShop } from '@/components/shop/ShopContext';
 import { formatIndianPhone, getWhatsAppLink, normalizeIndianMobile10 } from '@/lib/utils';
 
 export function ShopFooter() {
-  const { currentShop } = useShopStore();
+  const { currentShop } = useShop();
   const { shop } = useParams<{ shop: string }>();
   const shopSlug = shop || currentShop?.slug || '';
   const phone = normalizeIndianMobile10(currentShop?.whatsapp_number || '');

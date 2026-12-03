@@ -3,15 +3,25 @@ import { notFound } from 'next/navigation';
 import { ShopHeader } from '@/components/shop/ShopHeader';
 import { ShopFooter } from '@/components/shop/ShopFooter';
 import { ShopProvider } from '@/components/shop/ShopProvider';
+import { fetchCategories, fetchShop } from '@/lib/serverApi';
 
 interface ShopLayoutProps {
   children: React.ReactNode;
   params: Promise<{ shop: string }>;
 }
 
+// Storefront pages are rendered on the server and served from cache for this
+// many seconds. No shop is built ahead of time; each is rendered on its first visit.
+export const revalidate = 60;
+
+export function generateStaticParams() {
+  return [];
+}
+
 export async function generateMetadata({ params }: ShopLayoutProps): Promise<Metadata> {
   const { shop } = await params;
-  const shopData = await fetchShopForMetadata(shop);
+  // A failed lookup must not break the page head; the layout reports the failure.
+  const shopData = await fetchShop(shop).catch(() => null);
   if (!shopData) {
     return {
       title: 'Shop Not Found',
@@ -42,8 +52,15 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
     notFound();
   }
 
+  const shop = await fetchShop(shopSlug);
+  if (!shop) {
+    notFound();
+  }
+  // The page works without the category list; the browser loads it when this fails.
+  const categories = await fetchCategories(shopSlug).catch(() => null);
+
   return (
-    <ShopProvider shopSlug={shopSlug}>
+    <ShopProvider shopSlug={shopSlug} initialShop={shop} initialCategories={categories ?? undefined}>
       <div className="min-h-screen flex flex-col">
         <ShopHeader />
         <main className="flex-1">
@@ -53,27 +70,4 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
       </div>
     </ShopProvider>
   );
-}
-
-interface MetadataShop {
-  name: string;
-  city?: string;
-  address?: string;
-  pincode?: string;
-}
-
-async function fetchShopForMetadata(shopSlug: string): Promise<MetadataShop | null> {
-  try {
-    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
-    const response = await fetch(`${apiBaseUrl}/shops/${shopSlug}`, {
-      next: { revalidate: 300 },
-    });
-    if (!response.ok) {
-      return null;
-    }
-    const body = await response.json();
-    return body?.data ?? null;
-  } catch {
-    return null;
-  }
 }

@@ -7,13 +7,14 @@ import { Search, ShoppingCart, Menu, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { useShopStore, useCartItemCount, useAuthStore } from '@/store';
+import { useCartItemCount, useAuthStore } from '@/store';
+import { useShop } from '@/components/shop/ShopContext';
 
 export function ShopHeader() {
   const router = useRouter();
   const pathname = usePathname();
   const { shop } = useParams<{ shop: string }>();
-  const { currentShop, categories } = useShopStore();
+  const { currentShop, categories } = useShop();
   const cartItemCount = useCartItemCount();
   const { isAuthenticated } = useAuthStore();
   const [searchQuery, setSearchQuery] = useState('');

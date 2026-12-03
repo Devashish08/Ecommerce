@@ -1,13 +1,13 @@
 'use client';
 
 import { MessageCircle, MapPin, Phone, Store } from 'lucide-react';
-import { useShopStore } from '@/store';
+import { useShop } from '@/components/shop/ShopContext';
 import { formatIndianPhone, getWhatsAppLink, normalizeIndianMobile10 } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function ShopContactPage() {
-  const { currentShop } = useShopStore();
+  const { currentShop } = useShop();
   const phone = normalizeIndianMobile10(currentShop?.whatsapp_number || '');
 
   return (

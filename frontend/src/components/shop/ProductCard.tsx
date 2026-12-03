@@ -8,7 +8,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { PriceDisplay } from '@/components/common/PriceDisplay';
 import { StockBadge } from '@/components/common/StockBadge';
-import { useShopStore, useCartStore } from '@/store';
+import { useCartStore } from '@/store';
+import { useShop } from '@/components/shop/ShopContext';
 import { WishlistButton } from '@/components/wishlist';
 import { cn, safeImageUrl } from '@/lib/utils';
 import type { Product } from '@/types';
@@ -19,7 +20,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, className }: ProductCardProps) {
-  const { currentShop } = useShopStore();
+  const { currentShop } = useShop();
   const { addItem } = useCartStore();
   const shopSlug = currentShop?.slug || '';
 

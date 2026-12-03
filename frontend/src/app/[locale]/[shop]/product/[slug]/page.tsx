@@ -5,7 +5,8 @@
 import { useEffect, useState, use } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
 import { toast } from 'sonner';
-import { useShopStore, useCartStore, useAuthStore } from '@/store';
+import { useCartStore, useAuthStore } from '@/store';
+import { useShop } from '@/components/shop/ShopContext';
 import { shopApi, wishlistApi } from '@/lib/api';
 import { Breadcrumb } from '@/components/common/Breadcrumb';
 import { PriceDisplay } from '@/components/common/PriceDisplay';
@@ -32,7 +33,7 @@ export default function ProductPage({ params }: ProductPageProps) {
   const { shop: shopSlug, slug: productSlug } = use(params);
   const router = useRouter();
 
-  const { currentShop } = useShopStore();
+  const { currentShop } = useShop();
   const { addItem } = useCartStore();
   const { isAuthenticated } = useAuthStore();
 

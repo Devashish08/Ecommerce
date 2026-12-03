@@ -6,7 +6,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
 import { wishlistApi } from '@/lib/api';
 import { safeImageUrl } from '@/lib/utils';
-import { useAuthStore, useCartStore, useShopStore } from '@/store';
+import { useAuthStore, useCartStore } from '@/store';
+import { useShop } from '@/components/shop/ShopContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { PageLoader } from '@/components/common/LoadingSpinner';
@@ -30,7 +31,7 @@ export default function WishlistPage() {
 
   const { isAuthenticated, isLoading: authLoading } = useAuthStore();
   const { addItem } = useCartStore();
-  const { currentShop } = useShopStore();
+  const { currentShop } = useShop();
   const shopSlug = currentShop?.slug || '';
 
   const [wishlistItems, setWishlistItems] = useState<WishlistItem[]>([]);

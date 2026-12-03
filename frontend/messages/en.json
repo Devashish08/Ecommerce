@@ -62,5 +62,10 @@
     },
     "filterAll": "All Status",
     "updated": "Order status updated to {status}"
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "message": "This shop or page does not exist, or it is no longer available.",
+    "home": "See all shops"
   }
 }

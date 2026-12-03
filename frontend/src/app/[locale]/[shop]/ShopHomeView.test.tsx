@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import ShopHomePage from './page';
+import { ShopHomeView as ShopHomePage } from './ShopHomeView';
 import { shopApi } from '@/lib/api';
 import { useShopStore } from '@/store';
 import type { Product, Shop } from '@/types';
@@ -104,5 +104,14 @@ describe('shop homepage', () => {
     expect(screen.getByText('Delivery Available')).toBeTruthy();
     expect(screen.getByText('Local Delivery')).toBeTruthy();
     expect(screen.queryByText('Store Pickup')).toBeNull();
+  });
+
+  it('shows the products that the server loaded without asking the API again', async () => {
+    useShopStore.setState({ currentShop: pickupOnlyShop, categories: [] });
+
+    render(<ShopHomePage initialProducts={[{ id: 'p-1', name: 'Server Rice', slug: 'server-rice' } as Product]} />);
+
+    expect(screen.getByText('Server Rice')).toBeTruthy();
+    await waitFor(() => expect(shopApi.getProducts).not.toHaveBeenCalled());
   });
 });

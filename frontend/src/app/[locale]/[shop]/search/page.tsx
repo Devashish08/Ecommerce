@@ -7,7 +7,7 @@ import { Breadcrumb } from '@/components/common/Breadcrumb';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { PaginatedProductGrid, ProductGrid } from '@/components/shop/ProductGrid';
 import { Input } from '@/components/ui/input';
-import { useShopStore } from '@/store';
+import { useShop } from '@/components/shop/ShopContext';
 
 interface SearchPageProps {
   params: Promise<{ shop: string }>;
@@ -17,7 +17,7 @@ export default function SearchPage({ params }: SearchPageProps) {
   const { shop } = use(params);
   const searchParams = useSearchParams();
   const query = searchParams.get('q')?.trim() || '';
-  const { currentShop } = useShopStore();
+  const { currentShop } = useShop();
 
   if (!currentShop) {
     return <PageLoader />;

@@ -1,37 +1,58 @@
 'use client';
 
-import { useEffect, ReactNode } from 'react';
+import { useEffect, useMemo, ReactNode } from 'react';
 import { usePathname } from '@/i18n/navigation';
 import { useShopStore, useCartStore, useAuthStore } from '@/store';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { ErrorDisplay } from '@/components/common/ErrorDisplay';
+import { ShopContext } from './ShopContext';
+import type { Category, Shop } from '@/types';
 
 interface ShopProviderProps {
   shopSlug: string;
+  // Loaded on the server. Without them the browser loads the shop itself.
+  initialShop?: Shop;
+  initialCategories?: Category[];
   children: ReactNode;
 }
 
-export function ShopProvider({ shopSlug, children }: ShopProviderProps) {
-  const { fetchShop, fetchCategories, currentShop, isLoading, error } = useShopStore();
+export function ShopProvider({ shopSlug, initialShop, initialCategories, children }: ShopProviderProps) {
+  const { fetchShop, fetchCategories, currentShop, categories, isLoading, error } = useShopStore();
   const { initCart, shopSlug: cartShop, owner, error: cartError } = useCartStore();
   const { firebaseUser, isLoading: authLoading } = useAuthStore();
   const pathname = usePathname();
   const reviewPath = pathname === `/${shopSlug}/cart` || pathname === `/${shopSlug}/checkout` ? pathname : null;
 
   useEffect(() => {
-    fetchShop(shopSlug);
-    fetchCategories(shopSlug);
-  }, [shopSlug, fetchShop, fetchCategories]);
+    // The store stays the copy that client code refreshes (checkout re-reads
+    // the shop before an order), so it also gets the server-loaded data.
+    if (initialShop) {
+      useShopStore.setState({ currentShop: initialShop, isLoading: false, error: null });
+    } else {
+      fetchShop(shopSlug);
+    }
+    if (initialCategories) {
+      useShopStore.setState({ categories: initialCategories });
+    } else {
+      fetchCategories(shopSlug);
+    }
+  }, [shopSlug, initialShop, initialCategories, fetchShop, fetchCategories]);
+
+  // A refreshed copy in the store wins over the one the page was rendered with.
+  const storedShop = currentShop?.slug === shopSlug ? currentShop : null;
+  const shop = storedShop ?? initialShop ?? null;
+  const shopCategories = storedShop || !initialCategories ? categories : initialCategories;
+  const shopData = useMemo(() => ({ currentShop: shop, categories: shopCategories }), [shop, shopCategories]);
 
   useEffect(() => {
     if (!authLoading) void initCart(shopSlug);
   }, [shopSlug, firebaseUser?.uid, authLoading, reviewPath, initCart]);
 
-  if (isLoading && !currentShop) {
+  if (!initialShop && isLoading && !currentShop) {
     return <PageLoader />;
   }
 
-  if (error) {
+  if (!initialShop && error) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <ErrorDisplay
@@ -49,5 +70,5 @@ export function ShopProvider({ shopSlug, children }: ShopProviderProps) {
     return <PageLoader />;
   }
 
-  return <>{children}</>;
+  return <ShopContext.Provider value={shopData}>{children}</ShopContext.Provider>;
 }

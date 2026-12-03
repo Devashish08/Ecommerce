@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useState, use } from 'react';
-import { useShopStore } from '@/store';
+import { useShop } from '@/components/shop/ShopContext';
 import { rupeesToPaise } from '@/lib/utils';
 import { PaginatedProductGrid } from '@/components/shop/ProductGrid';
 import { Breadcrumb } from '@/components/common/Breadcrumb';
@@ -119,7 +119,7 @@ function FilterControls({
 export default function CategoryPage({ params }: CategoryPageProps) {
   const { shop: shopSlug, slug: categorySlug } = use(params);
 
-  const { currentShop, categories } = useShopStore();
+  const { currentShop, categories } = useShop();
 
   // Filters
   const [sortBy, setSortBy] = useState<SortOption>('newest');

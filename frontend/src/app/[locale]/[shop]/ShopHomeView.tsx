@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { useShopStore } from '@/store';
+import { Link } from '@/i18n/navigation';
+import { useShop } from '@/components/shop/ShopContext';
 import { shopApi } from '@/lib/api';
 import { ProductGrid } from '@/components/shop/ProductGrid';
 import { CategoryCard } from '@/components/shop/CategoryCard';
@@ -13,16 +14,23 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { safeImageUrl } from '@/lib/utils';
 import type { Product } from '@/types';
 
-export default function ShopHomePage() {
-  const { currentShop, categories } = useShopStore();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+interface ShopHomeViewProps {
+  // Loaded on the server. Without them, or after a retry, the browser loads the products.
+  initialProducts?: Product[] | null;
+}
+
+export function ShopHomeView({ initialProducts }: ShopHomeViewProps) {
+  const { currentShop, categories } = useShop();
+  const [products, setProducts] = useState<Product[]>(initialProducts ?? []);
+  const [isLoading, setIsLoading] = useState(initialProducts == null);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const shopSlug = currentShop?.slug;
 
   useEffect(() => {
     async function loadProducts() {
-      if (!currentShop) return;
+      if (!shopSlug) return;
+      if (initialProducts != null && retryKey === 0) return;
 
       setIsLoading(true);
       setError(null);
@@ -31,7 +39,7 @@ export default function ShopHomePage() {
       params.set('sort', 'newest');
 
       try {
-        const response = await shopApi.getProducts(currentShop.slug, params);
+        const response = await shopApi.getProducts(shopSlug, params);
         if (response.success && response.data) {
           setProducts(response.data.items || []);
         } else {
@@ -47,7 +55,7 @@ export default function ShopHomePage() {
     }
 
     loadProducts();
-  }, [currentShop, retryKey]);
+  }, [shopSlug, initialProducts, retryKey]);
 
   if (!currentShop) {
     return <PageLoader />;
@@ -132,7 +140,7 @@ export default function ShopHomePage() {
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-2xl font-semibold">Featured Products</h2>
           <Button variant="outline" asChild>
-            <a href={`/${currentShop.slug}/category/all`}>View All</a>
+            <Link href={`/${currentShop.slug}/category/all`}>View All</Link>
           </Button>
         </div>
 
