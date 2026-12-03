@@ -77,6 +77,16 @@ After you add, move or remove a route, run `npx next typegen` before the type
 check. The tests assert the shipped English texts: `src/test/setup.ts` gives
 components the real English message files.
 
+`next dev` does not show every fault of a production build. A shop page is
+rendered ahead of the request, and a page there that reads the query string
+without a `Suspense` boundary answers HTTP 500 only after `npm run build` and
+`npx next start`. Open a new or changed page once that way.
+
+`package.json` overrides `@grpc/grpc-js`. Firebase's Firestore package pins a
+version with security advisories. This app loads only Firebase sign-in, so the
+override changes nothing that runs; it keeps `npm audit` clean. Remove it when
+Firebase asks for a fixed version itself.
+
 ## Deployment
 
 The site is deployed to Netlify from this folder. The values a production
