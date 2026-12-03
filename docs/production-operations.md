@@ -25,6 +25,10 @@ plays a sound. There is no SMS, e-mail or push message. Tell each shop to keep
 the admin area open during its hours, or to install it on the phone's home
 screen and open it often.
 
+The customer's order page helps: while the order waits, it offers a WhatsApp
+message to the shop with the order number and the total. It appears only when
+the shop has a WhatsApp number in its settings, so make sure each shop sets one.
+
 A guest order that the shop does not confirm within 24 hours is cancelled by
 the timed job and its stock returns.
 

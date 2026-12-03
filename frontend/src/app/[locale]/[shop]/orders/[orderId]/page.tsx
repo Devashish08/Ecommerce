@@ -11,6 +11,7 @@ import { getOrderStatusSteps, isEndedOrderStatus } from '@/lib/orderStatus';
 import { OrderStatusBadge } from '@/components/order/OrderStatusBadge';
 import { CancelReason } from '@/components/order/CancelReason';
 import { PaymentMethodLabel } from '@/components/order/PaymentMethodLabel';
+import { TellShopCard } from '@/components/order/TellShopCard';
 import { UpiPayCard } from '@/components/order/UpiPayCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -195,6 +196,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
         <div className="lg:col-span-2 space-y-6">
           {/* Track Order Section - Status Timeline */}
           {awaitsUpiPayment && <UpiPayCard order={order} />}
+          {order.status === 'pending' && <TellShopCard order={order} />}
 
           {order.status !== 'cancelled' && order.status !== 'not_collected' && (
             <Card>

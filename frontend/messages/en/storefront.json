@@ -309,7 +309,14 @@
       "notes": "Order Notes",
       "continueShopping": "Continue Shopping",
       "cancelling": "Cancelling...",
-      "cancel": "Cancel Order"
+      "cancel": "Cancel Order",
+      "tellShop": {
+        "title": "Tell the shop on WhatsApp",
+        "hint": "The shop confirms your order from its own screen. A WhatsApp message makes sure that it sees your order now.",
+        "button": "Send message",
+        "messagePickup": "Hello {shop}, I placed order {number} for {total}. I will collect it from the shop.",
+        "messageDelivery": "Hello {shop}, I placed order {number} for {total}. Please deliver it."
+      }
     }
   },
   "Contact": {

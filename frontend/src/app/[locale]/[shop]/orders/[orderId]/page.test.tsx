@@ -6,7 +6,10 @@ import { orderApi } from '@/lib/api';
 import type { Order } from '@/types';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@/store', () => ({ useAuthStore: () => ({ isLoading: false }) }));
+vi.mock('@/store', () => ({
+  useAuthStore: () => ({ isLoading: false }),
+  useShopStore: () => ({ currentShop: null, categories: [] }),
+}));
 vi.mock('@/lib/api', () => ({ orderApi: { getOrder: vi.fn() } }));
 afterEach(cleanup);
 
