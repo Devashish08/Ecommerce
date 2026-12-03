@@ -29,7 +29,7 @@ export function PriceDisplay({
   return (
     <div className={cn('flex items-center gap-2 flex-wrap', className)}>
       <span className={classes.price}>{formatPrice(price)}</span>
-      {comparePrice && comparePrice > price && (
+      {comparePrice != null && comparePrice > price && (
         <>
           <span className={cn('text-muted-foreground line-through', classes.compare)}>
             {formatPrice(comparePrice)}

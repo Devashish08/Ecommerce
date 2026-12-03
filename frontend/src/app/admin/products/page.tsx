@@ -354,7 +354,7 @@ export default function AdminProductsPage() {
                   <TableCell>{getCategoryName(product.category_id)}</TableCell>
                   <TableCell>
                     <div>{formatPrice(product.price)}</div>
-                    {product.compare_price && (
+                    {product.compare_price != null && product.compare_price > 0 && (
                       <div className="text-xs text-muted-foreground line-through">
                         {formatPrice(product.compare_price)}
                       </div>

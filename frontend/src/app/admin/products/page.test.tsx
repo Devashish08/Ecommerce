@@ -31,6 +31,12 @@ describe('admin product list', () => {
     expect(screen.getByText('Tea')).toBeTruthy();
   });
 
+  it('prints nothing extra in the price cell when the compare price is zero', async () => {
+    vi.mocked(adminApi.getProducts).mockResolvedValue(response({ ...product, compare_price: 0 }));
+    await showProducts();
+    expect(screen.getByText('₹100').closest('td')?.textContent).toBe('₹100');
+  });
+
   it('resets page two when a search is typed without requiring Enter', async () => {
     vi.mocked(adminApi.getProducts).mockResolvedValue(response());
     await showProducts();
