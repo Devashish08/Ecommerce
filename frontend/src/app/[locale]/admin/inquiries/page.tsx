@@ -1,15 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   Select,
   SelectContent,
@@ -24,8 +17,6 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { adminApi } from '@/lib/api';
 import { formatDateTime } from '@/lib/utils';
@@ -34,7 +25,6 @@ import {
   MessageSquare,
   Mail,
   Phone,
-  Calendar,
   Eye,
   CheckCircle,
   Clock,
@@ -43,13 +33,16 @@ import {
 
 type InquiryStatus = 'new' | 'contacted' | 'closed';
 
-const statusConfig: Record<InquiryStatus, { label: string; icon: React.ElementType; variant: 'default' | 'secondary' | 'outline' }> = {
-  new: { label: 'New', icon: CircleDot, variant: 'default' },
-  contacted: { label: 'Contacted', icon: Clock, variant: 'secondary' },
-  closed: { label: 'Resolved', icon: CheckCircle, variant: 'outline' },
+const STATUSES: readonly InquiryStatus[] = ['new', 'contacted', 'closed'];
+
+const statusConfig: Record<InquiryStatus, { icon: React.ElementType; tone: string }> = {
+  new: { icon: CircleDot, tone: 'bg-brand-soft text-primary' },
+  contacted: { icon: Clock, tone: 'bg-warning-soft text-warning' },
+  closed: { icon: CheckCircle, tone: 'bg-success-soft text-success' },
 };
 
 export default function InquiriesPage() {
+  const t = useTranslations('AdminInquiries');
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +52,7 @@ export default function InquiriesPage() {
   const [dialogError, setDialogError] = useState<{ inquiryId: string; message: string } | null>(null);
   const statusUpdateIds = useRef(new Set<string>());
 
-  const fetchInquiries = async () => {
+  const fetchInquiries = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
@@ -67,18 +60,18 @@ export default function InquiriesPage() {
       if (response.success && response.data) {
         setInquiries(response.data);
       } else {
-        setError(response.error?.message || 'Failed to fetch inquiries');
+        setError(response.error?.message || t('loadFailed'));
       }
     } catch {
-      setError('Failed to fetch inquiries');
+      setError(t('loadFailed'));
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [t]);
 
   useEffect(() => {
     fetchInquiries();
-  }, []);
+  }, [fetchInquiries]);
 
   const handleStatusChange = async (inquiryId: string, newStatus: InquiryStatus): Promise<boolean> => {
     if (statusUpdateIds.current.has(inquiryId)) return false;
@@ -98,13 +91,13 @@ export default function InquiriesPage() {
           : current);
         return true;
       } else {
-        const message = response.error?.message || 'Failed to update status';
+        const message = response.error?.message || t('updateFailed');
         setError(message);
         setDialogError({ inquiryId, message });
         return false;
       }
     } catch {
-      const message = 'Failed to update status';
+      const message = t('updateFailed');
       setError(message);
       setDialogError({ inquiryId, message });
       return false;
@@ -128,10 +121,10 @@ export default function InquiriesPage() {
     const config = statusConfig[status];
     const Icon = config.icon;
     return (
-      <Badge variant={config.variant} className="gap-1">
-        <Icon className="h-3 w-3" />
-        {config.label}
-      </Badge>
+      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${config.tone}`}>
+        <Icon className="h-3 w-3" aria-hidden="true" />
+        {t(`status.${status}`)}
+      </span>
     );
   };
 
@@ -148,227 +141,190 @@ export default function InquiriesPage() {
   const contactedCount = inquiries.filter(i => i.status === 'contacted').length;
   const resolvedCount = inquiries.filter(i => i.status === 'closed').length;
 
+  // One table for every screen: on a phone each row is laid out as a card.
+  const rowClass =
+    'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 rounded-lg border bg-card p-3 shadow-card md:table-row md:rounded-none md:border-0 md:border-b md:shadow-none';
+  const cellClass = 'block md:table-cell md:p-3 md:align-middle';
+  const headClass = 'p-3 text-left font-medium text-muted-foreground';
+  const stats = [
+    { status: 'new' as const, count: newCount },
+    { status: 'contacted' as const, count: contactedCount },
+    { status: 'closed' as const, count: resolvedCount },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 md:space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Inquiries</h1>
-        <p className="text-muted-foreground">
-          Manage customer inquiries and questions
-        </p>
+        <h1 className="text-xl font-bold tracking-tight md:text-2xl">{t('title')}</h1>
+        <p className="text-muted-foreground">{t('subtitle')}</p>
       </div>
 
       {error && (
-        <div className="bg-destructive/10 text-destructive text-sm p-4 rounded-md">
+        <div role="alert" className="rounded-md bg-destructive-soft p-4 text-sm text-destructive">
           {error}
         </div>
       )}
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">New</p>
-                <p className="text-2xl font-bold">{newCount}</p>
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-2 md:gap-4">
+        {stats.map(({ status, count }) => {
+          const Icon = statusConfig[status].icon;
+          return (
+            <div key={status} className="flex items-center justify-between gap-2 rounded-lg border bg-card p-3 shadow-card md:p-4">
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground md:text-sm">{t(`status.${status}`)}</p>
+                <p className="text-xl font-bold md:text-2xl">{count}</p>
               </div>
-              <div className="p-3 bg-primary/10 rounded-full">
-                <CircleDot className="h-5 w-5 text-primary" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Contacted</p>
-                <p className="text-2xl font-bold">{contactedCount}</p>
-              </div>
-              <div className="p-3 bg-yellow-100 dark:bg-yellow-900/20 rounded-full">
-                <Clock className="h-5 w-5 text-yellow-600 dark:text-yellow-500" />
+              <div className={`hidden rounded-full p-3 sm:block ${statusConfig[status].tone}`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
               </div>
             </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Resolved</p>
-                <p className="text-2xl font-bold">{resolvedCount}</p>
-              </div>
-              <div className="p-3 bg-green-100 dark:bg-green-900/20 rounded-full">
-                <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-500" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+          );
+        })}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MessageSquare className="h-5 w-5" />
-            All Inquiries ({inquiries.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {inquiries.length === 0 ? (
-            <div className="text-center py-12">
-              <MessageSquare className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium mb-1">No inquiries yet</h3>
-              <p className="text-muted-foreground">
-                Customer inquiries will appear here
-              </p>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>
-                    <div className="flex items-center gap-1">
-                      <Calendar className="h-4 w-4" />
-                      Date
-                    </div>
-                  </TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>
-                    <div className="flex items-center gap-1">
-                      <Mail className="h-4 w-4" />
-                      Email
-                    </div>
-                  </TableHead>
-                  <TableHead>
-                    <div className="flex items-center gap-1">
-                      <Phone className="h-4 w-4" />
-                      Phone
-                    </div>
-                  </TableHead>
-                  <TableHead>Message</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {inquiries.map((inquiry) => (
-                  <TableRow key={inquiry.id}>
-                    <TableCell className="text-muted-foreground">
-                      {formatDateTime(inquiry.created_at)}
-                    </TableCell>
-                    <TableCell className="font-medium">{inquiry.name}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {inquiry.email || '-'}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {inquiry.phone}
-                    </TableCell>
-                    <TableCell className="max-w-[200px]">
-                      <span className="text-muted-foreground">
-                        {truncateMessage(inquiry.message)}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <Select
-                        value={inquiry.status}
-                        onValueChange={(value) => void handleStatusChange(inquiry.id, value as InquiryStatus)}
-                        disabled={updatingStatusIds.has(inquiry.id)}
-                      >
-                        <SelectTrigger className="w-32">
-                          <SelectValue>
-                            {getStatusBadge(inquiry.status)}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="new">
-                            <div className="flex items-center gap-2">
-                              <CircleDot className="h-4 w-4" />
-                              New
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="contacted">
-                            <div className="flex items-center gap-2">
-                              <Clock className="h-4 w-4" />
-                              Contacted
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="closed">
-                            <div className="flex items-center gap-2">
-                              <CheckCircle className="h-4 w-4" />
-                              Resolved
-                            </div>
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => handleViewInquiry(inquiry)}
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <h2 className="flex items-center gap-2 text-base font-semibold">
+        <MessageSquare className="h-5 w-5" aria-hidden="true" />
+        {t('listTitle', { count: inquiries.length })}
+      </h2>
+
+      {inquiries.length === 0 ? (
+        <div className="rounded-lg border bg-card px-4 py-12 text-center shadow-card">
+          <MessageSquare className="mx-auto mb-4 h-12 w-12 text-muted-foreground" aria-hidden="true" />
+          <h3 className="mb-1 text-lg font-medium">{t('emptyTitle')}</h3>
+          <p className="text-muted-foreground">{t('emptyText')}</p>
+        </div>
+      ) : (
+        <div className="md:rounded-lg md:border md:bg-card">
+          <table className="block w-full text-sm md:table">
+            <thead className="hidden border-b md:table-header-group">
+              <tr>
+                <th className={headClass}>{t('colDate')}</th>
+                <th className={headClass}>{t('colName')}</th>
+                <th className={headClass}>{t('colEmail')}</th>
+                <th className={headClass}>{t('colPhone')}</th>
+                <th className={headClass}>{t('colMessage')}</th>
+                <th className={headClass}>{t('colStatus')}</th>
+                <th className={`${headClass} text-right`}>{t('colActions')}</th>
+              </tr>
+            </thead>
+            <tbody className="block space-y-3 md:table-row-group md:space-y-0">
+              {inquiries.map((inquiry) => (
+                <tr key={inquiry.id} className={rowClass}>
+                  <td className={`${cellClass} col-start-2 row-start-1 text-right text-xs text-muted-foreground md:text-left md:text-sm`}>
+                    {formatDateTime(inquiry.created_at)}
+                  </td>
+                  <td className={`${cellClass} col-start-1 row-start-1 min-w-0 break-words font-medium`}>{inquiry.name}</td>
+                  <td className={`${cellClass} col-span-2 row-start-2 break-all text-xs text-muted-foreground md:text-sm`}>
+                    {inquiry.email || '-'}
+                  </td>
+                  <td className={`${cellClass} col-span-2 row-start-3`}>
+                    <a
+                      href={`tel:${inquiry.phone}`}
+                      aria-label={t('call', { phone: inquiry.phone })}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-sm font-medium md:min-h-0 md:border-0 md:px-0 md:font-normal md:text-muted-foreground"
+                    >
+                      <Phone className="h-4 w-4 text-primary md:hidden" aria-hidden="true" />
+                      <span>{inquiry.phone}</span>
+                    </a>
+                  </td>
+                  <td className={`${cellClass} col-span-2 row-start-4 break-words md:max-w-[200px]`}>
+                    <span className="text-muted-foreground">{truncateMessage(inquiry.message)}</span>
+                  </td>
+                  <td className={`${cellClass} col-start-1 row-start-5`}>
+                    <Select
+                      value={inquiry.status}
+                      onValueChange={(value) => void handleStatusChange(inquiry.id, value as InquiryStatus)}
+                      disabled={updatingStatusIds.has(inquiry.id)}
+                    >
+                      <SelectTrigger aria-label={t('statusLabel')} className="h-11! w-full md:w-36">
+                        <SelectValue>
+                          {getStatusBadge(inquiry.status)}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STATUSES.map((status) => {
+                          const Icon = statusConfig[status].icon;
+                          return (
+                            <SelectItem key={status} value={status}>
+                              <div className="flex items-center gap-2">
+                                <Icon className="h-4 w-4" aria-hidden="true" />
+                                {t(`status.${status}`)}
+                              </div>
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                  </td>
+                  <td className={`${cellClass} col-start-2 row-start-5 md:text-right`}>
+                    <Button
+                      variant="outline"
+                      className="size-11 p-0 md:border-0"
+                      aria-label={t('view', { name: inquiry.name })}
+                      onClick={() => handleViewInquiry(inquiry)}
+                    >
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* View Inquiry Dialog */}
       <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Inquiry Details</DialogTitle>
+            <DialogTitle>{t('detailsTitle')}</DialogTitle>
             <DialogDescription>
-              Submitted on {selectedInquiry && formatDateTime(selectedInquiry.created_at)}
+              {t('submitted', { date: selectedInquiry ? formatDateTime(selectedInquiry.created_at) : '' })}
             </DialogDescription>
           </DialogHeader>
           {selectedInquiry && (
             <div className="space-y-4">
               {dialogError?.inquiryId === selectedInquiry.id && (
-                <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+                <p role="alert" className="rounded-md bg-destructive-soft p-3 text-sm text-destructive">
                   {dialogError.message}
                 </p>
               )}
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Name</label>
-                  <p className="font-medium">{selectedInquiry.name}</p>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-muted-foreground">{t('colName')}</p>
+                  <p className="break-words font-medium">{selectedInquiry.name}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Status</label>
+                  <p className="text-sm font-medium text-muted-foreground">{t('colStatus')}</p>
                   <div className="mt-1">
                     {getStatusBadge(selectedInquiry.status)}
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Email</label>
-                  <p>{selectedInquiry.email || '-'}</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-muted-foreground">{t('colEmail')}</p>
+                  <p className="break-all">{selectedInquiry.email || '-'}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Phone</label>
+                  <p className="text-sm font-medium text-muted-foreground">{t('colPhone')}</p>
                   <p>{selectedInquiry.phone}</p>
                 </div>
               </div>
               {selectedInquiry.product_id && (
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Related Product ID</label>
-                  <p className="font-medium text-sm text-muted-foreground">{selectedInquiry.product_id}</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t('relatedProduct')}</p>
+                  <p className="break-all text-sm font-medium text-muted-foreground">{selectedInquiry.product_id}</p>
                 </div>
               )}
               <div>
-                <label className="text-sm font-medium text-muted-foreground">Message</label>
-                <p className="bg-muted p-3 rounded-md mt-1 whitespace-pre-wrap">
+                <p className="text-sm font-medium text-muted-foreground">{t('colMessage')}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words rounded-md bg-muted p-3">
                   {selectedInquiry.message}
                 </p>
               </div>
-              <div className="flex justify-between items-center pt-4 border-t">
+              <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <Select
                   value={selectedInquiry.status}
                   onValueChange={async (value) => {
@@ -377,28 +333,28 @@ export default function InquiriesPage() {
                   }}
                   disabled={updatingStatusIds.has(selectedInquiry.id)}
                 >
-                  <SelectTrigger className="w-40">
-                    <SelectValue placeholder="Update status" />
+                  <SelectTrigger aria-label={t('statusLabel')} className="h-11! w-full sm:w-40">
+                    <SelectValue placeholder={t('updateStatus')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="new">New</SelectItem>
-                    <SelectItem value="contacted">Contacted</SelectItem>
-                    <SelectItem value="closed">Resolved</SelectItem>
+                    {STATUSES.map((status) => (
+                      <SelectItem key={status} value={status}>{t(`status.${status}`)}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
                 <div className="flex gap-2">
                   {selectedInquiry.email && (
-                    <Button variant="outline" asChild>
+                    <Button variant="outline" asChild className="flex-1 sm:flex-none">
                       <a href={`mailto:${selectedInquiry.email}`}>
-                        <Mail className="h-4 w-4" />
-                        Email
+                        <Mail className="h-4 w-4" aria-hidden="true" />
+                        {t('emailAction')}
                       </a>
                     </Button>
                   )}
-                  <Button variant="outline" asChild>
+                  <Button variant="outline" asChild className="flex-1 sm:flex-none">
                     <a href={`tel:${selectedInquiry.phone}`}>
-                      <Phone className="h-4 w-4" />
-                      Call
+                      <Phone className="h-4 w-4" aria-hidden="true" />
+                      {t('callAction')}
                     </a>
                   </Button>
                 </div>

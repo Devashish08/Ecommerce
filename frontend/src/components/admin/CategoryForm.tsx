@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Image from 'next/image';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { SafeImage } from '@/components/common/SafeImage';
 import { adminApi } from '@/lib/api';
 import { safeImageUrl } from '@/lib/utils';
 import type { Category, CreateCategoryInput, UpdateCategoryInput } from '@/types';
@@ -28,6 +29,7 @@ function generateSlug(name: string): string {
 }
 
 export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormProps) {
+  const t = useTranslations('AdminCategories.form');
   const [name, setName] = useState(initialData?.name || '');
   const [slug, setSlug] = useState(initialData?.slug || '');
   const [imageUrl, setImageUrl] = useState(initialData?.image_url || '');
@@ -73,12 +75,12 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
 
     try {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-        setError('Please select a JPG, PNG, or WebP image');
+        setError(t('selectImageType'));
         return;
       }
 
       if (file.size > 5 * 1024 * 1024) {
-        setError('Image size must be less than 5MB');
+        setError(t('imageTooLarge'));
         return;
       }
 
@@ -88,10 +90,10 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
       if (response.success && response.data) {
         setImageUrl(response.data.url);
       } else {
-        setError(response.error?.message || 'Failed to upload image');
+        setError(response.error?.message || t('uploadFailed'));
       }
     } catch {
-      setError('Failed to upload image');
+      setError(t('uploadFailed'));
     } finally {
       setIsUploading(false);
       input.value = '';
@@ -106,17 +108,17 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
     e.preventDefault();
 
     if (!name.trim()) {
-      setError('Name is required');
+      setError(t('nameRequired'));
       return;
     }
     if (!slug.trim()) {
-      setError('Slug is required');
+      setError(t('slugRequired'));
       return;
     }
 
     const parsedSortOrder = Number.parseInt(sortOrder, 10);
     if (!Number.isFinite(parsedSortOrder)) {
-      setError('Sort order must be a number');
+      setError(t('sortInvalid'));
       return;
     }
 
@@ -134,7 +136,7 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
 
       await onSubmit(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save category');
+      setError(err instanceof Error ? err.message : t('saveFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -143,35 +145,35 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
-        <div className="bg-destructive/10 text-destructive text-sm p-3 rounded-md">
+        <div role="alert" className="rounded-md bg-destructive-soft p-3 text-sm text-destructive">
           {error}
         </div>
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="name">Name *</Label>
+        <Label htmlFor="name">{t('name')}</Label>
         <Input
           id="name"
           value={name}
           onChange={handleNameChange}
-          placeholder="Category name"
+          placeholder={t('namePlaceholder')}
           required
         />
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="slug">Slug</Label>
+        <Label htmlFor="slug">{t('slug')}</Label>
         <Input
           id="slug"
           value={slug}
           onChange={handleSlugChange}
-          placeholder="category-slug"
+          placeholder={t('slugPlaceholder')}
         />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
         <div className="space-y-2">
-          <Label htmlFor="sort_order">Sort Order</Label>
+          <Label htmlFor="sort_order">{t('sortOrder')}</Label>
           <Input
             id="sort_order"
             type="number"
@@ -180,33 +182,28 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
             min={0}
           />
         </div>
-        <div className="flex h-10 items-center gap-3 rounded-md border px-3">
+        <div className="flex min-h-11 items-center gap-3 rounded-md border px-3">
           <Switch
             id="is_active"
             checked={isActive}
             onCheckedChange={setIsActive}
           />
-          <Label htmlFor="is_active">Active</Label>
+          <Label htmlFor="is_active" className="min-h-11 flex-1">{t('active')}</Label>
         </div>
       </div>
 
       <div className="space-y-2">
-        <Label>Image</Label>
+        <Label>{t('image')}</Label>
         {safeImageUrl(imageUrl, '') ? (
-          <div className="relative w-32 h-32 rounded-md overflow-hidden border">
-            <Image
-              src={safeImageUrl(imageUrl, '')}
-              alt="Category image"
-              fill
-              className="object-cover"
-            />
+          <div className="relative size-40 overflow-hidden rounded-md border">
+            <SafeImage src={safeImageUrl(imageUrl, '')} alt={t('imageAlt')} />
             <button
               type="button"
               onClick={handleRemoveImage}
-              aria-label="Remove category image"
-              className="absolute top-1 right-1 p-1 bg-background/80 rounded-full hover:bg-background"
+              aria-label={t('removeImage')}
+              className="absolute right-1 top-1 flex size-11 items-center justify-center rounded-full bg-background/80 hover:bg-background"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         ) : (
@@ -227,10 +224,10 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
                     <ImageIcon className="h-6 w-6 text-muted-foreground" />
                   </div>
                   <span className="text-sm text-muted-foreground flex items-center gap-1">
-                    <Upload className="h-4 w-4" /> Click to upload
+                    <Upload className="h-4 w-4" aria-hidden="true" /> {t('clickToUpload')}
                   </span>
                   <span className="text-xs text-muted-foreground mt-1">
-                    JPG, PNG, WebP up to 5MB
+                    {t('formatsHint')}
                   </span>
                 </>
               )}
@@ -239,18 +236,18 @@ export function CategoryForm({ initialData, onSubmit, onCancel }: CategoryFormPr
         )}
       </div>
 
-      <div className="flex justify-end gap-2 pt-4">
+      <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end">
         <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
+          {t('cancel')}
         </Button>
         <Button type="submit" disabled={isSubmitting || isUploading}>
           {isSubmitting ? (
             <>
               <LoadingSpinner size="sm" />
-              {isEditing ? 'Updating...' : 'Creating...'}
+              {isEditing ? t('updating') : t('creating')}
             </>
           ) : (
-            isEditing ? 'Update Category' : 'Create Category'
+            isEditing ? t('update') : t('create')
           )}
         </Button>
       </div>

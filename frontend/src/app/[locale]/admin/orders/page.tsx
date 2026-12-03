@@ -229,6 +229,7 @@ export default function AdminOrdersPage() {
                     orderId={order.id}
                     currentStatus={order.status}
                     deliveryMethod={order.delivery_method}
+                    paymentStatus={order.payment_status}
                     disabled={isLoading}
                     onStatusChange={(newStatus) => handleStatusChange(order.id, newStatus)}
                   />

@@ -1,25 +1,19 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { adminApi } from '@/lib/api';
 import { formatDate, formatPrice } from '@/lib/utils';
 import type { AdminCustomer, Pagination } from '@/types';
-import { Users, Search, ChevronLeft, ChevronRight, Mail, Phone, Calendar, ShoppingBag, IndianRupee } from 'lucide-react';
+import { Users, Search, ChevronLeft, ChevronRight, Phone } from 'lucide-react';
+
+const pill = 'inline-flex rounded-full border px-2 py-0.5 text-xs font-medium';
 
 export default function CustomersPage() {
+  const t = useTranslations('AdminCustomers');
   const [customers, setCustomers] = useState<AdminCustomer[]>([]);
   const [pagination, setPagination] = useState<Pagination>({
     page: 1,
@@ -58,14 +52,14 @@ export default function CustomersPage() {
         setCustomers(response.data.items);
         setPagination(response.data.pagination);
       } else {
-        setError(response.error?.message || 'Failed to fetch customers');
+        setError(response.error?.message || t('loadFailed'));
       }
     } catch {
-      setError('Failed to fetch customers');
+      setError(t('loadFailed'));
     } finally {
       setIsLoading(false);
     }
-  }, [debouncedSearch, pagination.limit]);
+  }, [debouncedSearch, pagination.limit, t]);
 
   useEffect(() => {
     fetchCustomers(1);
@@ -79,165 +73,154 @@ export default function CustomersPage() {
     return <PageLoader />;
   }
 
+  // One table for every screen: on a phone each row is laid out as a card.
+  const rowClass =
+    'grid grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-x-3 gap-y-1 rounded-lg border bg-card p-3 shadow-card md:table-row md:rounded-none md:border-0 md:border-b md:shadow-none';
+  const cellClass = 'block md:table-cell md:p-3 md:align-middle';
+  const headClass = 'p-3 text-left font-medium text-muted-foreground';
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 md:space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Customers</h1>
-        <p className="text-muted-foreground">
-          View and manage your customer base
-        </p>
+        <h1 className="text-xl font-bold tracking-tight md:text-2xl">{t('title')}</h1>
+        <p className="text-muted-foreground">{t('subtitle')}</p>
       </div>
 
       {error && (
-        <div className="bg-destructive/10 text-destructive text-sm p-4 rounded-md">
+        <div role="alert" className="rounded-md bg-destructive-soft p-4 text-sm text-destructive">
           {error}
         </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
-              All Customers ({pagination.total})
-            </CardTitle>
-            <div className="relative w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search by name, email, phone..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {customers.length === 0 && !isLoading ? (
-            <div className="text-center py-12">
-              <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium mb-1">No customers found</h3>
-              <p className="text-muted-foreground">
-                {debouncedSearch
-                  ? `No customers match "${debouncedSearch}"`
-                  : 'Customers will appear here after their first order'}
-              </p>
-            </div>
-          ) : (
-            <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>
-                      <div className="flex items-center gap-1">
-                        <Mail className="h-4 w-4" />
-                        Email
-                      </div>
-                    </TableHead>
-                    <TableHead>
-                      <div className="flex items-center gap-1">
-                        <Phone className="h-4 w-4" />
-                        Phone
-                      </div>
-                    </TableHead>
-                    <TableHead className="text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <ShoppingBag className="h-4 w-4" />
-                        Orders
-                      </div>
-                    </TableHead>
-                    <TableHead className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <IndianRupee className="h-4 w-4" />
-                        Total Spent
-                      </div>
-                    </TableHead>
-                    <TableHead>
-                      <div className="flex items-center gap-1">
-                        <Calendar className="h-4 w-4" />
-                        Last order
-                      </div>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {customers.map((customer) => (
-                    <TableRow key={customer.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                            <span className="text-sm font-medium text-primary">
-                              {customer.name?.charAt(0).toUpperCase() || 'U'}
-                            </span>
-                          </div>
-                          <div>
-                            <p className="font-medium">{customer.name || 'Unknown'}</p>
-                            <Badge variant="secondary" className="text-xs">
-                              {customer.is_guest ? 'Guest' : 'Account'}
-                            </Badge>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {customer.email || '-'}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {customer.phone || '-'}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge variant="outline">
-                          {customer.orders_count ?? 0}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right font-medium">
-                        {formatPrice(customer.total_spent ?? 0)}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {formatDate(customer.last_order_at)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          <Users className="h-5 w-5" aria-hidden="true" />
+          {t('listTitle', { count: pagination.total })}
+        </h2>
+        <div className="relative w-full md:w-72">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input
+            type="search"
+            placeholder={t('searchPlaceholder')}
+            aria-label={t('searchPlaceholder')}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+      </div>
 
-              {/* Pagination */}
-              {pagination.total_pages > 1 && (
-                <div className="flex items-center justify-between pt-4">
-                  <p className="text-sm text-muted-foreground">
-                    Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
-                    {Math.min(pagination.page * pagination.limit, pagination.total)} of{' '}
-                    {pagination.total} customers
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handlePageChange(pagination.page - 1)}
-                      disabled={pagination.page <= 1 || isLoading}
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                      Previous
-                    </Button>
-                    <span className="text-sm text-muted-foreground px-2">
-                      Page {pagination.page} of {pagination.total_pages}
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handlePageChange(pagination.page + 1)}
-                      disabled={pagination.page >= pagination.total_pages || isLoading}
-                    >
-                      Next
-                      <ChevronRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </>
+      {customers.length === 0 && !isLoading ? (
+        <div className="rounded-lg border bg-card px-4 py-12 text-center shadow-card">
+          <Users className="mx-auto mb-4 h-12 w-12 text-muted-foreground" aria-hidden="true" />
+          <h3 className="mb-1 text-lg font-medium">{t('emptyTitle')}</h3>
+          <p className="text-muted-foreground">
+            {debouncedSearch
+              ? t('emptyNoMatch', { query: debouncedSearch })
+              : t('emptyDefault')}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="md:rounded-lg md:border md:bg-card">
+            <table className="block w-full text-sm md:table">
+              <thead className="hidden border-b md:table-header-group">
+                <tr>
+                  <th className={headClass}>{t('colCustomer')}</th>
+                  <th className={headClass}>{t('colEmail')}</th>
+                  <th className={headClass}>{t('colPhone')}</th>
+                  <th className={`${headClass} text-center`}>{t('colOrders')}</th>
+                  <th className={`${headClass} text-right`}>{t('colSpent')}</th>
+                  <th className={headClass}>{t('colLastOrder')}</th>
+                </tr>
+              </thead>
+              <tbody className="block space-y-3 md:table-row-group md:space-y-0">
+                {customers.map((customer) => (
+                  <tr key={customer.id} className={rowClass}>
+                    <td className={`${cellClass} col-span-2 col-start-1 row-start-1 min-w-0`}>
+                      <div className="flex items-center gap-3">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft">
+                          <span className="text-sm font-medium text-primary">
+                            {(customer.name || t('unknown')).charAt(0).toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="break-words font-medium">{customer.name || t('unknown')}</p>
+                          <span className={`${pill} border-transparent bg-muted text-muted-foreground`}>
+                            {customer.is_guest ? t('guest') : t('account')}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className={`${cellClass} col-span-3 min-w-0 break-all text-xs text-muted-foreground md:text-sm`}>
+                      {customer.email || '-'}
+                    </td>
+                    <td className={`${cellClass} col-span-3`}>
+                      {customer.phone ? (
+                        <a
+                          href={`tel:${customer.phone}`}
+                          aria-label={t('call', { phone: customer.phone })}
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-sm font-medium md:min-h-0 md:border-0 md:px-0 md:font-normal md:text-muted-foreground"
+                        >
+                          <Phone className="h-4 w-4 text-primary md:hidden" aria-hidden="true" />
+                          <span>{customer.phone}</span>
+                        </a>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
+                    </td>
+                    <td className={`${cellClass} col-span-3 text-xs text-muted-foreground md:text-center md:text-sm`}>
+                      <span className="md:hidden">{t('colOrders')}: </span>
+                      <span className={`${pill} border-border text-foreground`}>{customer.orders_count ?? 0}</span>
+                    </td>
+                    <td className={`${cellClass} col-start-3 row-start-1 text-right font-semibold md:text-right md:font-medium`}>
+                      {formatPrice(customer.total_spent ?? 0)}
+                    </td>
+                    <td className={`${cellClass} col-span-3 text-xs text-muted-foreground md:text-sm`}>
+                      <span className="md:hidden">{t('colLastOrder')}: </span>
+                      {formatDate(customer.last_order_at)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination */}
+          {pagination.total_pages > 1 && (
+            <div className="flex flex-col items-center gap-2 md:flex-row md:justify-between">
+              <p className="text-sm text-muted-foreground">
+                {t('showing', {
+                  from: (pagination.page - 1) * pagination.limit + 1,
+                  to: Math.min(pagination.page * pagination.limit, pagination.total),
+                  total: pagination.total,
+                })}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => handlePageChange(pagination.page - 1)}
+                  disabled={pagination.page <= 1 || isLoading}
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  {t('previous')}
+                </Button>
+                <span className="px-2 text-sm text-muted-foreground">
+                  {t('page', { page: pagination.page, pages: pagination.total_pages })}
+                </span>
+                <Button
+                  variant="outline"
+                  onClick={() => handlePageChange(pagination.page + 1)}
+                  disabled={pagination.page >= pagination.total_pages || isLoading}
+                >
+                  {t('next')}
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
           )}
-        </CardContent>
-      </Card>
+        </>
+      )}
     </div>
   );
 }

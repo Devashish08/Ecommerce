@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { adminApi } from '@/lib/api';
 import type { Product } from '@/types';
 
 export default function EditProductPage() {
+  const t = useTranslations('AdminProducts');
   const router = useRouter();
   const params = useParams();
   const productId = params.id as string;
@@ -31,10 +33,10 @@ export default function EditProductPage() {
         if (response.success && response.data) {
           setProduct(response.data);
         } else {
-          setError(response.error?.message || 'Failed to fetch product');
+          setError(response.error?.message || t('fetchFailed'));
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'An error occurred');
+        setError(err instanceof Error ? err.message : t('genericError'));
       } finally {
         setIsLoading(false);
       }
@@ -43,7 +45,7 @@ export default function EditProductPage() {
     if (productId) {
       fetchProduct();
     }
-  }, [productId]);
+  }, [productId, t]);
 
   const handleSubmit = async (data: ProductFormSubmitData) => {
     setIsSaving(true);
@@ -55,10 +57,10 @@ export default function EditProductPage() {
       if (response.success && response.data) {
         router.push('/admin/products');
       } else {
-        setError(response.error?.message || 'Failed to update product');
+        setError(response.error?.message || t('updateFailed'));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      setError(err instanceof Error ? err.message : t('genericError'));
     } finally {
       setIsSaving(false);
     }
@@ -68,8 +70,8 @@ export default function EditProductPage() {
     return (
       <div className="flex h-[50vh] items-center justify-center">
         <div className="flex flex-col items-center gap-2">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Loading product...</p>
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" aria-hidden="true" />
+          <p className="text-sm text-muted-foreground">{t('loading')}</p>
         </div>
       </div>
     );
@@ -78,22 +80,22 @@ export default function EditProductPage() {
   if (error && !product) {
     return (
       <div className="space-y-6">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 md:gap-4">
           <Button variant="ghost" size="icon" asChild>
             <Link href="/admin/products">
-              <ArrowLeft className="h-4 w-4" />
-              <span className="sr-only">Back to products</span>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span className="sr-only">{t('backToProducts')}</span>
             </Link>
           </Button>
-          <h1 className="text-2xl font-bold tracking-tight">Edit Product</h1>
+          <h1 className="text-xl font-bold tracking-tight md:text-2xl">{t('editTitle')}</h1>
         </div>
 
-        <div className="rounded-md bg-destructive/10 p-4 text-destructive">
+        <div className="rounded-md bg-destructive-soft p-4 text-destructive">
           {error}
         </div>
 
         <Button asChild>
-          <Link href="/admin/products">Back to Products</Link>
+          <Link href="/admin/products">{t('backToProductsButton')}</Link>
         </Button>
       </div>
     );
@@ -102,24 +104,22 @@ export default function EditProductPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 md:gap-4">
         <Button variant="ghost" size="icon" asChild>
           <Link href="/admin/products">
-            <ArrowLeft className="h-4 w-4" />
-            <span className="sr-only">Back to products</span>
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">{t('backToProducts')}</span>
           </Link>
         </Button>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Edit Product</h1>
-          <p className="text-muted-foreground">
-            Update &quot;{product?.name}&quot;
-          </p>
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight md:text-2xl">{t('editTitle')}</h1>
+          <p className="truncate text-muted-foreground">{t('editSubtitle', { name: product?.name ?? '' })}</p>
         </div>
       </div>
 
       {/* Form */}
       {product && (
-        <div className="rounded-lg border bg-card p-6">
+        <div className="rounded-lg border bg-card p-4 shadow-card md:p-6">
           <ProductForm
             initialData={product}
             onSubmit={handleSubmit}

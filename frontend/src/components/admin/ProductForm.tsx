@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,6 +16,7 @@ import {
 } from '@/components/ui/select';
 import { ImageUpload } from './ImageUpload';
 import { adminApi } from '@/lib/api';
+import adminMessages from '../../../messages/en/admin.json';
 import { paiseToRupees, rupeesToPaise } from '@/lib/utils';
 import type { Product, Category, CreateProductInput, UpdateProductInput } from '@/types';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
@@ -89,13 +91,20 @@ function attributesFromRows(rows: AttributeRow[]): Record<string, unknown> {
     ]));
 }
 
-function validateAttributeRows(rows: AttributeRow[]): string | undefined {
+// The texts of the form's validation messages are looked up by these keys.
+export type ProductFormErrorKey = keyof typeof adminMessages.AdminProducts.form.errors;
+export type ProductFormErrorText = (key: ProductFormErrorKey) => string;
+
+// Callers without a translator, such as unit tests of the rules, get the English texts.
+const englishErrorText: ProductFormErrorText = (key) => adminMessages.AdminProducts.form.errors[key];
+
+function validateAttributeRows(rows: AttributeRow[], text: ProductFormErrorText): string | undefined {
   if (rows.some((row) => !row.key.trim() && row.value.trim())) {
-    return 'Enter a name for each attribute';
+    return text('attributeNameMissing');
   }
   const keys = rows.map((row) => row.key.trim()).filter(Boolean);
   if (new Set(keys).size !== keys.length) {
-    return 'Attribute names must be unique';
+    return text('attributeNameDuplicate');
   }
   return undefined;
 }
@@ -121,47 +130,48 @@ function parseAttributes(value: string): Record<string, unknown> | undefined {
   return parsed as Record<string, unknown>;
 }
 
-export function validateProductFormData(formData: ProductFormData): ProductFormErrors {
+export function validateProductFormData(
+  formData: ProductFormData,
+  text: ProductFormErrorText = englishErrorText,
+): ProductFormErrors {
   const errors: ProductFormErrors = {};
 
   if (!formData.name.trim()) {
-    errors.name = 'Name is required';
+    errors.name = text('nameRequired');
   }
 
   if (formData.slug.trim() && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(formData.slug)) {
-    errors.slug = 'Slug can only contain lowercase letters, numbers, and hyphens';
+    errors.slug = text('slugInvalid');
   }
 
   const price = Number.parseFloat(formData.price);
   if (!formData.price || !Number.isFinite(price) || price <= 0) {
-    errors.price = price === 0
-      ? 'Price must be greater than zero'
-      : 'Valid price is required';
+    errors.price = price === 0 ? text('priceZero') : text('priceInvalid');
   }
 
   if (formData.compare_price) {
     const comparePrice = Number.parseFloat(formData.compare_price);
     if (!Number.isFinite(comparePrice) || comparePrice < 0) {
-      errors.compare_price = 'Enter a valid compare price';
+      errors.compare_price = text('comparePriceInvalid');
     } else if (comparePrice !== 0 && Number.isFinite(price) && comparePrice < price) {
-      errors.compare_price = 'Compare price must be at least the selling price';
+      errors.compare_price = text('comparePriceLow');
     }
   }
 
   const stock = parseInt(formData.stock, 10);
   if (formData.stock === '' || isNaN(stock) || stock < 0) {
-    errors.stock = 'Valid stock quantity is required';
+    errors.stock = text('stockInvalid');
   }
 
   const lowStockThreshold = Number(formData.low_stock_threshold);
   if (!formData.low_stock_threshold || !Number.isInteger(lowStockThreshold) || lowStockThreshold < 1) {
-    errors.low_stock_threshold = 'Low-stock threshold must be at least 1';
+    errors.low_stock_threshold = text('lowStockInvalid');
   }
 
   try {
     parseAttributes(formData.attributes);
   } catch {
-    errors.attributes = 'Attributes must be a valid JSON object';
+    errors.attributes = text('attributesInvalid');
   }
 
   return errors;
@@ -182,6 +192,7 @@ export function ProductForm({
   isLoading = false,
   submitError,
 }: ProductFormProps) {
+  const t = useTranslations('AdminProducts.form');
   const router = useRouter();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
@@ -217,14 +228,14 @@ export function ProductForm({
       if (response.success && response.data) {
         setCategories(response.data);
       } else {
-        setCategoryError(response.error?.message || 'Failed to load categories');
+        setCategoryError(response.error?.message || t('loadCategoriesFailed'));
       }
     } catch (error) {
-      setCategoryError(error instanceof Error ? error.message : 'Failed to load categories');
+      setCategoryError(error instanceof Error ? error.message : t('loadCategoriesFailed'));
     } finally {
       setLoadingCategories(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void fetchCategories();
@@ -294,12 +305,13 @@ export function ProductForm({
   }, []);
 
   const validateForm = useCallback((): boolean => {
-    const newErrors = validateProductFormData(formData);
-    const attributesError = validateAttributeRows(attributeRows);
+    const errorText: ProductFormErrorText = (key) => t(`errors.${key}`);
+    const newErrors = validateProductFormData(formData, errorText);
+    const attributesError = validateAttributeRows(attributeRows, errorText);
     if (attributesError) newErrors.attributes = attributesError;
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [attributeRows, formData]);
+  }, [attributeRows, formData, t]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -334,19 +346,19 @@ export function ProductForm({
     <form onSubmit={handleSubmit} className="space-y-8">
       {/* Basic Information */}
       <div className="space-y-4">
-        <h3 className="text-lg font-medium">Basic Information</h3>
+        <h3 className="text-lg font-medium">{t('basic')}</h3>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="name">
-              Name <span className="text-destructive">*</span>
+              {t('name')} <span className="text-destructive">*</span>
             </Label>
             <Input
               id="name"
               name="name"
               value={formData.name}
               onChange={handleInputChange}
-              placeholder="Product name"
+              placeholder={t('namePlaceholder')}
               disabled={isLoading}
               aria-invalid={!!errors.name}
             />
@@ -356,13 +368,13 @@ export function ProductForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="slug">Product URL (optional)</Label>
+            <Label htmlFor="slug">{t('slug')}</Label>
             <Input
               id="slug"
               name="slug"
               value={formData.slug}
               onChange={handleSlugChange}
-              placeholder="product-slug"
+              placeholder={t('slugPlaceholder')}
               disabled={isLoading}
               aria-invalid={!!errors.slug}
             />
@@ -370,30 +382,26 @@ export function ProductForm({
               <p className="text-sm text-destructive">{errors.slug}</p>
             )}
             <p className="text-xs text-muted-foreground">
-              {initialData
-                ? 'Kept stable when the name changes. Leave blank to keep the current URL.'
-                : 'Generated from the name when possible. Leave blank to assign a safe URL automatically.'}
+              {initialData ? t('slugHintEdit') : t('slugHintNew')}
             </p>
           </div>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="description">Description</Label>
+          <Label htmlFor="description">{t('description')}</Label>
           <Textarea
             id="description"
             name="description"
             value={formData.description}
             onChange={handleInputChange}
-            placeholder="Product description"
+            placeholder={t('descriptionPlaceholder')}
             rows={4}
             disabled={isLoading}
           />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="category_id">
-            Category (optional)
-          </Label>
+          <Label htmlFor="category_id">{t('category')}</Label>
           <Select
             value={formData.category_id || 'no-category'}
             onValueChange={(value) => handleSelectChange(
@@ -404,20 +412,20 @@ export function ProductForm({
           >
             <SelectTrigger
               id="category_id"
-              className="w-full"
+              className="h-11! w-full"
               aria-invalid={!!errors.category_id}
             >
-              <SelectValue placeholder="Select a category" />
+              <SelectValue placeholder={t('categoryPlaceholder')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="no-category">No category</SelectItem>
+              <SelectItem value="no-category">{t('noCategory')}</SelectItem>
               {loadingCategories ? (
                 <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                  Loading categories...
+                  {t('loadingCategories')}
                 </div>
               ) : categories.length === 0 ? (
                 <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                  No categories available
+                  {t('noCategories')}
                 </div>
               ) : (
                 categories.map((category) => (
@@ -432,10 +440,10 @@ export function ProductForm({
             <p className="text-sm text-destructive">{errors.category_id}</p>
           )}
           {categoryError && (
-            <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
+            <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
               <span>{categoryError}</span>
-              <Button type="button" variant="outline" size="sm" onClick={() => void fetchCategories()}>
-                Retry categories
+              <Button type="button" variant="outline" onClick={() => void fetchCategories()}>
+                {t('retryCategories')}
               </Button>
             </div>
           )}
@@ -444,12 +452,12 @@ export function ProductForm({
 
       {/* Pricing */}
       <div className="space-y-4">
-        <h3 className="text-lg font-medium">Pricing</h3>
+        <h3 className="text-lg font-medium">{t('pricing')}</h3>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="price">
-              Price <span className="text-destructive">*</span>
+              {t('price')} <span className="text-destructive">*</span>
             </Label>
             <Input
               id="price"
@@ -459,7 +467,7 @@ export function ProductForm({
               min="0.01"
               value={formData.price}
               onChange={handleInputChange}
-              placeholder="0.00"
+              placeholder={t('moneyPlaceholder')}
               disabled={isLoading}
               aria-invalid={!!errors.price}
             />
@@ -467,12 +475,12 @@ export function ProductForm({
               <p className="text-sm text-destructive">{errors.price}</p>
             )}
             <p className="text-xs text-muted-foreground">
-              Enter the price in rupees.
+              {t('priceHint')}
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="compare_price">Compare Price (Original)</Label>
+            <Label htmlFor="compare_price">{t('comparePrice')}</Label>
             <Input
               id="compare_price"
               name="compare_price"
@@ -481,7 +489,7 @@ export function ProductForm({
               min="0"
               value={formData.compare_price}
               onChange={handleInputChange}
-              placeholder="0.00"
+              placeholder={t('moneyPlaceholder')}
               disabled={isLoading}
               aria-invalid={!!errors.compare_price}
             />
@@ -489,7 +497,7 @@ export function ProductForm({
               <p className="text-sm text-destructive">{errors.compare_price}</p>
             )}
             <p className="text-xs text-muted-foreground">
-              Original rupee price to show discount
+              {t('comparePriceHint')}
             </p>
           </div>
         </div>
@@ -497,12 +505,12 @@ export function ProductForm({
 
       {/* Inventory */}
       <div className="space-y-4">
-        <h3 className="text-lg font-medium">Inventory</h3>
+        <h3 className="text-lg font-medium">{t('inventory')}</h3>
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-2">
             <Label htmlFor="stock">
-              Stock <span className="text-destructive">*</span>
+              {t('stock')} <span className="text-destructive">*</span>
             </Label>
             <Input
               id="stock"
@@ -511,7 +519,7 @@ export function ProductForm({
               min="0"
               value={formData.stock}
               onChange={handleInputChange}
-              placeholder="0"
+              placeholder={t('stockPlaceholder')}
               disabled={isLoading}
               aria-invalid={!!errors.stock}
             />
@@ -521,7 +529,7 @@ export function ProductForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="low_stock_threshold">Low Stock Alert</Label>
+            <Label htmlFor="low_stock_threshold">{t('lowStock')}</Label>
             <Input
               id="low_stock_threshold"
               name="low_stock_threshold"
@@ -529,7 +537,7 @@ export function ProductForm({
               min="1"
               value={formData.low_stock_threshold}
               onChange={handleInputChange}
-              placeholder="5"
+              placeholder={t('lowStockPlaceholder')}
               disabled={isLoading}
               aria-invalid={!!errors.low_stock_threshold}
             />
@@ -537,50 +545,50 @@ export function ProductForm({
               <p className="text-sm text-destructive">{errors.low_stock_threshold}</p>
             )}
             <p className="text-xs text-muted-foreground">
-              Alert when stock is at or below this number
+              {t('lowStockHint')}
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="sku">SKU</Label>
+            <Label htmlFor="sku">{t('sku')}</Label>
             <Input
               id="sku"
               name="sku"
               value={formData.sku}
               onChange={handleInputChange}
-              placeholder="SKU-001"
+              placeholder={t('skuPlaceholder')}
               disabled={isLoading}
             />
           </div>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex min-h-11 items-center gap-3">
           <input
             type="checkbox"
             id="hide_when_out_of_stock"
             name="hide_when_out_of_stock"
             checked={formData.hide_when_out_of_stock}
             onChange={handleInputChange}
-            className="h-4 w-4 rounded border-input"
+            className="size-5 rounded border-input"
             disabled={isLoading}
           />
-          <Label htmlFor="hide_when_out_of_stock" className="font-normal">
-            Hide product when out of stock
+          <Label htmlFor="hide_when_out_of_stock" className="min-h-11 flex-1 font-normal">
+            {t('hideOutOfStock')}
           </Label>
         </div>
       </div>
 
       {/* Attributes */}
       <div className="space-y-4">
-        <h3 className="text-lg font-medium">Product Details</h3>
+        <h3 className="text-lg font-medium">{t('details')}</h3>
 
         <div className="space-y-3">
-          <Label>Attributes</Label>
+          <Label>{t('attributes')}</Label>
           {attributeRows.map((attribute, index) => (
             <div key={attribute.id} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
               <div>
                 <Label htmlFor={`attribute-key-${attribute.id}`} className="sr-only">
-                  Attribute name {index + 1}
+                  {t('attributeName', { number: index + 1 })}
                 </Label>
                 <Input
                   id={`attribute-key-${attribute.id}`}
@@ -592,13 +600,13 @@ export function ProductForm({
                     )));
                     setErrors((current) => ({ ...current, attributes: undefined }));
                   }}
-                  placeholder="Name (for example, Warranty)"
+                  placeholder={t('attributeNamePlaceholder')}
                   disabled={isLoading}
                 />
               </div>
               <div>
                 <Label htmlFor={`attribute-value-${attribute.id}`} className="sr-only">
-                  Attribute value {index + 1}
+                  {t('attributeValue', { number: index + 1 })}
                 </Label>
                 <Input
                   id={`attribute-value-${attribute.id}`}
@@ -610,7 +618,7 @@ export function ProductForm({
                     )));
                     setErrors((current) => ({ ...current, attributes: undefined }));
                   }}
-                  placeholder="Value (for example, 1 year)"
+                  placeholder={t('attributeValuePlaceholder')}
                   disabled={isLoading}
                 />
               </div>
@@ -618,39 +626,38 @@ export function ProductForm({
                 type="button"
                 variant="outline"
                 size="icon"
-                aria-label={`Remove attribute ${index + 1}`}
+                aria-label={t('removeAttribute', { number: index + 1 })}
                 onClick={() => setAttributeRows((rows) => rows.filter((row) => row.id !== attribute.id))}
                 disabled={isLoading}
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           ))}
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={() => setAttributeRows((rows) => [
               ...rows,
               { id: `new-${Date.now()}-${rows.length}`, key: '', value: '' },
             ])}
             disabled={isLoading}
           >
-            <Plus className="mr-2 h-4 w-4" />
-            Add attribute
+            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t('addAttribute')}
           </Button>
           {errors.attributes && (
             <p className="text-sm text-destructive">{errors.attributes}</p>
           )}
           <p className="text-xs text-muted-foreground">
-            Add warranty, material, size, or other customer-visible details.
+            {t('attributesHint')}
           </p>
         </div>
       </div>
 
       {/* Images */}
       <div className="space-y-4">
-        <h3 className="text-lg font-medium">Images</h3>
+        <h3 className="text-lg font-medium">{t('images')}</h3>
         <ImageUpload
           value={formData.images}
           onChange={handleImagesChange}
@@ -665,10 +672,10 @@ export function ProductForm({
 
       {/* Status */}
       <div className="space-y-4">
-        <h3 className="text-lg font-medium">Status</h3>
+        <h3 className="text-lg font-medium">{t('status')}</h3>
 
         <div className="space-y-2">
-          <Label htmlFor="status">Product Status</Label>
+          <Label htmlFor="status">{t('productStatus')}</Label>
           <Select
             value={formData.is_active ? 'active' : 'draft'}
             onValueChange={(value) =>
@@ -679,16 +686,16 @@ export function ProductForm({
             }
             disabled={isLoading}
           >
-            <SelectTrigger id="status" className="w-full sm:w-[200px]">
+            <SelectTrigger id="status" className="h-11! w-full sm:w-[200px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="draft">Draft</SelectItem>
+              <SelectItem value="active">{t('statusActive')}</SelectItem>
+              <SelectItem value="draft">{t('statusDraft')}</SelectItem>
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">
-            Draft products are not visible to customers
+            {t('statusHint')}
           </p>
         </div>
       </div>
@@ -706,11 +713,11 @@ export function ProductForm({
           onClick={() => router.back()}
           disabled={isLoading}
         >
-          Cancel
+          {t('cancel')}
         </Button>
         <Button type="submit" disabled={isLoading || isUploading}>
-          {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isUploading ? 'Waiting for photos...' : initialData ? 'Update Product' : 'Create Product'}
+          {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+          {isUploading ? t('waitingPhotos') : initialData ? t('update') : t('create')}
         </Button>
       </div>
     </form>

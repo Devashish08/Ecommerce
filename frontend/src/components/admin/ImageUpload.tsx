@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
-import Image from 'next/image';
+import { useTranslations } from 'next-intl';
 import { Upload, X, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { SafeImage } from '@/components/common/SafeImage';
 import { adminApi } from '@/lib/api';
 import { cn, safeImageUrl } from '@/lib/utils';
 
@@ -24,7 +25,13 @@ const maxUploadSize = 5 * 1024 * 1024;
 const acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const heicTypes = ['image/heic', 'image/heif'];
 
-async function prepareImage(file: File): Promise<File> {
+interface PrepareText {
+  heicUnreadable: string;
+  resizeFailed: string;
+  stillTooLarge: string;
+}
+
+async function prepareImage(file: File, text: PrepareText): Promise<File> {
   const isHeic = heicTypes.includes(file.type);
   if (!isHeic && file.size <= maxUploadSize) {
     return file;
@@ -35,9 +42,9 @@ async function prepareImage(file: File): Promise<File> {
     bitmap = await createImageBitmap(file);
   } catch {
     if (isHeic) {
-      throw new Error('This HEIC photo could not be read. Convert it to JPEG or choose another photo.');
+      throw new Error(text.heicUnreadable);
     }
-    throw new Error('This photo could not be resized. Try another JPEG, PNG, or WebP image.');
+    throw new Error(text.resizeFailed);
   }
 
   try {
@@ -49,17 +56,17 @@ async function prepareImage(file: File): Promise<File> {
     canvas.height = height;
     const context = canvas.getContext('2d');
     if (!context) {
-      throw new Error('This photo could not be resized. Try another JPEG, PNG, or WebP image.');
+      throw new Error(text.resizeFailed);
     }
     context.drawImage(bitmap, 0, 0, width, height);
     const blob = await new Promise<Blob | null>((resolve) => {
       canvas.toBlob(resolve, 'image/jpeg', 0.8);
     });
     if (!blob) {
-      throw new Error('This photo could not be resized. Try another JPEG, PNG, or WebP image.');
+      throw new Error(text.resizeFailed);
     }
     if (blob.size > maxUploadSize) {
-      throw new Error('This photo is still too large after resizing. Try a lower-resolution photo.');
+      throw new Error(text.stillTooLarge);
     }
     const baseName = file.name.replace(/\.[^.]+$/, '') || 'photo';
     return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' });
@@ -75,6 +82,7 @@ export function ImageUpload({
   max = 5,
   disabled = false,
 }: ImageUploadProps) {
+  const t = useTranslations('AdminImageUpload');
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [errors, setErrors] = useState<UploadError[]>([]);
@@ -95,7 +103,7 @@ export function ImageUpload({
       setErrors([]);
       const remainingSlots = max - latestValueRef.current.length;
       if (remainingSlots <= 0) {
-        setErrors([{ fileName: files[0].name, message: `Maximum ${max} images allowed` }]);
+        setErrors([{ fileName: files[0].name, message: t('maxImages', { max }) }]);
         if (inputRef.current) inputRef.current.value = '';
         return;
       }
@@ -110,22 +118,26 @@ export function ImageUpload({
       try {
         for (const file of selectedFiles) {
           if (latestValueRef.current.length >= max) {
-            uploadErrors.push({ fileName: file.name, message: `Maximum ${max} images allowed` });
+            uploadErrors.push({ fileName: file.name, message: t('maxImages', { max }) });
             continue;
           }
           if (![...acceptedTypes, ...heicTypes].includes(file.type)) {
             uploadErrors.push({
               fileName: file.name,
-              message: 'Only JPEG, PNG, and WebP images are allowed',
+              message: t('onlyTypes'),
             });
             continue;
           }
 
           try {
-            const prepared = await prepareImage(file);
+            const prepared = await prepareImage(file, {
+              heicUnreadable: t('heicUnreadable'),
+              resizeFailed: t('resizeFailed'),
+              stillTooLarge: t('stillTooLarge'),
+            });
             const response = await adminApi.uploadImage(prepared);
             if (!response.success || !response.data) {
-              throw new Error(response.error?.message || 'Upload failed');
+              throw new Error(response.error?.message || t('uploadFailed'));
             }
             const nextValue = [...latestValueRef.current, response.data.url];
             latestValueRef.current = nextValue;
@@ -133,7 +145,7 @@ export function ImageUpload({
           } catch (err) {
             uploadErrors.push({
               fileName: file.name,
-              message: err instanceof Error ? err.message : 'Failed to upload image',
+              message: err instanceof Error ? err.message : t('uploadFailedGeneric'),
             });
           }
         }
@@ -147,7 +159,7 @@ export function ImageUpload({
         }
       }
     },
-    [onChange, onUploadingChange, max, disabled]
+    [onChange, onUploadingChange, max, disabled, t]
   );
 
   const handleRemove = useCallback(
@@ -224,16 +236,16 @@ export function ImageUpload({
           {isUploading ? (
             <>
               <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
-              <p className="mt-2 text-sm text-muted-foreground">Uploading...</p>
+              <p className="mt-2 text-sm text-muted-foreground">{t('uploading')}</p>
             </>
           ) : (
             <>
               <Upload className="h-10 w-10 text-muted-foreground" />
               <p className="mt-2 text-sm text-muted-foreground">
-                Drag and drop images here, or click to select
+                {t('dropHint')}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                JPG, PNG, WebP or HEIC. Large photos are resized (max {max} images)
+                {t('formatsHint', { max })}
               </p>
             </>
           )}
@@ -259,31 +271,25 @@ export function ImageUpload({
               key={url}
               className="group relative aspect-square rounded-lg border overflow-hidden bg-muted"
             >
-              <Image
-                src={safeImageUrl(url)}
-                alt={`Product image ${index + 1}`}
-                fill
-                className="object-cover"
-                sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 20vw"
-              />
+              <SafeImage src={safeImageUrl(url)} alt={t('productImage', { number: index + 1 })} />
               {!disabled && (
                 <Button
                   type="button"
                   variant="destructive"
-                  size="icon-xs"
+                  size="icon"
                   className="absolute top-1 right-1"
-                  aria-label={`Remove product image ${index + 1}`}
+                  aria-label={t('removeImage', { number: index + 1 })}
                   onClick={(e) => {
                     e.stopPropagation();
                     handleRemove(index);
                   }}
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
               {index === 0 && (
                 <span className="absolute bottom-1 left-1 rounded bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
-                  Main
+                  {t('main')}
                 </span>
               )}
             </div>
@@ -293,7 +299,7 @@ export function ImageUpload({
 
       {/* Image count */}
       <p className="text-xs text-muted-foreground">
-        {value.length} of {max} images uploaded
+        {t('count', { count: value.length, max })}
       </p>
     </div>
   );

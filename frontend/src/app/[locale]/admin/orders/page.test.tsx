@@ -50,6 +50,18 @@ describe('admin orders', () => {
     expect(screen.getByText('3 items')).toBeTruthy();
   });
 
+  it('offers not collected for an unpaid order that waits for pickup, and not for a paid one', async () => {
+    vi.mocked(adminApi.getOrders).mockResolvedValue(response(1, { ...order, status: 'ready' }));
+    await showOrders();
+    expect(screen.getByRole('button', { name: 'Mark not collected' })).toBeTruthy();
+    cleanup();
+
+    vi.mocked(adminApi.getOrders).mockResolvedValue(response(1, { ...order, status: 'ready', payment_status: 'paid' }));
+    await showOrders();
+    expect(screen.getByText('ORDER-1', { exact: false })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Mark not collected' })).toBeNull();
+  });
+
   it('shows order dates in IST to match the date filters', async () => {
     vi.mocked(adminApi.getOrders).mockResolvedValue(response());
     await showOrders();

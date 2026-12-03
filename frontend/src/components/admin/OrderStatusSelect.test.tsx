@@ -101,6 +101,23 @@ describe('order status actions', () => {
     expect(screen.queryByRole('button', { name: 'Mark not collected' })).toBeNull();
   });
 
+  it.each([
+    ['pickup', 'ready'],
+    ['delivery', 'out_for_delivery'],
+  ] as [DeliveryMethod, OrderStatus][])('does not offer not collected for a paid %s order that is %s', (method, status) => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    render(<OrderStatusSelect orderId="order-1" currentStatus={status} deliveryMethod={method} paymentStatus="paid" />);
+    expect(screen.queryByRole('button', { name: 'Mark not collected' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+    expect(screen.queryByRole('option', { name: 'Not collected' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'Delivered' })).toBeTruthy();
+  });
+
+  it('still offers not collected for an order that is not paid yet', () => {
+    render(<OrderStatusSelect orderId="order-1" currentStatus="ready" deliveryMethod="pickup" paymentStatus="pending" />);
+    expect(screen.getByRole('button', { name: 'Mark not collected' })).toBeTruthy();
+  });
+
   it('offers no action for a not collected order', () => {
     render(<OrderStatusSelect orderId="order-1" currentStatus="not_collected" deliveryMethod="pickup" />);
     expect(screen.queryByRole('button')).toBeNull();
