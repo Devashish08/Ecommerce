@@ -1,0 +1,25 @@
+{
+  "Storefront": {
+    "cartBar": {
+      "summary": "{count, plural, one {# item} other {# items}} · {total}",
+      "view": "View cart"
+    },
+    "product": {
+      "add": "Add",
+      "soldOut": "Sold Out",
+      "addFailed": "Failed to add to cart",
+      "decrease": "Decrease quantity of {name}",
+      "increase": "Increase quantity of {name}",
+      "inCart": "{count} in cart",
+      "off": "{percent}% off"
+    },
+    "search": {
+      "label": "Search products",
+      "placeholder": "Search products..."
+    },
+    "paused": {
+      "title": "Orders are paused",
+      "default": "This shop is not taking orders right now."
+    }
+  }
+}

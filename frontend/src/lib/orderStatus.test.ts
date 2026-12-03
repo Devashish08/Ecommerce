@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import en from '../../messages/en.json';
+import { en } from '@/i18n/messages';
 import {
   canMarkNotCollected,
   getOrderStatusSteps,

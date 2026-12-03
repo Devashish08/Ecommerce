@@ -1,0 +1,25 @@
+{
+  "Storefront": {
+    "cartBar": {
+      "summary": "{count, plural, one {# चीज़} other {# चीज़ें}} · {total}",
+      "view": "कार्ट देखें"
+    },
+    "product": {
+      "add": "जोड़ें",
+      "soldOut": "खत्म",
+      "addFailed": "कार्ट में नहीं जुड़ा",
+      "decrease": "{name} की मात्रा घटाएँ",
+      "increase": "{name} की मात्रा बढ़ाएँ",
+      "inCart": "कार्ट में {count}",
+      "off": "{percent}% छूट"
+    },
+    "search": {
+      "label": "सामान खोजें",
+      "placeholder": "सामान खोजें..."
+    },
+    "paused": {
+      "title": "ऑर्डर अभी बंद हैं",
+      "default": "यह दुकान अभी ऑर्डर नहीं ले रही है।"
+    }
+  }
+}

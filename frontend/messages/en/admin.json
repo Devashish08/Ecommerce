@@ -1,0 +1,30 @@
+{
+  "AdminSettings": {
+    "orders": {
+      "title": "Orders",
+      "description": "Stop new orders for some time. Customers can still look at your shop.",
+      "pauseLabel": "Pause new orders",
+      "pauseHint": "While this is on, customers cannot place an order.",
+      "messageLabel": "Message for customers",
+      "messagePlaceholder": "e.g. Back on Monday"
+    },
+    "upi": {
+      "title": "UPI payment",
+      "description": "Customers can pay your UPI ID after they place an order. You mark the order paid when the money arrives.",
+      "idLabel": "UPI ID",
+      "idPlaceholder": "name@bank",
+      "idInvalid": "Enter a UPI ID like name@bank, with small letters, numbers, dots, dashes or underscores.",
+      "payeeLabel": "Payee name",
+      "payeeHint": "Customers see this name in their UPI app."
+    }
+  },
+  "AdminProducts": {
+    "stock": {
+      "decrease": "Decrease stock of {name}",
+      "increase": "Increase stock of {name}",
+      "soldOut": "Mark sold out",
+      "failed": "Could not change the stock. Try again.",
+      "inStock": "In stock"
+    }
+  }
+}

@@ -59,7 +59,7 @@ vi.mock('@/i18n/navigation', async () => {
 // provider around every render, so tests keep asserting the shipped wording.
 vi.mock('next-intl', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next-intl')>();
-  const messages = (await import('../../messages/en.json')).default;
+  const { en: messages } = await import('@/i18n/messages');
   const timeZone = 'Asia/Kolkata';
   const translators = new Map<string, unknown>();
   const formatter = actual.createFormatter({ locale: 'en', timeZone });

@@ -87,29 +87,6 @@
     "message": "This shop or page does not exist, or it is no longer available.",
     "home": "See all shops"
   },
-  "Storefront": {
-    "cartBar": {
-      "summary": "{count, plural, one {# item} other {# items}} · {total}",
-      "view": "View cart"
-    },
-    "product": {
-      "add": "Add",
-      "soldOut": "Sold Out",
-      "addFailed": "Failed to add to cart",
-      "decrease": "Decrease quantity of {name}",
-      "increase": "Increase quantity of {name}",
-      "inCart": "{count} in cart",
-      "off": "{percent}% off"
-    },
-    "search": {
-      "label": "Search products",
-      "placeholder": "Search products..."
-    },
-    "paused": {
-      "title": "Orders are paused",
-      "default": "This shop is not taking orders right now."
-    }
-  },
   "Payment": {
     "method": {
       "cod": "Cash on Delivery",
@@ -131,34 +108,6 @@
       "copied": "UPI ID copied",
       "copyFailed": "Could not copy. Select the UPI ID and copy it.",
       "confirmNote": "The shop confirms your payment after it receives the money."
-    }
-  },
-  "AdminSettings": {
-    "orders": {
-      "title": "Orders",
-      "description": "Stop new orders for some time. Customers can still look at your shop.",
-      "pauseLabel": "Pause new orders",
-      "pauseHint": "While this is on, customers cannot place an order.",
-      "messageLabel": "Message for customers",
-      "messagePlaceholder": "e.g. Back on Monday"
-    },
-    "upi": {
-      "title": "UPI payment",
-      "description": "Customers can pay your UPI ID after they place an order. You mark the order paid when the money arrives.",
-      "idLabel": "UPI ID",
-      "idPlaceholder": "name@bank",
-      "idInvalid": "Enter a UPI ID like name@bank, with small letters, numbers, dots, dashes or underscores.",
-      "payeeLabel": "Payee name",
-      "payeeHint": "Customers see this name in their UPI app."
-    }
-  },
-  "AdminProducts": {
-    "stock": {
-      "decrease": "Decrease stock of {name}",
-      "increase": "Increase stock of {name}",
-      "soldOut": "Mark sold out",
-      "failed": "Could not change the stock. Try again.",
-      "inStock": "In stock"
     }
   }
 }

@@ -1,0 +1,25 @@
+{
+  "Storefront": {
+    "cartBar": {
+      "summary": "{count, plural, one {# ವಸ್ತು} other {# ವಸ್ತುಗಳು}} · {total}",
+      "view": "ಕಾರ್ಟ್ ನೋಡಿ"
+    },
+    "product": {
+      "add": "ಸೇರಿಸಿ",
+      "soldOut": "ಮುಗಿದಿದೆ",
+      "addFailed": "ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಲಿಲ್ಲ",
+      "decrease": "{name} ಪ್ರಮಾಣ ಕಡಿಮೆ ಮಾಡಿ",
+      "increase": "{name} ಪ್ರಮಾಣ ಹೆಚ್ಚಿಸಿ",
+      "inCart": "ಕಾರ್ಟ್‌ನಲ್ಲಿ {count}",
+      "off": "{percent}% ರಿಯಾಯಿತಿ"
+    },
+    "search": {
+      "label": "ವಸ್ತುಗಳನ್ನು ಹುಡುಕಿ",
+      "placeholder": "ವಸ್ತುಗಳನ್ನು ಹುಡುಕಿ..."
+    },
+    "paused": {
+      "title": "ಆರ್ಡರ್ ಈಗ ನಿಲ್ಲಿಸಲಾಗಿದೆ",
+      "default": "ಈ ಅಂಗಡಿ ಈಗ ಆರ್ಡರ್ ತೆಗೆದುಕೊಳ್ಳುತ್ತಿಲ್ಲ."
+    }
+  }
+}
