@@ -142,7 +142,7 @@ export default function CartPage({ params }: CartPageProps) {
             return (
               <li key={item.id || item.product.id} className="flex gap-3 p-3 md:gap-4 md:p-4">
                 <Link href={productHref} className="block h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted md:h-28 md:w-28">
-                  <SafeImage src={safeImageUrl(item.product.images?.[0], '')} alt={item.product.name} />
+                  <SafeImage src={safeImageUrl(item.product.images?.[0], '')} alt={item.product.name} width={96} />
                 </Link>
 
                 <div className="flex min-w-0 flex-1 flex-col gap-2">

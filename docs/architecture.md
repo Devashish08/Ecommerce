@@ -158,6 +158,9 @@ client store's refreshed copy once it exists.
   of statuses. `components/order/OrderStatusBadge.tsx` and
   `components/admin/OrderStatusSelect.tsx` are the only status UI.
 - Dates are shown in Indian time on every device (`lib/utils.ts`).
+- Pictures go through `components/common/SafeImage.tsx`: a placeholder when a
+  picture is missing or does not load, lazy loading, and for Cloudinary uploads
+  a `srcset` with a copy at the shown width (`lib/imageUrl.ts`).
 - Colours, radii and shadows are tokens in `app/globals.css`. A shop theme
   changes the brand hue only, so text contrast stays the same.
 - The storefront is built for phones first: 44 px controls, one always-visible

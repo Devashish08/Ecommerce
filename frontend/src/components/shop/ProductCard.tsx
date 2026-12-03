@@ -62,6 +62,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
       <div className="relative aspect-square overflow-hidden bg-muted">
         <Link href={productHref}>
           <SafeImage
+            width={320}
             src={safeImageUrl(product.images?.[0], '')}
             alt={product.name}
             className="transition-transform duration-300 group-hover:scale-105"

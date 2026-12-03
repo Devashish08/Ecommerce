@@ -192,7 +192,7 @@ export function ProductView({ params, initialProduct, initialRelatedProducts }: 
         <div className="space-y-4">
           {/* Main Image */}
           <div className="relative aspect-square overflow-hidden rounded-2xl bg-muted">
-            <SafeImage key={selectedImageIndex} src={images[selectedImageIndex]} alt={product.name} eager />
+            <SafeImage key={selectedImageIndex} src={images[selectedImageIndex]} alt={product.name} eager width={640} />
 
             {/* Navigation Arrows */}
             {images.length > 1 && (
@@ -232,7 +232,7 @@ export function ProductView({ params, initialProduct, initialRelatedProducts }: 
                     selectedImageIndex === index ? 'border-primary' : 'border-transparent'
                   )}
                 >
-                  <SafeImage src={img} alt="" />
+                  <SafeImage src={img} alt="" width={96} />
                 </button>
               ))}
             </div>

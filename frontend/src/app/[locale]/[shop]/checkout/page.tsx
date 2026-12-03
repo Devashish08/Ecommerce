@@ -917,7 +917,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                 {cartItems.map((item) => (
                   <div key={item.product.id} data-cart-item={item.product.id} className="flex gap-3">
                     <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-muted">
-                      <SafeImage src={safeImageUrl(item.product.images?.[0], '')} alt={item.product.name} />
+                      <SafeImage src={safeImageUrl(item.product.images?.[0], '')} alt={item.product.name} width={96} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm truncate">{item.product.name}</p>

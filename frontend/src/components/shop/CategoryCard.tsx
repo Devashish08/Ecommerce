@@ -19,7 +19,7 @@ export function CategoryCard({ category, shopSlug }: CategoryCardProps) {
     >
       <span className="block h-20 w-20 overflow-hidden rounded-full border bg-muted shadow-card transition-shadow group-hover:shadow-raised sm:h-24 sm:w-24">
         {imageUrl ? (
-          <SafeImage src={imageUrl} alt={category.name} />
+          <SafeImage src={imageUrl} alt={category.name} width={96} />
         ) : (
           <span className="flex h-full w-full items-center justify-center bg-brand-soft text-2xl font-bold text-primary/50">
             {category.name.charAt(0)}

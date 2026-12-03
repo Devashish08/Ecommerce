@@ -343,6 +343,7 @@ export default function AdminProductsPage() {
                       <SafeImage
                         src={safeImageUrl(product.images[0], '')}
                         alt=""
+                        width={96}
                         className="h-16 w-16 rounded bg-muted object-cover md:h-12 md:w-12"
                       />
                     </td>

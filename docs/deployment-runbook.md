@@ -74,11 +74,17 @@ Next.js 16 `proxy.ts` file, so confirm each one on the first preview deployment:
 1. Language routing (`frontend/src/proxy.ts`): `/green-grocery` answers in English,
    `/hi/<shop>` and `/kn/<shop>` answer in Hindi and Kannada, and the language
    switcher sets the `NEXT_LOCALE` cookie and keeps the choice on the next visit.
-2. A shop or product that does not exist answers HTTP 404, not a 200 page.
-3. A shop home page and a product page arrive with their content in the HTML, and a
+2. A shop, category or product that does not exist answers HTTP 404, not a 200 page.
+3. A shop home page, a category page and a product page arrive with their content in the HTML, and a
    change made in the admin area is visible on the storefront within about a minute
    (pages are cached for 60 seconds).
 4. `/health` answers and is not redirected to a language prefix.
+5. Upload one product picture and open the shop on a phone. In the browser's network
+   list the card picture must come from an address that holds
+   `/upload/f_auto,q_auto,c_limit,w_`. This resizing was not tried against a real
+   Cloudinary account. If the account refuses it ("strict transformations"), the page
+   still shows the picture, but in the full size of the upload; then allow
+   transformations in the Cloudinary security settings.
 
 ## Launch verification
 

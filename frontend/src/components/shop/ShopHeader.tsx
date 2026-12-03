@@ -54,7 +54,7 @@ export function ShopHeader() {
           <Link href={`/${shopSlug}`} className="flex min-h-11 min-w-0 flex-1 basis-0 items-center gap-2 md:flex-none">
             {logoUrl ? (
               <span className="block h-9 w-9 shrink-0 overflow-hidden rounded-md border bg-card">
-                <SafeImage src={logoUrl} alt="" eager />
+                <SafeImage src={logoUrl} alt="" eager width={96} />
               </span>
             ) : null}
             <span className="truncate text-lg font-bold md:text-xl">{currentShop?.name || tc('shopFallback')}</span>
