@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import account from '../../messages/en/account.json';
 import admin from '../../messages/en/admin.json';
 import common from '../../messages/en/common.json';
 import storefront from '../../messages/en/storefront.json';
@@ -6,7 +7,7 @@ import { loadMessages } from './messages';
 
 describe('message files', () => {
   it('gives each namespace to exactly one file, so no file can hide a text of another', () => {
-    const names = [common, storefront, admin].flatMap((file) => Object.keys(file));
+    const names = [common, storefront, account, admin].flatMap((file) => Object.keys(file));
     expect(new Set(names).size).toBe(names.length);
   });
 
