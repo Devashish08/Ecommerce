@@ -7,6 +7,7 @@ import { ShopFooter } from '@/components/shop/ShopFooter';
 import { CartBar } from '@/components/shop/CartBar';
 import { ShopProvider } from '@/components/shop/ShopProvider';
 import { routing } from '@/i18n/routing';
+import { shopManifestUrl } from '@/lib/installManifest';
 import { fetchCategories, fetchShop } from '@/lib/serverApi';
 
 interface ShopLayoutProps {
@@ -41,6 +42,8 @@ export async function generateMetadata({ params }: ShopLayoutProps): Promise<Met
     description: location
       ? t('descriptionWithLocation', { name: shopData.name, location })
       : t('description', { name: shopData.name }),
+    // The shop can be put on a phone's home screen as an app of its own.
+    manifest: shopManifestUrl(shopData.slug),
     openGraph: {
       title: shopData.name,
       description: location || t('shortDescription', { name: shopData.name }),

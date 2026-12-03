@@ -86,6 +86,12 @@ Next.js 16 `proxy.ts` file, so confirm each one on the first preview deployment:
    still shows the picture, but in the full size of the upload; then allow
    transformations in the Cloudinary security settings.
 
+6. On an Android phone open a shop in Chrome and choose "Add to Home screen" (or
+   "Install app"). The icon on the home screen must carry the shop's name and open
+   the shop without the browser's address bar. Do the same for `/admin` after a
+   shop administrator signed in. This was checked locally only as far as the
+   manifest files and their links; no phone installed it.
+
 ## Launch verification
 
 After an approved production deployment, export the values listed in the launch evidence template and run:

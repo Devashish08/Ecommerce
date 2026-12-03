@@ -161,6 +161,9 @@ client store's refreshed copy once it exists.
 - Pictures go through `components/common/SafeImage.tsx`: a placeholder when a
   picture is missing or does not load, lazy loading, and for Cloudinary uploads
   a `srcset` with a copy at the shown width (`lib/imageUrl.ts`).
+- The site, each shop and the admin area can be put on a phone's home screen.
+  `app/manifests/[file]/route.ts` answers one web manifest for each
+  (`lib/installManifest.ts`); there is no service worker and no offline mode.
 - Colours, radii and shadows are tokens in `app/globals.css`. A shop theme
   changes the brand hue only, so text contrast stays the same.
 - The storefront is built for phones first: 44 px controls, one always-visible
