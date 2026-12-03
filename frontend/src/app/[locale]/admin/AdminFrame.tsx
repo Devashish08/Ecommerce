@@ -238,7 +238,9 @@ function AdminShell({ shop, sidebarOpen, setSidebarOpen, header, children }: Adm
   }, [pendingOrders, pathname]);
 
   return (
-    <div className="flex h-dvh bg-background">
+    // On paper only the shop name and the page print: the frame gives up its fixed
+    // height and its scroll area, or a long order is cut at the first sheet.
+    <div className="flex h-dvh bg-background print:block print:h-auto">
       {/* Sidebar */}
       <AdminSidebar
         isOpen={sidebarOpen}
@@ -248,29 +250,29 @@ function AdminShell({ shop, sidebarOpen, setSidebarOpen, header, children }: Adm
       />
 
       {/* Main content */}
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 flex-col overflow-hidden print:block print:overflow-visible">
         {/* Header */}
-        <header className="flex h-14 items-center justify-between gap-2 border-b bg-card px-3 md:h-16 md:px-4">
+        <header className="flex h-14 items-center justify-between gap-2 border-b bg-card px-3 md:h-16 md:px-4 print:h-auto print:border-0 print:px-0 print:pb-2">
           <div className="flex min-w-0 items-center gap-2">
-            <p className="truncate text-base font-semibold md:text-lg lg:hidden">{shop?.name || t('fallbackTitle')}</p>
+            <p className="truncate text-base font-semibold md:text-lg lg:hidden print:block">{shop?.name || t('fallbackTitle')}</p>
             {shop && (
               <Link
                 href={`/${shop.slug}`}
-                className="flex h-11 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium text-primary hover:bg-brand-soft"
+                className="flex h-11 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium text-primary hover:bg-brand-soft print:hidden"
               >
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only sm:not-sr-only">{t('viewShop')}</span>
               </Link>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 print:hidden">
             <LanguageSwitcher className="h-10" />
             {header}
           </div>
         </header>
 
         {/* Page content; on a phone it ends above the bottom navigation */}
-        <main className="flex-1 overflow-y-auto p-3 pb-24 md:p-6 lg:pb-6">
+        <main className="flex-1 overflow-y-auto p-3 pb-24 md:p-6 lg:pb-6 print:overflow-visible print:p-0">
           {children}
         </main>
       </div>

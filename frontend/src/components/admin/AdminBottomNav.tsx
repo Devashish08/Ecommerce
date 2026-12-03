@@ -26,7 +26,7 @@ export function AdminBottomNav({ pendingOrders, onMore }: AdminBottomNavProps) {
   const itemClass = 'relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium';
 
   return (
-    <nav aria-label={t('label')} className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav aria-label={t('label')} className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden">
       {TABS.map(({ key, href, icon: Icon }) => {
         const active = isActive(href);
         const badge = key === 'orders' && pendingOrders ? pendingOrders : 0;
