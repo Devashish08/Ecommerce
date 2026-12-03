@@ -82,6 +82,29 @@ it('keeps UPI when the order type changes to delivery, but not pay at store', as
   expect(checked(/Pay by UPI/)).toBe(false);
 });
 
+it('offers cash at the shop counter for pickup and cash at the door for delivery, never both', async () => {
+  stubApi();
+  await openCheckout();
+  expect(checked(/Cash on Delivery/)).toBe(true);
+  expect(screen.queryByRole('radio', { name: /Pay at Store/ })).toBeNull();
+
+  fireEvent.click(radio(/Store Pickup/));
+  expect(checked(/Pay at Store/)).toBe(true);
+  expect(screen.queryByRole('radio', { name: /Cash on Delivery/ })).toBeNull();
+});
+
+it('sends a pickup order with payment method pay_at_store when the customer chooses nothing', async () => {
+  useShopStore.setState({ currentShop: { ...shop, settings: { ...shop.settings, delivery_enabled: false } } });
+  const fetchMock = stubApi();
+  await openCheckout();
+  expect(checked(/Pay at Store/)).toBe(true);
+  fireEvent.click(screen.getByRole('checkbox'));
+  await act(async () => { fireEvent.click(placeOrderButton()); });
+  await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/orders'))).toBe(true));
+  const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/orders'))!;
+  expect(JSON.parse(String(call[1]?.body)).payment_method).toBe('pay_at_store');
+});
+
 it('falls back to cash when the UPI ID disappears from the shop while UPI is chosen', async () => {
   stubApi();
   await openCheckout();

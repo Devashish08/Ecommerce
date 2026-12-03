@@ -59,6 +59,11 @@ function orderOutcomeUnknown(error: ApiError | null | undefined): boolean {
   return error.code === 'NETWORK_ERROR' || (error.status ?? 0) >= 500;
 }
 
+// The way to pay in cash depends on how the order reaches the customer:
+// at the shop counter for pickup, at the door for delivery.
+const cashMethodFor = (orderType: 'pickup' | 'delivery'): PaymentMethod =>
+  orderType === 'pickup' ? 'pay_at_store' : 'cod';
+
 export default function CheckoutPage({ params }: CheckoutPageProps) {
   const { shop: shopSlug } = use(params);
   const router = useRouter();
@@ -81,7 +86,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
 
   // Form state
   const [orderType, setOrderType] = useState<DeliveryMethod>('delivery');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(() => cashMethodFor(orderType));
   const [shippingAddress, setShippingAddress] = useState<CheckoutShippingAddress>(initialShippingAddress);
   const [orderNotes, setOrderNotes] = useState('');
   const [guestName, setGuestName] = useState('');
@@ -121,14 +126,10 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
     }
   }, [checkoutUnavailable, deliveryEnabled, orderType, pickupEnabled]);
 
-  // Reset a payment method that the order type or the shop no longer offers. UPI is open to
-  // pickup and delivery, so it stays when the order type changes; pay at store is for pickup only.
+  // Keep the payment method to what the order type and the shop offer. UPI is open to
+  // pickup and delivery, so it stays when the order type changes.
   useEffect(() => {
-    setPaymentMethod(current => {
-      if (current === 'pay_at_store' && orderType === 'delivery') return 'cod';
-      if (current === 'upi' && !upiAvailable) return 'cod';
-      return current;
-    });
+    setPaymentMethod(current => (current === 'upi' && upiAvailable ? 'upi' : cashMethodFor(orderType)));
   }, [orderType, upiAvailable]);
 
   useEffect(() => {
@@ -813,6 +814,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                 onValueChange={(value) => setPaymentMethod(value as PaymentMethod)}
                 className="grid sm:grid-cols-2 gap-4"
               >
+                {orderType === 'delivery' && (
                 <Label
                   htmlFor="cod"
                   className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-colors ${
@@ -832,6 +834,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                     </p>
                   </div>
                 </Label>
+                )}
 
                 {orderType === 'pickup' && (
                   <Label
