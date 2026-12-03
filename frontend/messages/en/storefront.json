@@ -324,7 +324,27 @@
     "phoneMissing": "Phone support is not configured.",
     "store": "Store",
     "addressMissing": "Store address is not configured.",
-    "pickupHours": "Pickup hours: {hours}"
+    "pickupHours": "Pickup hours: {hours}",
+    "formTitle": "Send a message",
+    "form": {
+      "name": "Your name",
+      "phone": "Mobile number",
+      "phonePlaceholder": "10-digit mobile number",
+      "message": "Message",
+      "messagePlaceholder": "What do you want to ask the shop?",
+      "send": "Send message",
+      "sending": "Sending...",
+      "sent": "Message sent",
+      "sentHint": "The shop reads your message and calls you on your mobile number.",
+      "another": "Send another message",
+      "failed": "Could not send your message. Try again.",
+      "privacy": "The shop sees your name, mobile number and message.",
+      "error": {
+        "nameRequired": "Enter your name.",
+        "phoneInvalid": "Enter a valid 10-digit mobile number.",
+        "messageRequired": "Write your message."
+      }
+    }
   },
   "ShopChrome": {
     "footer": {

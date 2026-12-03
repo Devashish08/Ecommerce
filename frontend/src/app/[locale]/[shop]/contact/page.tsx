@@ -1,8 +1,10 @@
 'use client';
 
-import { MessageCircle, MapPin, Phone, Store } from 'lucide-react';
+import { Mail, MessageCircle, MapPin, Phone, Store } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { InquiryForm } from '@/components/shop/InquiryForm';
 import { useShop } from '@/components/shop/ShopContext';
+import { useAuthStore } from '@/store';
 import { formatIndianPhone, getWhatsAppLink, normalizeIndianMobile10 } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 export default function ShopContactPage() {
   const t = useTranslations('Contact');
   const { currentShop } = useShop();
+  const user = useAuthStore((state) => state.user);
   const phone = normalizeIndianMobile10(currentShop?.whatsapp_number || '');
 
   return (
@@ -94,6 +97,26 @@ export default function ShopContactPage() {
             )}
           </CardContent>
         </Card>
+
+        {currentShop && (
+          <Card className="md:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Mail className="h-4 w-4" />
+                {t('formTitle')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {/* The key fills the form again when the sign-in state arrives after the first render. */}
+              <InquiryForm
+                key={user?.id ?? 'guest'}
+                shopSlug={currentShop.slug}
+                defaultName={user?.name ?? ''}
+                defaultPhone={user?.phone ?? ''}
+              />
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );
