@@ -90,32 +90,6 @@ func (s *Server) GetShop(c *gin.Context) {
 	})
 }
 
-var publicShopSettingsAllowlist = map[string]struct{}{
-	"delivery_enabled":     {},
-	"delivery_charge":      {},
-	"free_delivery_above":  {},
-	"pickup_enabled":       {},
-	"pickup_hours":         {},
-	"store_address":        {},
-	"serviceable_pincodes": {},
-	"logo_url":             {},
-	"banner_url":           {},
-	"short_description":    {},
-}
-
-func filterPublicShopSettings(settings map[string]interface{}) map[string]interface{} {
-	out := make(map[string]interface{})
-	if settings == nil {
-		return out
-	}
-	for k := range publicShopSettingsAllowlist {
-		if v, ok := settings[k]; ok {
-			out[k] = v
-		}
-	}
-	return out
-}
-
 type categoryItem struct {
 	ID        string `json:"id"`
 	ParentID  string `json:"parent_id,omitempty"`

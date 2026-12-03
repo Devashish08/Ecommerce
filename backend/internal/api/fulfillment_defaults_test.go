@@ -32,7 +32,7 @@ func TestFulfillmentSettingsRequireDeliveryAreas(t *testing.T) {
 		{"delivery_enabled": true, "serviceable_pincodes": []any{}},
 		{"delivery_enabled": true, "serviceable_pincodes": nil},
 	} {
-		if err := normalizeAdminShopSettings(settings); err == nil {
+		if _, err := normalizeAdminShopSettings(settings); err == nil {
 			t.Errorf("enabled delivery with no areas was accepted: %v", settings)
 		}
 	}

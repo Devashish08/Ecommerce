@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -21,103 +19,6 @@ type adminSettingsPayload struct {
 	City           string                 `json:"city"`
 	Address        string                 `json:"address"`
 	Pincode        string                 `json:"pincode"`
-}
-
-var adminShopSettingTextLimits = map[string]int{
-	"pickup_hours":      120,
-	"store_address":     240,
-	"short_description": 300,
-	"logo_url":          2048,
-	"banner_url":        2048,
-}
-
-func normalizeAdminShopSettings(settings map[string]interface{}) error {
-	if settings == nil {
-		return nil
-	}
-
-	for _, key := range []string{"delivery_enabled", "pickup_enabled"} {
-		if v, ok := settings[key]; ok {
-			if _, valid := v.(bool); !valid {
-				return fmt.Errorf("%s must be a boolean", key)
-			}
-		}
-	}
-
-	deliveryEnabled, hasDeliveryEnabled := settings["delivery_enabled"].(bool)
-	pickupEnabled, hasPickupEnabled := settings["pickup_enabled"].(bool)
-	if hasDeliveryEnabled && hasPickupEnabled && !deliveryEnabled && !pickupEnabled {
-		return errors.New("at least one of delivery or pickup must be enabled")
-	}
-
-	for _, key := range []string{"delivery_charge", "free_delivery_above"} {
-		v, ok := settings[key]
-		if !ok || v == nil {
-			continue
-		}
-		number, valid := v.(float64)
-		if !valid || number < 0 || number != float64(int(number)) {
-			return fmt.Errorf("%s must be a non-negative integer paise amount", key)
-		}
-		settings[key] = int(number)
-	}
-
-	for _, key := range []string{"pickup_hours", "store_address", "logo_url", "banner_url", "short_description"} {
-		if v, ok := settings[key]; ok {
-			text, valid := v.(string)
-			if !valid {
-				return fmt.Errorf("%s must be a string", key)
-			}
-			text = strings.TrimSpace(text)
-			if limit, ok := adminShopSettingTextLimits[key]; ok && len([]rune(text)) > limit {
-				return fmt.Errorf("%s is too long", key)
-			}
-			settings[key] = text
-		}
-	}
-	for _, key := range []string{"logo_url", "banner_url"} {
-		if v, ok := settings[key]; ok {
-			text, _ := v.(string)
-			normalized, err := normalizeAdminImageURL(text)
-			if err != nil {
-				return fmt.Errorf("%s: %w", key, err)
-			}
-			settings[key] = normalized
-		}
-	}
-
-	if v, ok := settings["serviceable_pincodes"]; ok && v != nil {
-		values, valid := v.([]interface{})
-		if !valid {
-			return errors.New("serviceable_pincodes must be an array")
-		}
-		seen := map[string]struct{}{}
-		normalized := make([]string, 0, len(values))
-		for _, raw := range values {
-			text, valid := raw.(string)
-			if !valid {
-				return errors.New("serviceable_pincodes must contain strings")
-			}
-			pincode, ok := normalizeIndianPincode6(text)
-			if !ok {
-				return errors.New("serviceable_pincodes must contain 6 digit pincodes")
-			}
-			if _, duplicate := seen[pincode]; duplicate {
-				continue
-			}
-			seen[pincode] = struct{}{}
-			normalized = append(normalized, pincode)
-		}
-		settings["serviceable_pincodes"] = normalized
-	}
-	if deliveryEnabled {
-		areas, _ := settings["serviceable_pincodes"].([]string)
-		if len(areas) == 0 {
-			return errors.New("serviceable_pincodes must contain at least one pincode when delivery is enabled")
-		}
-	}
-
-	return nil
 }
 
 func (s *Server) adminSettingsResponse(ctx context.Context, q sqlQueryer, shopID string) (gin.H, error) {
@@ -205,15 +106,9 @@ func (s *Server) AdminUpdateSettings(c *gin.Context) {
 		req.Pincode = pincode
 	}
 
-	if err := normalizeAdminShopSettings(req.Settings); err != nil {
+	if err := normalizeShopSettingsPatch(req.Settings); err != nil {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), nil)
 		return
-	}
-
-	var settingsAny interface{} = nil
-	if req.Settings != nil {
-		settingsJSON, _ := json.Marshal(req.Settings)
-		settingsAny = string(settingsJSON)
 	}
 
 	// Only the platform owner may change shops.is_active (SuperUpdateShop), so
@@ -221,6 +116,16 @@ func (s *Server) AdminUpdateSettings(c *gin.Context) {
 	ctx := c.Request.Context()
 	var settings gin.H
 	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		// Settings are a patch: only the keys that were sent change. NULL keeps
+		// the stored settings when the request carries none.
+		var settingsAny interface{}
+		if req.Settings != nil {
+			merged, err := lockAndMergeShopSettings(ctx, tx, shopID, req.Settings)
+			if err != nil {
+				return err
+			}
+			settingsAny = merged
+		}
 		if _, err := tx.ExecContext(ctx, `
 UPDATE shops
 SET

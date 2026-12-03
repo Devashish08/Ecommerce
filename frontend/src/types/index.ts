@@ -67,8 +67,11 @@ export interface ShopSettings {
   logo_url?: string;
   banner_url?: string;
   short_description?: string;
-  [key: string]: unknown; // Allow additional settings
 }
+
+// What a settings save sends: a null key is removed, an absent key is kept.
+export type ShopSettingsPatch = { [K in keyof ShopSettings]?: ShopSettings[K] | null };
+export type ShopSettingsUpdate = Partial<Omit<Shop, 'settings'>> & { settings?: ShopSettingsPatch };
 
 // Category types
 export interface Category {

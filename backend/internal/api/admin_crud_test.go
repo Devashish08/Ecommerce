@@ -297,6 +297,7 @@ func TestAdminSettingsSaveHandler(t *testing.T) {
 
 	expectAdminShopResolution(mock)
 	mock.ExpectBegin()
+	expectShopSettingsLock(mock, adminCRUDShopID, `{}`)
 	mock.ExpectExec("UPDATE shops").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	expectAuditInsert(mock)

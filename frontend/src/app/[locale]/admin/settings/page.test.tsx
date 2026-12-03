@@ -55,6 +55,21 @@ describe('admin settings', () => {
     }));
   });
 
+  it('sends null for an emptied field, because a save changes only the keys it sends', async () => {
+    const stored = { ...shop, settings: { ...shop.settings, serviceable_pincodes: ['110017'], pickup_hours: '10 AM - 8 PM' } };
+    vi.mocked(adminApi.getSettings).mockResolvedValue({ success: true, data: stored, error: null });
+    vi.mocked(adminApi.updateSettings).mockResolvedValue({ success: true, data: stored, error: null });
+
+    render(<SettingsPage />);
+
+    await screen.findByPlaceholderText('Enter 6-digit pincode');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save Changes' })[0]);
+
+    await screen.findByRole('status');
+    const sent = vi.mocked(adminApi.updateSettings).mock.calls[0][0].settings;
+    expect(sent).toMatchObject({ serviceable_pincodes: ['110017'], store_address: null, logo_url: null, delivery_charge: null });
+  });
+
   it('blocks an invalid pending pincode beside the input instead of silently saving', async () => {
     vi.mocked(adminApi.getSettings).mockResolvedValue({ success: true, data: shop, error: null });
 

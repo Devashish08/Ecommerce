@@ -15,6 +15,7 @@ func TestAdminUpdateSettingsIgnoresIsActive(t *testing.T) {
 
 	expectAdminShopResolution(mock)
 	mock.ExpectBegin()
+	expectShopSettingsLock(mock, adminCRUDShopID, `{}`)
 	// Six arguments (four columns, settings JSON, shop id): an is_active value
 	// from the payload must not be sent to the database.
 	mock.ExpectExec("UPDATE shops").
@@ -51,6 +52,7 @@ func TestAdminUpdateSettingsRollsBackWhenReloadFails(t *testing.T) {
 
 	expectAdminShopResolution(mock)
 	mock.ExpectBegin()
+	expectShopSettingsLock(mock, adminCRUDShopID, `{}`)
 	mock.ExpectExec("UPDATE shops").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	expectAuditInsert(mock)

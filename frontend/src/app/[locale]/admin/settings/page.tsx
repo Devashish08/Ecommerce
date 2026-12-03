@@ -13,7 +13,7 @@ import { PageLoader, LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 import { adminApi } from '@/lib/api';
 import { isValidPincode, normalizeIndianPincode6, paiseToRupees, rupeesToPaise } from '@/lib/utils';
-import type { Shop, ShopSettings } from '@/types';
+import type { Shop, ShopSettingsPatch, ShopSettingsUpdate } from '@/types';
 import {
   Store,
   Phone,
@@ -171,20 +171,22 @@ export default function SettingsPage() {
         throw new Error('Add at least one serviceable pincode before enabling delivery');
       }
 
-      const settings: ShopSettings = {
+      // The server changes only the keys it receives, so an emptied field is
+      // sent as null to remove its stored value.
+      const settings: ShopSettingsPatch = {
         delivery_enabled: deliveryEnabled,
         pickup_enabled: pickupEnabled,
-        pickup_hours: pickupHours || undefined,
-        store_address: storeAddress || undefined,
-        serviceable_pincodes: pincodesToSave.length > 0 ? pincodesToSave : undefined,
-        delivery_charge: deliveryChargePaise ?? undefined,
-        free_delivery_above: freeDeliveryAbovePaise ?? undefined,
-        short_description: shortDescription || undefined,
-        logo_url: logoUrl || undefined,
-        banner_url: bannerUrl || undefined,
+        pickup_hours: pickupHours || null,
+        store_address: storeAddress || null,
+        serviceable_pincodes: pincodesToSave.length > 0 ? pincodesToSave : null,
+        delivery_charge: deliveryChargePaise ?? null,
+        free_delivery_above: freeDeliveryAbovePaise ?? null,
+        short_description: shortDescription || null,
+        logo_url: logoUrl || null,
+        banner_url: bannerUrl || null,
       };
 
-      const updateData: Partial<Shop> = {
+      const updateData: ShopSettingsUpdate = {
         whatsapp_number: whatsappNumber || undefined,
         address: address || undefined,
         city: city || undefined,

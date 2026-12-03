@@ -223,6 +223,12 @@ six-digit `serviceable_pincodes` entry, and the customer's pincode must match.
 An empty list no longer means delivery everywhere. Both the settings API and
 checkout enforce this requirement.
 
+The `settings` object in `PUT /api/admin/settings` and
+`PUT /api/super-admin/shops/:id` is a patch. A key that is sent is set, a key
+sent as `null` is removed, and a key that is not sent keeps its stored value.
+A key that `internal/api/shop_settings.go` does not list is rejected with 400.
+The rules that span keys run on the merged result.
+
 ## Product editing
 
 Product creation accepts an optional `slug`. Without it, the API derives one

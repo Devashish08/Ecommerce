@@ -111,11 +111,12 @@ func (s *Server) SuperCreateShop(c *gin.Context) {
 	if _, configured := req.Settings["delivery_enabled"]; !configured {
 		req.Settings["delivery_enabled"] = false
 	}
-	if err := normalizeAdminShopSettings(req.Settings); err != nil {
+	settings, err := normalizeAdminShopSettings(req.Settings)
+	if err != nil {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), nil)
 		return
 	}
-	settingsJSON, _ := json.Marshal(req.Settings)
+	settingsJSON, _ := json.Marshal(settings)
 
 	ctx := c.Request.Context()
 	var id string
@@ -178,15 +179,9 @@ func (s *Server) SuperUpdateShop(c *gin.Context) {
 		return
 	}
 
-	if err := normalizeAdminShopSettings(req.Settings); err != nil {
+	if err := normalizeShopSettingsPatch(req.Settings); err != nil {
 		httpapi.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), nil)
 		return
-	}
-
-	var settingsAny interface{} = nil
-	if req.Settings != nil {
-		settingsJSON, _ := json.Marshal(req.Settings)
-		settingsAny = string(settingsJSON)
 	}
 
 	var isActiveAny interface{} = nil
@@ -196,6 +191,15 @@ func (s *Server) SuperUpdateShop(c *gin.Context) {
 
 	ctx := c.Request.Context()
 	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		// Settings are a patch: only the keys that were sent change.
+		var settingsAny interface{}
+		if req.Settings != nil {
+			merged, err := lockAndMergeShopSettings(ctx, tx, shopID, req.Settings)
+			if err != nil {
+				return err
+			}
+			settingsAny = merged
+		}
 		res, err := tx.ExecContext(ctx, `
 UPDATE shops
 SET

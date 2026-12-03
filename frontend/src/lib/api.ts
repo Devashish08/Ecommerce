@@ -3,7 +3,8 @@ import type {
   ApiResponse, Shop, ShopDirectoryItem, Category, Product, Cart, Order, User, Address, AddressInput, AdminCustomer,
   WishlistItem, Inquiry, PaginatedResponse, CreateOrderInput,
   CreateProductInput, UpdateProductInput, CreateCategoryInput,
-  UpdateCategoryInput, OrderStatus, DashboardStats, VerifyTokenResponse
+  UpdateCategoryInput, OrderStatus, DashboardStats, VerifyTokenResponse,
+  ShopSettingsUpdate,
 } from '@/types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
@@ -713,7 +714,7 @@ export const adminApi = {
 
   // Settings
   getSettings: () => api.get<Shop>('/admin/settings', true),
-  updateSettings: (data: Partial<Shop>) => api.put<Shop>('/admin/settings', data, true),
+  updateSettings: (data: ShopSettingsUpdate) => api.put<Shop>('/admin/settings', data, true),
 
   // Image upload - now uses proper auth and error handling
   uploadImage: (file: File) => api.uploadFile<ImageUploadResponse>('/admin/upload-image', file),
