@@ -309,7 +309,16 @@
     "errorRate": "Error Rate",
     "orderFailures": "Order Failures",
     "adminFailures": "Admin Update Failures",
-    "frontendErrors": "Frontend Errors"
+    "frontendErrors": "Frontend Errors",
+    "share": {
+      "title": "Share your shop",
+      "hint": "Send this link to your customers. They can order from their phone.",
+      "whatsapp": "Share on WhatsApp",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "Could not copy the link. Press and hold the link to copy it.",
+      "message": "Order from {name} on your phone: {link}"
+    }
   },
   "AdminOrderStatus": {
     "selectLabel": "Order status",

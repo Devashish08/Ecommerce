@@ -15,15 +15,18 @@ import {
 } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { adminApi } from '@/lib/api';
+import { ShareShopCard } from '@/components/admin/ShareShopCard';
 import { StatsCard } from '@/components/admin/StatsCard';
 import { OrderStatusBadge } from '@/components/order/OrderStatusBadge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
+import { useAuthStore } from '@/store';
 import type { DashboardStats } from '@/types';
 
 export default function AdminDashboardPage() {
   const t = useTranslations('AdminDashboard');
+  const shop = useAuthStore((state) => state.adminShops[0]);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -204,6 +207,8 @@ export default function AdminDashboardPage() {
         <StatsCard title={t('totalProducts')} value={stats.total_products ?? '-'} icon={Package} />
         <StatsCard title={t('totalCustomers')} value={stats.total_customers ?? '-'} icon={Users} />
       </div>
+
+      {shop && <ShareShopCard shopName={shop.name} shopSlug={shop.slug} />}
 
       {/* Numbers about the service itself; a shop needs them only when something looks wrong. */}
       {health && (
