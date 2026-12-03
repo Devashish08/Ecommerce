@@ -184,23 +184,31 @@ SELECT EXISTS (
 		isActive = *req.IsActive
 	}
 
-	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+	ctx := c.Request.Context()
+	var category adminCategoryResponse
+	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		row := tx.QueryRowContext(ctx, `
 INSERT INTO categories (shop_id, parent_id, name, slug, image_url, sort_order, is_active)
 VALUES ($1, NULLIF($2, '')::uuid, $3, $4, NULLIF($5, ''), $6, $7)
 RETURNING id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_url, ''), sort_order, is_active,
           created_at::text, updated_at::text
 `, shopID, req.ParentID, req.Name, req.Slug, req.ImageURL, req.SortOrder, isActive)
-	category, err := scanAdminCategory(row)
-	if err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create category", map[string]interface{}{"error": err.Error()})
-		return
-	}
-	if err := s.audit(c, shopID, "admin.category.create", "category", category.ID, map[string]interface{}{
-		"slug":      category.Slug,
-		"parent_id": category.ParentID,
-		"is_active": category.IsActive,
-	}); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		var err error
+		category, err = scanAdminCategory(row)
+		if err != nil {
+			return httpapi.DBError("failed to create category", err)
+		}
+		if err := s.audit(c, tx, shopID, "admin.category.create", "category", category.ID, map[string]interface{}{
+			"slug":      category.Slug,
+			"parent_id": category.ParentID,
+			"is_active": category.IsActive,
+		}); err != nil {
+			return httpapi.DBError("failed to write audit log", err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		httpapi.Respond(c, txErr)
 		return
 	}
 
@@ -289,7 +297,10 @@ SELECT EXISTS (
 		isActive = *req.IsActive
 	}
 
-	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+	ctx := c.Request.Context()
+	var category adminCategoryResponse
+	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		row := tx.QueryRowContext(ctx, `
 UPDATE categories
 SET
   parent_id = NULLIF($1, '')::uuid,
@@ -303,21 +314,25 @@ WHERE id = $7 AND shop_id = $8
 RETURNING id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_url, ''), sort_order, is_active,
           created_at::text, updated_at::text
 `, req.ParentID, req.Name, req.Slug, req.ImageURL, req.SortOrder, isActive, categoryID, shopID)
-	category, err := scanAdminCategory(row)
-	if errors.Is(err, sql.ErrNoRows) {
-		httpapi.Fail(c, http.StatusNotFound, "CATEGORY_NOT_FOUND", "category not found", nil)
-		return
-	}
-	if err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update category", map[string]interface{}{"error": err.Error()})
-		return
-	}
-	if err := s.audit(c, shopID, "admin.category.update", "category", categoryID, map[string]interface{}{
-		"slug":      category.Slug,
-		"parent_id": category.ParentID,
-		"is_active": category.IsActive,
-	}); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		var err error
+		category, err = scanAdminCategory(row)
+		if errors.Is(err, sql.ErrNoRows) {
+			return httpapi.NewError(http.StatusNotFound, "CATEGORY_NOT_FOUND", "category not found", nil)
+		}
+		if err != nil {
+			return httpapi.DBError("failed to update category", err)
+		}
+		if err := s.audit(c, tx, shopID, "admin.category.update", "category", categoryID, map[string]interface{}{
+			"slug":      category.Slug,
+			"parent_id": category.ParentID,
+			"is_active": category.IsActive,
+		}); err != nil {
+			return httpapi.DBError("failed to write audit log", err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		httpapi.Respond(c, txErr)
 		return
 	}
 
@@ -340,24 +355,31 @@ func (s *Server) AdminDeleteCategory(c *gin.Context) {
 		return
 	}
 
-	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+	ctx := c.Request.Context()
+	var category adminCategoryResponse
+	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		row := tx.QueryRowContext(ctx, `
 UPDATE categories
 SET is_active = FALSE, updated_at = NOW()
 WHERE id = $1 AND shop_id = $2
 RETURNING id::text, COALESCE(parent_id::text, ''), name, slug, COALESCE(image_url, ''), sort_order, is_active,
           created_at::text, updated_at::text
 `, categoryID, shopID)
-	category, err := scanAdminCategory(row)
-	if errors.Is(err, sql.ErrNoRows) {
-		httpapi.Fail(c, http.StatusNotFound, "CATEGORY_NOT_FOUND", "category not found", nil)
-		return
-	}
-	if err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to delete category", map[string]interface{}{"error": err.Error()})
-		return
-	}
-	if err := s.audit(c, shopID, "admin.category.deactivate", "category", categoryID, nil); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		var err error
+		category, err = scanAdminCategory(row)
+		if errors.Is(err, sql.ErrNoRows) {
+			return httpapi.NewError(http.StatusNotFound, "CATEGORY_NOT_FOUND", "category not found", nil)
+		}
+		if err != nil {
+			return httpapi.DBError("failed to delete category", err)
+		}
+		if err := s.audit(c, tx, shopID, "admin.category.deactivate", "category", categoryID, nil); err != nil {
+			return httpapi.DBError("failed to write audit log", err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		httpapi.Respond(c, txErr)
 		return
 	}
 

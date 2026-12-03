@@ -21,7 +21,6 @@ type adminSettingsPayload struct {
 	City           string                 `json:"city"`
 	Address        string                 `json:"address"`
 	Pincode        string                 `json:"pincode"`
-	IsActive       *bool                  `json:"is_active"`
 }
 
 var adminShopSettingTextLimits = map[string]int{
@@ -121,8 +120,8 @@ func normalizeAdminShopSettings(settings map[string]interface{}) error {
 	return nil
 }
 
-func (s *Server) adminSettingsResponse(ctx context.Context, shopID string) (gin.H, error) {
-	row := s.deps.DB.QueryRowContext(ctx, `
+func (s *Server) adminSettingsResponse(ctx context.Context, q sqlQueryer, shopID string) (gin.H, error) {
+	row := q.QueryRowContext(ctx, `
 SELECT id::text, name, slug, COALESCE(city, ''), COALESCE(address, ''), COALESCE(pincode, ''), COALESCE(whatsapp_number, ''),
        COALESCE(settings::text, ''), is_active
 FROM shops
@@ -163,7 +162,7 @@ func (s *Server) AdminGetSettings(c *gin.Context) {
 		return
 	}
 
-	settings, err := s.adminSettingsResponse(c.Request.Context(), shopID)
+	settings, err := s.adminSettingsResponse(c.Request.Context(), s.deps.DB, shopID)
 	if err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load settings", map[string]interface{}{"error": err.Error()})
 		return
@@ -217,12 +216,12 @@ func (s *Server) AdminUpdateSettings(c *gin.Context) {
 		settingsAny = string(settingsJSON)
 	}
 
-	isActive := sql.NullBool{}
-	if req.IsActive != nil {
-		isActive = sql.NullBool{Bool: *req.IsActive, Valid: true}
-	}
-
-	_, err := s.deps.DB.ExecContext(c.Request.Context(), `
+	// Only the platform owner may change shops.is_active (SuperUpdateShop), so
+	// the payload is never allowed to reach that column from here.
+	ctx := c.Request.Context()
+	var settings gin.H
+	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `
 UPDATE shops
 SET
   whatsapp_number = NULLIF($1, ''),
@@ -230,37 +229,29 @@ SET
   address = NULLIF($3, ''),
   pincode = NULLIF($4, ''),
   settings = COALESCE($5::jsonb, settings),
-  is_active = COALESCE($6, is_active),
   updated_at = NOW()
-WHERE id = $7
-`, req.WhatsappNumber, req.City, req.Address, req.Pincode, settingsAny, nullBoolToAny(isActive), shopID)
-	if err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update settings", map[string]interface{}{"error": err.Error()})
-		return
-	}
-
-	settings, err := s.adminSettingsResponse(c.Request.Context(), shopID)
-	if err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to load updated settings", map[string]interface{}{"error": err.Error()})
-		return
-	}
-	changed := []string{"whatsapp_number", "city", "address", "pincode", "settings"}
-	if req.IsActive != nil {
-		changed = append(changed, "is_active")
-	}
-	if err := s.audit(c, shopID, "admin.settings.update", "shop", shopID, map[string]interface{}{
-		"changed_fields": changed,
-	}); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+WHERE id = $6
+`, req.WhatsappNumber, req.City, req.Address, req.Pincode, settingsAny, shopID); err != nil {
+			return httpapi.DBError("failed to update settings", err)
+		}
+		if err := s.audit(c, tx, shopID, "admin.settings.update", "shop", shopID, map[string]interface{}{
+			"changed_fields": []string{"whatsapp_number", "city", "address", "pincode", "settings"},
+		}); err != nil {
+			return httpapi.DBError("failed to write audit log", err)
+		}
+		// Read back through the transaction so a failed read rolls the change
+		// back instead of reporting an error for a change that was committed.
+		var err error
+		settings, err = s.adminSettingsResponse(ctx, tx, shopID)
+		if err != nil {
+			return httpapi.DBError("failed to load updated settings", err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		httpapi.Respond(c, txErr)
 		return
 	}
 
 	httpapi.OK(c, settings)
-}
-
-func nullBoolToAny(nb sql.NullBool) interface{} {
-	if !nb.Valid {
-		return nil
-	}
-	return nb.Bool
 }

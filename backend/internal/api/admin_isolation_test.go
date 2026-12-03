@@ -38,9 +38,9 @@ func TestAdminGetProductScopesPathIDToResolvedShop(t *testing.T) {
 		productID   = "20000000-0000-0000-0000-000000000001"
 	)
 
-	mock.ExpectQuery("SELECT shop_id::text").
+	mock.ExpectQuery("SELECT su.shop_id::text").
 		WithArgs(adminUserID).
-		WillReturnRows(sqlmock.NewRows([]string{"shop_id"}).AddRow(shopID))
+		WillReturnRows(sqlmock.NewRows([]string{"shop_id", "is_active"}).AddRow(shopID, true))
 	mock.ExpectQuery("WHERE p.id = \\$1 AND p.shop_id = \\$2").
 		WithArgs(productID, shopID).
 		WillReturnError(sql.ErrNoRows)
@@ -85,12 +85,14 @@ func TestAdminDeleteProductScopesPathIDToResolvedShop(t *testing.T) {
 		productID   = "20000000-0000-0000-0000-000000000001"
 	)
 
-	mock.ExpectQuery("SELECT shop_id::text").
+	mock.ExpectQuery("SELECT su.shop_id::text").
 		WithArgs(adminUserID).
-		WillReturnRows(sqlmock.NewRows([]string{"shop_id"}).AddRow(shopID))
+		WillReturnRows(sqlmock.NewRows([]string{"shop_id", "is_active"}).AddRow(shopID, true))
+	mock.ExpectBegin()
 	mock.ExpectExec("WHERE id = \\$1 AND shop_id = \\$2").
 		WithArgs(productID, shopID).
 		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectRollback()
 
 	router, err := NewRouter(RouterDeps{
 		Config: config.Config{CORSAllowOrigins: []string{"*"}},

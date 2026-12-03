@@ -398,8 +398,10 @@ func (s *Server) AdminUpdateInquiryStatus(c *gin.Context) {
 		return
 	}
 
+	ctx := c.Request.Context()
 	var previousStatus string
-	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		row := tx.QueryRowContext(ctx, `
 WITH target AS (
   SELECT status
   FROM inquiries
@@ -415,20 +417,23 @@ SELECT target.status
 FROM target
 JOIN updated ON TRUE
 `, req.Status, inquiryID, shopID)
-	if err := row.Scan(&previousStatus); err != nil {
-		if err == sql.ErrNoRows {
-			httpapi.Fail(c, http.StatusNotFound, "INQUIRY_NOT_FOUND", "inquiry not found", nil)
-			return
+		if err := row.Scan(&previousStatus); err != nil {
+			if err == sql.ErrNoRows {
+				return httpapi.NewError(http.StatusNotFound, "INQUIRY_NOT_FOUND", "inquiry not found", nil)
+			}
+			return httpapi.DBError("failed to update inquiry", err)
 		}
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update inquiry", map[string]interface{}{"error": err.Error()})
-		return
-	}
 
-	if err := s.audit(c, shopID, "admin.inquiry.status_update", "inquiry", inquiryID, map[string]interface{}{
-		"from": previousStatus,
-		"to":   req.Status,
-	}); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		if err := s.audit(c, tx, shopID, "admin.inquiry.status_update", "inquiry", inquiryID, map[string]interface{}{
+			"from": previousStatus,
+			"to":   req.Status,
+		}); err != nil {
+			return httpapi.DBError("failed to write audit log", err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		httpapi.Respond(c, txErr)
 		return
 	}
 

@@ -117,21 +117,27 @@ func (s *Server) SuperCreateShop(c *gin.Context) {
 	}
 	settingsJSON, _ := json.Marshal(req.Settings)
 
+	ctx := c.Request.Context()
 	var id string
-	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		row := tx.QueryRowContext(ctx, `
 INSERT INTO shops (name, slug, city, address, pincode, whatsapp_number, settings, is_active)
 VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), NULLIF($5, ''), NULLIF($6, ''), $7::jsonb, $8)
 RETURNING id::text
 `, req.Name, req.Slug, req.City, req.Address, req.Pincode, req.WhatsappNumber, string(settingsJSON), isActive)
-	if err := row.Scan(&id); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create shop", map[string]interface{}{"error": err.Error()})
-		return
-	}
-	if err := s.audit(c, "", "super.shop.create", "shop", id, map[string]interface{}{
-		"slug":      req.Slug,
-		"is_active": isActive,
-	}); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		if err := row.Scan(&id); err != nil {
+			return httpapi.DBError("failed to create shop", err)
+		}
+		if err := s.audit(c, tx, "", "super.shop.create", "shop", id, map[string]interface{}{
+			"slug":      req.Slug,
+			"is_active": isActive,
+		}); err != nil {
+			return httpapi.DBError("failed to write audit log", err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		httpapi.Respond(c, txErr)
 		return
 	}
 
@@ -188,7 +194,9 @@ func (s *Server) SuperUpdateShop(c *gin.Context) {
 		isActiveAny = *req.IsActive
 	}
 
-	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+	ctx := c.Request.Context()
+	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `
 UPDATE shops
 SET
   name = $1,
@@ -202,19 +210,22 @@ SET
   updated_at = NOW()
 WHERE id = $9
 `, req.Name, req.Slug, req.City, req.Address, req.Pincode, req.WhatsappNumber, settingsAny, isActiveAny, shopID)
-	if err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update shop", map[string]interface{}{"error": err.Error()})
-		return
-	}
-	affected, _ := res.RowsAffected()
-	if affected == 0 {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
-		return
-	}
-	if err := s.audit(c, shopID, "super.shop.update", "shop", shopID, map[string]interface{}{
-		"slug": req.Slug,
-	}); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		if err != nil {
+			return httpapi.DBError("failed to update shop", err)
+		}
+		affected, _ := res.RowsAffected()
+		if affected == 0 {
+			return httpapi.NewError(http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		}
+		if err := s.audit(c, tx, shopID, "super.shop.update", "shop", shopID, map[string]interface{}{
+			"slug": req.Slug,
+		}); err != nil {
+			return httpapi.DBError("failed to write audit log", err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		httpapi.Respond(c, txErr)
 		return
 	}
 
@@ -381,16 +392,16 @@ WHERE id = $1 AND role = 'shop_admin'
 		}
 	}
 
-	if err := tx.Commit(); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to commit", map[string]interface{}{"error": err.Error()})
-		return
-	}
-	if err := s.audit(c, req.ShopID, "super.shop_user."+req.Action, "shop_user", req.ShopID+":"+req.UserID, map[string]interface{}{
+	if err := s.audit(c, tx, req.ShopID, "super.shop_user."+req.Action, "shop_user", req.ShopID+":"+req.UserID, map[string]interface{}{
 		"shop_id": req.ShopID,
 		"user_id": req.UserID,
 		"action":  req.Action,
 	}); err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to commit", map[string]interface{}{"error": err.Error()})
 		return
 	}
 

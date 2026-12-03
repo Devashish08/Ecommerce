@@ -41,10 +41,12 @@ func TestFulfillmentSettingsRequireDeliveryAreas(t *testing.T) {
 func TestFulfillmentNewShopStoresExplicitDefaults(t *testing.T) {
 	router, mock, cleanup := newSuperAdminRouter(t)
 	t.Cleanup(cleanup)
+	mock.ExpectBegin()
 	mock.ExpectQuery("INSERT INTO shops").
 		WithArgs("Test Shop", "test-shop", "", "", "", "", `{"delivery_enabled":false,"pickup_enabled":true}`, true).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(superAdminShopID))
 	expectAuditInsert(mock)
+	mock.ExpectCommit()
 	res := performSuperAdminJSONRequest(router, http.MethodPost, "/api/super-admin/shops",
 		map[string]any{"name": "Test Shop", "slug": "test-shop"})
 	if res.Code != http.StatusOK {

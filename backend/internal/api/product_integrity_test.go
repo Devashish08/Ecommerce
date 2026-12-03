@@ -14,8 +14,10 @@ func TestAdminCreateProductReportsDuplicateSlug(t *testing.T) {
 	defer closeDB()
 
 	expectAdminShopResolution(mock)
+	mock.ExpectBegin()
 	mock.ExpectQuery("INSERT INTO products").
 		WillReturnError(&pgconn.PgError{Code: "23505", ConstraintName: "products_shop_id_slug_key"})
+	mock.ExpectRollback()
 
 	res := performAdminJSONRequest(router, http.MethodPost, "/api/admin/products", map[string]interface{}{
 		"name":   "Second Tea",
@@ -41,6 +43,7 @@ func TestAdminCreateProductFallsBackWhenNameHasNoASCIISlug(t *testing.T) {
 	defer closeDB()
 
 	expectAdminShopResolution(mock)
+	mock.ExpectBegin()
 	mock.ExpectQuery("INSERT INTO products").
 		WithArgs(
 			adminCRUDShopID, "", "आटा", sqlmock.AnyArg(), "", 10000, 0,
@@ -48,6 +51,7 @@ func TestAdminCreateProductFallsBackWhenNameHasNoASCIISlug(t *testing.T) {
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(adminCRUDProductID))
 	expectAuditInsert(mock)
+	mock.ExpectCommit()
 
 	res := performAdminJSONRequest(router, http.MethodPost, "/api/admin/products", map[string]interface{}{
 		"name":   "आटा",
@@ -69,9 +73,11 @@ func TestAdminUpdateProductKeepsSlugWhenOmitted(t *testing.T) {
 	defer closeDB()
 
 	expectAdminShopResolution(mock)
+	mock.ExpectBegin()
 	mock.ExpectExec(`UPDATE products\s+SET[\s\S]*slug = COALESCE\(NULLIF\(\$3, ''\), slug\)`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	expectAuditInsert(mock)
+	mock.ExpectCommit()
 
 	res := performAdminJSONRequest(router, http.MethodPut, "/api/admin/products/"+adminCRUDProductID, map[string]interface{}{
 		"name":                "Renamed Tea",
@@ -95,11 +101,13 @@ func TestAdminUpdateProductRejectsStaleStock(t *testing.T) {
 	defer closeDB()
 
 	expectAdminShopResolution(mock)
+	mock.ExpectBegin()
 	mock.ExpectExec(`UPDATE products[\s\S]*WHERE id = \$14 AND shop_id = \$15 AND stock = \$16`).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectQuery("SELECT EXISTS").
 		WithArgs(adminCRUDProductID, adminCRUDShopID).
 		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+	mock.ExpectRollback()
 
 	res := performAdminJSONRequest(router, http.MethodPut, "/api/admin/products/"+adminCRUDProductID, map[string]interface{}{
 		"name":                "Tea",

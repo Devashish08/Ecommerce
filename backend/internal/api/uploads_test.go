@@ -205,9 +205,9 @@ func newUploadTestRouter(t *testing.T) (*gin.Engine, sqlmock.Sqlmock, func()) {
 }
 
 func expectUploadShopAdmin(mock sqlmock.Sqlmock) {
-	mock.ExpectQuery("SELECT shop_id::text").
+	mock.ExpectQuery("SELECT su.shop_id::text").
 		WithArgs("00000000-0000-0000-0000-000000000001").
-		WillReturnRows(sqlmock.NewRows([]string{"shop_id"}).AddRow("10000000-0000-0000-0000-000000000001"))
+		WillReturnRows(sqlmock.NewRows([]string{"shop_id", "is_active"}).AddRow("10000000-0000-0000-0000-000000000001", true))
 }
 
 func multipartUploadBody(t *testing.T, fieldName, fileName string, content []byte) (*bytes.Buffer, string) {

@@ -53,9 +53,11 @@ func TestAdminProductCRUDHandlers(t *testing.T) {
 				mock.ExpectQuery("SELECT EXISTS").
 					WithArgs(adminCRUDCategoryID, adminCRUDShopID).
 					WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+				mock.ExpectBegin()
 				mock.ExpectQuery("INSERT INTO products").
 					WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(adminCRUDProductID))
 				expectAuditInsert(mock)
+				mock.ExpectCommit()
 			},
 			wantStatus: http.StatusOK,
 		},
@@ -79,9 +81,11 @@ func TestAdminProductCRUDHandlers(t *testing.T) {
 				mock.ExpectQuery("SELECT EXISTS").
 					WithArgs(adminCRUDCategoryID, adminCRUDShopID).
 					WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+				mock.ExpectBegin()
 				mock.ExpectExec("UPDATE products").
 					WillReturnResult(sqlmock.NewResult(0, 1))
 				expectAuditInsert(mock)
+				mock.ExpectCommit()
 			},
 			wantStatus: http.StatusOK,
 		},
@@ -91,10 +95,12 @@ func TestAdminProductCRUDHandlers(t *testing.T) {
 			path:   "/api/admin/products/" + adminCRUDProductID,
 			setupMock: func(mock sqlmock.Sqlmock) {
 				expectAdminShopResolution(mock)
+				mock.ExpectBegin()
 				mock.ExpectExec("UPDATE products").
 					WithArgs(adminCRUDProductID, adminCRUDShopID).
 					WillReturnResult(sqlmock.NewResult(0, 1))
 				expectAuditInsert(mock)
+				mock.ExpectCommit()
 			},
 			wantStatus: http.StatusOK,
 		},
@@ -187,9 +193,11 @@ func TestAdminCategoryCRUDHandlers(t *testing.T) {
 				mock.ExpectQuery("SELECT EXISTS").
 					WithArgs(adminCRUDShopID, "seasonal").
 					WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+				mock.ExpectBegin()
 				mock.ExpectQuery("INSERT INTO categories").
 					WillReturnRows(adminCategoryRows().AddRow(adminCRUDCategoryID, "", "Seasonal", "seasonal", "https://placehold.co/100x100", 10, true, "now", "now"))
 				expectAuditInsert(mock)
+				mock.ExpectCommit()
 			},
 		},
 		{
@@ -207,9 +215,11 @@ func TestAdminCategoryCRUDHandlers(t *testing.T) {
 				mock.ExpectQuery("SELECT EXISTS").
 					WithArgs(adminCRUDShopID, "updated-seasonal", adminCRUDCategoryID).
 					WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+				mock.ExpectBegin()
 				mock.ExpectQuery("UPDATE categories").
 					WillReturnRows(adminCategoryRows().AddRow(adminCRUDCategoryID, "", "Updated Seasonal", "updated-seasonal", "", 20, true, "now", "now"))
 				expectAuditInsert(mock)
+				mock.ExpectCommit()
 			},
 		},
 		{
@@ -218,10 +228,12 @@ func TestAdminCategoryCRUDHandlers(t *testing.T) {
 			path:   "/api/admin/categories/" + adminCRUDCategoryID,
 			setupMock: func(mock sqlmock.Sqlmock) {
 				expectAdminShopResolution(mock)
+				mock.ExpectBegin()
 				mock.ExpectQuery("UPDATE categories").
 					WithArgs(adminCRUDCategoryID, adminCRUDShopID).
 					WillReturnRows(adminCategoryRows().AddRow(adminCRUDCategoryID, "", "Seasonal", "seasonal", "", 10, false, "now", "now"))
 				expectAuditInsert(mock)
+				mock.ExpectCommit()
 			},
 		},
 	}
@@ -284,8 +296,10 @@ func TestAdminSettingsSaveHandler(t *testing.T) {
 	defer closeDB()
 
 	expectAdminShopResolution(mock)
+	mock.ExpectBegin()
 	mock.ExpectExec("UPDATE shops").
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	expectAuditInsert(mock)
 	mock.ExpectQuery("FROM shops").
 		WithArgs(adminCRUDShopID).
 		WillReturnRows(sqlmock.NewRows([]string{
@@ -301,7 +315,7 @@ func TestAdminSettingsSaveHandler(t *testing.T) {
 			`{"pickup_enabled":true,"delivery_enabled":true,"delivery_charge":4000,"serviceable_pincodes":["411001"]}`,
 			true,
 		))
-	expectAuditInsert(mock)
+	mock.ExpectCommit()
 
 	res := performAdminJSONRequest(router, http.MethodPut, "/api/admin/settings", map[string]interface{}{
 		"whatsapp_number": "9876543210",
@@ -475,9 +489,9 @@ func performAdminJSONRequest(router http.Handler, method, path string, body map[
 }
 
 func expectAdminShopResolution(mock sqlmock.Sqlmock) {
-	mock.ExpectQuery("SELECT shop_id::text").
+	mock.ExpectQuery("SELECT su.shop_id::text").
 		WithArgs(adminCRUDUserID).
-		WillReturnRows(sqlmock.NewRows([]string{"shop_id"}).AddRow(adminCRUDShopID))
+		WillReturnRows(sqlmock.NewRows([]string{"shop_id", "is_active"}).AddRow(adminCRUDShopID, true))
 }
 
 func expectAuditInsert(mock sqlmock.Sqlmock) {

@@ -44,8 +44,8 @@ func TestSuperShopUserAssignmentDoesNotDowngradeSuperAdmin(t *testing.T) {
 				mock.ExpectExec("WHERE id = \\$1 AND role != 'super_admin'").
 					WithArgs(superAdminUserID).
 					WillReturnResult(sqlmock.NewResult(0, 0))
-				mock.ExpectCommit()
 				expectAuditInsert(mock)
+				mock.ExpectCommit()
 			},
 		},
 		{
@@ -63,8 +63,8 @@ func TestSuperShopUserAssignmentDoesNotDowngradeSuperAdmin(t *testing.T) {
 				mock.ExpectExec("WHERE id = \\$1 AND role = 'shop_admin'").
 					WithArgs(superAdminUserID).
 					WillReturnResult(sqlmock.NewResult(0, 0))
-				mock.ExpectCommit()
 				expectAuditInsert(mock)
+				mock.ExpectCommit()
 			},
 		},
 	}

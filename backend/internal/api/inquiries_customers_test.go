@@ -208,10 +208,12 @@ func TestAdminUpdateInquiryStatusWritesAuditLog(t *testing.T) {
 	defer closeDB()
 
 	expectAdminShopResolution(mock)
+	mock.ExpectBegin()
 	mock.ExpectQuery("WITH target AS").
 		WithArgs("closed", adminInquiryID, adminCRUDShopID).
 		WillReturnRows(sqlmock.NewRows([]string{"status"}).AddRow("new"))
 	expectAuditInsert(mock)
+	mock.ExpectCommit()
 
 	res := performAdminJSONRequest(router, http.MethodPut, "/api/admin/inquiries/"+adminInquiryID+"/status", map[string]interface{}{
 		"status": "closed",
@@ -232,9 +234,11 @@ func TestAdminUpdateInquiryStatusScopesToResolvedShop(t *testing.T) {
 	defer closeDB()
 
 	expectAdminShopResolution(mock)
+	mock.ExpectBegin()
 	mock.ExpectQuery("WITH target AS").
 		WithArgs("contacted", adminInquiryID, adminCRUDShopID).
 		WillReturnError(sql.ErrNoRows)
+	mock.ExpectRollback()
 
 	res := performAdminJSONRequest(router, http.MethodPut, "/api/admin/inquiries/"+adminInquiryID+"/status", map[string]interface{}{
 		"status": "contacted",

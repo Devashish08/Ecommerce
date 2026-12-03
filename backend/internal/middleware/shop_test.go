@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"ecommerce/backend/internal/auth"
@@ -22,6 +23,7 @@ func TestRequireShopAdmin(t *testing.T) {
 		setupMock func(sqlmock.Sqlmock)
 		want      int
 		wantShop  string
+		wantCode  string
 	}{
 		{
 			name: "missing user",
@@ -36,7 +38,7 @@ func TestRequireShopAdmin(t *testing.T) {
 			name: "shop admin without assignment",
 			user: auth.User{ID: "user-1", Role: "shop_admin"},
 			setupMock: func(mock sqlmock.Sqlmock) {
-				mock.ExpectQuery("SELECT shop_id::text").
+				mock.ExpectQuery("SELECT su.shop_id::text").
 					WithArgs("user-1").
 					WillReturnError(sql.ErrNoRows)
 			},
@@ -46,19 +48,30 @@ func TestRequireShopAdmin(t *testing.T) {
 			name: "database error",
 			user: auth.User{ID: "user-1", Role: "shop_admin"},
 			setupMock: func(mock sqlmock.Sqlmock) {
-				mock.ExpectQuery("SELECT shop_id::text").
+				mock.ExpectQuery("SELECT su.shop_id::text").
 					WithArgs("user-1").
 					WillReturnError(errors.New("db down"))
 			},
 			want: http.StatusInternalServerError,
 		},
 		{
+			name: "inactive shop",
+			user: auth.User{ID: "user-1", Role: "shop_admin"},
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery("SELECT su.shop_id::text").
+					WithArgs("user-1").
+					WillReturnRows(sqlmock.NewRows([]string{"shop_id", "is_active"}).AddRow("shop-1", false))
+			},
+			want:     http.StatusForbidden,
+			wantCode: "SHOP_INACTIVE",
+		},
+		{
 			name: "assigned shop admin",
 			user: auth.User{ID: "user-1", Role: "shop_admin"},
 			setupMock: func(mock sqlmock.Sqlmock) {
-				mock.ExpectQuery("SELECT shop_id::text").
+				mock.ExpectQuery("SELECT su.shop_id::text").
 					WithArgs("user-1").
-					WillReturnRows(sqlmock.NewRows([]string{"shop_id"}).AddRow("shop-1"))
+					WillReturnRows(sqlmock.NewRows([]string{"shop_id", "is_active"}).AddRow("shop-1", true))
 			},
 			want:     http.StatusNoContent,
 			wantShop: "shop-1",
@@ -96,6 +109,9 @@ func TestRequireShopAdmin(t *testing.T) {
 
 			if res.Code != tt.want {
 				t.Fatalf("status = %d, want %d", res.Code, tt.want)
+			}
+			if tt.wantCode != "" && !strings.Contains(res.Body.String(), `"code":"`+tt.wantCode+`"`) {
+				t.Fatalf("body = %s, want error code %s", res.Body.String(), tt.wantCode)
 			}
 			if err := mock.ExpectationsWereMet(); err != nil {
 				t.Fatalf("unmet expectations: %v", err)

@@ -37,7 +37,6 @@ func TestAdminMarkOrderPaidRecordsPaymentCollection(t *testing.T) {
 	mock.ExpectQuery("INSERT INTO payments").
 		WithArgs(adminPaymentOrderID, adminPaymentShopID, "cod", 1250, adminPaymentUserID, sqlmock.AnyArg()).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(adminPaymentID))
-	mock.ExpectCommit()
 	mock.ExpectExec("INSERT INTO audit_logs").
 		WithArgs(
 			adminPaymentUserID,
@@ -50,6 +49,7 @@ func TestAdminMarkOrderPaidRecordsPaymentCollection(t *testing.T) {
 			sqlmock.AnyArg(),
 		).
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
 
 	req := httptest.NewRequest(http.MethodPut, "/api/admin/orders/"+adminPaymentOrderID+"/payment", nil)
 	req.Header.Set("Authorization", "Bearer test-token")
@@ -149,9 +149,9 @@ func newAdminPaymentRouter(t *testing.T) (*gin.Engine, sqlmock.Sqlmock, func()) 
 }
 
 func expectAdminPaymentShopResolution(mock sqlmock.Sqlmock) {
-	mock.ExpectQuery("SELECT shop_id::text").
+	mock.ExpectQuery("SELECT su.shop_id::text").
 		WithArgs(adminPaymentUserID).
-		WillReturnRows(sqlmock.NewRows([]string{"shop_id"}).AddRow(adminPaymentShopID))
+		WillReturnRows(sqlmock.NewRows([]string{"shop_id", "is_active"}).AddRow(adminPaymentShopID, true))
 }
 
 type fakeAdminPaymentAuthService struct {

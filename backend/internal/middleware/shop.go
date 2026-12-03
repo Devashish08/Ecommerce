@@ -28,13 +28,15 @@ func RequireShopAdmin(db *sql.DB) gin.HandlerFunc {
 		}
 
 		row := db.QueryRowContext(c.Request.Context(), `
-SELECT shop_id::text
-FROM shop_users
-WHERE user_id = $1
+SELECT su.shop_id::text, s.is_active
+FROM shop_users su
+JOIN shops s ON s.id = su.shop_id
+WHERE su.user_id = $1
 LIMIT 1
 `, user.ID)
 		var shopID string
-		if err := row.Scan(&shopID); err != nil {
+		var shopActive bool
+		if err := row.Scan(&shopID, &shopActive); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				httpapi.Fail(c, http.StatusForbidden, "FORBIDDEN", "no shop assigned to this admin", nil)
 				c.Abort()
@@ -43,6 +45,12 @@ LIMIT 1
 			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to resolve admin shop", map[string]interface{}{
 				"error": err.Error(),
 			})
+			c.Abort()
+			return
+		}
+
+		if !shopActive {
+			httpapi.Fail(c, http.StatusForbidden, "SHOP_INACTIVE", "this shop is deactivated", nil)
 			c.Abort()
 			return
 		}

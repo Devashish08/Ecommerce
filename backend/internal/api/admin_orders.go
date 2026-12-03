@@ -323,16 +323,16 @@ FOR UPDATE
 		return
 	}
 
-	if err := tx.Commit(); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to commit", map[string]interface{}{"error": err.Error()})
-		return
-	}
-	if err := s.audit(c, shopID, "admin.order.status_update", "order", orderID, map[string]interface{}{
+	if err := s.audit(c, tx, shopID, "admin.order.status_update", "order", orderID, map[string]interface{}{
 		"from":            current,
 		"to":              req.Status,
 		"delivery_method": deliveryMethod,
 	}); err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to commit", map[string]interface{}{"error": err.Error()})
 		return
 	}
 
@@ -433,11 +433,7 @@ RETURNING id::text
 		return
 	}
 
-	if err := tx.Commit(); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to commit", map[string]interface{}{"error": err.Error()})
-		return
-	}
-	if err := s.audit(c, shopID, "admin.order.mark_paid", "order", orderID, map[string]interface{}{
+	if err := s.audit(c, tx, shopID, "admin.order.mark_paid", "order", orderID, map[string]interface{}{
 		"from":       "pending",
 		"to":         "paid",
 		"method":     paymentMethod,
@@ -445,6 +441,10 @@ RETURNING id::text
 		"payment_id": paymentID,
 	}); err != nil {
 		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to commit", map[string]interface{}{"error": err.Error()})
 		return
 	}
 

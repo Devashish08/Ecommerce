@@ -320,8 +320,10 @@ SELECT EXISTS (
 	imagesJSON, _ := json.Marshal(req.Images)
 	attributesJSON, _ := json.Marshal(req.Attributes)
 
+	ctx := c.Request.Context()
 	var id string
-	row := s.deps.DB.QueryRowContext(c.Request.Context(), `
+	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		row := tx.QueryRowContext(ctx, `
 INSERT INTO products (
   shop_id, category_id, name, slug, description, price, compare_price,
   images, stock, low_stock_threshold, sku,
@@ -336,20 +338,23 @@ VALUES (
 )
 RETURNING id::text
 `, shopID, req.CategoryID, req.Name, req.Slug, req.Description, req.Price, req.ComparePrice, string(imagesJSON), req.Stock, req.LowStockThreshold, req.SKU, isActive, hideWhenOutOfStock, string(attributesJSON))
-	if err := row.Scan(&id); err != nil {
-		if isProductSlugConflict(err) {
-			httpapi.Fail(c, http.StatusConflict, "PRODUCT_SLUG_EXISTS", "product slug already exists in this shop", nil)
-			return
+		if err := row.Scan(&id); err != nil {
+			if isProductSlugConflict(err) {
+				return httpapi.NewError(http.StatusConflict, "PRODUCT_SLUG_EXISTS", "product slug already exists in this shop", nil)
+			}
+			return httpapi.DBError("failed to create product", err)
 		}
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to create product", map[string]interface{}{"error": err.Error()})
-		return
-	}
-	if err := s.audit(c, shopID, "admin.product.create", "product", id, map[string]interface{}{
-		"category_id": req.CategoryID,
-		"slug":        req.Slug,
-		"is_active":   isActive,
-	}); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		if err := s.audit(c, tx, shopID, "admin.product.create", "product", id, map[string]interface{}{
+			"category_id": req.CategoryID,
+			"slug":        req.Slug,
+			"is_active":   isActive,
+		}); err != nil {
+			return httpapi.DBError("failed to write audit log", err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		httpapi.Respond(c, txErr)
 		return
 	}
 
@@ -452,7 +457,9 @@ SELECT EXISTS (
 	imagesJSON, _ := json.Marshal(req.Images)
 	attributesJSON, _ := json.Marshal(req.Attributes)
 
-	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+	ctx := c.Request.Context()
+	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `
 UPDATE products
 SET
   category_id = NULLIF($1, '')::uuid,
@@ -471,36 +478,36 @@ SET
   updated_at = NOW()
 WHERE id = $14 AND shop_id = $15 AND stock = $16
 `, req.CategoryID, req.Name, req.Slug, req.Description, req.Price, req.ComparePrice, string(imagesJSON), req.Stock, req.LowStockThreshold, req.SKU, isActive, hideWhenOutOfStock, string(attributesJSON), productID, shopID, expectedStock)
-	if err != nil {
-		if isProductSlugConflict(err) {
-			httpapi.Fail(c, http.StatusConflict, "PRODUCT_SLUG_EXISTS", "product slug already exists in this shop", nil)
-			return
+		if err != nil {
+			if isProductSlugConflict(err) {
+				return httpapi.NewError(http.StatusConflict, "PRODUCT_SLUG_EXISTS", "product slug already exists in this shop", nil)
+			}
+			return httpapi.DBError("failed to update product", err)
 		}
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to update product", map[string]interface{}{"error": err.Error()})
-		return
-	}
-	affected, _ := res.RowsAffected()
-	if affected == 0 {
-		var exists bool
-		if err := s.deps.DB.QueryRowContext(c.Request.Context(), `
+		affected, _ := res.RowsAffected()
+		if affected == 0 {
+			var exists bool
+			if err := tx.QueryRowContext(ctx, `
 SELECT EXISTS (SELECT 1 FROM products WHERE id = $1 AND shop_id = $2)
 `, productID, shopID).Scan(&exists); err != nil {
-			httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to verify product stock", map[string]interface{}{"error": err.Error()})
-			return
+				return httpapi.DBError("failed to verify product stock", err)
+			}
+			if !exists {
+				return httpapi.NewError(http.StatusNotFound, "PRODUCT_NOT_FOUND", "product not found", nil)
+			}
+			return httpapi.NewError(http.StatusConflict, "PRODUCT_STOCK_CHANGED", "stock changed while this product was open; reload the product and try again", nil)
 		}
-		if !exists {
-			httpapi.Fail(c, http.StatusNotFound, "PRODUCT_NOT_FOUND", "product not found", nil)
-			return
+		if err := s.audit(c, tx, shopID, "admin.product.update", "product", productID, map[string]interface{}{
+			"category_id": req.CategoryID,
+			"slug":        req.Slug,
+			"is_active":   isActive,
+		}); err != nil {
+			return httpapi.DBError("failed to write audit log", err)
 		}
-		httpapi.Fail(c, http.StatusConflict, "PRODUCT_STOCK_CHANGED", "stock changed while this product was open; reload the product and try again", nil)
-		return
-	}
-	if err := s.audit(c, shopID, "admin.product.update", "product", productID, map[string]interface{}{
-		"category_id": req.CategoryID,
-		"slug":        req.Slug,
-		"is_active":   isActive,
-	}); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		return nil
+	})
+	if txErr != nil {
+		httpapi.Respond(c, txErr)
 		return
 	}
 
@@ -523,22 +530,27 @@ func (s *Server) AdminDeleteProduct(c *gin.Context) {
 		return
 	}
 
-	res, err := s.deps.DB.ExecContext(c.Request.Context(), `
+	ctx := c.Request.Context()
+	txErr := s.withTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `
 UPDATE products
 SET is_active = FALSE, updated_at = NOW()
 WHERE id = $1 AND shop_id = $2
 `, productID, shopID)
-	if err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to delete product", map[string]interface{}{"error": err.Error()})
-		return
-	}
-	affected, _ := res.RowsAffected()
-	if affected == 0 {
-		httpapi.Fail(c, http.StatusNotFound, "PRODUCT_NOT_FOUND", "product not found", nil)
-		return
-	}
-	if err := s.audit(c, shopID, "admin.product.deactivate", "product", productID, nil); err != nil {
-		httpapi.Fail(c, http.StatusInternalServerError, "DB_ERROR", "failed to write audit log", map[string]interface{}{"error": err.Error()})
+		if err != nil {
+			return httpapi.DBError("failed to delete product", err)
+		}
+		affected, _ := res.RowsAffected()
+		if affected == 0 {
+			return httpapi.NewError(http.StatusNotFound, "PRODUCT_NOT_FOUND", "product not found", nil)
+		}
+		if err := s.audit(c, tx, shopID, "admin.product.deactivate", "product", productID, nil); err != nil {
+			return httpapi.DBError("failed to write audit log", err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		httpapi.Respond(c, txErr)
 		return
 	}
 
