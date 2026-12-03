@@ -92,6 +92,14 @@ Next.js 16 `proxy.ts` file, so confirm each one on the first preview deployment:
    shop administrator signed in. This was checked locally only as far as the
    manifest files and their links; no phone installed it.
 
+7. Client address for the rate limits. Open the site from two networks (for
+   example home Wi-Fi and mobile data), then read the `client_ip` field of the
+   API request log for both. If both requests show the same address, the API
+   sees Cloud Run's front end and not the customer, and every rate limit is
+   shared by all customers (`docs/production-operations.md`, "Limits to know").
+   Then set `TRUSTED_PROXIES` to the address ranges that Google documents for
+   that front end and repeat the check. This could not be measured locally.
+
 ## Launch verification
 
 After an approved production deployment, export the values listed in the launch evidence template and run:

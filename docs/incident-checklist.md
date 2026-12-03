@@ -1,54 +1,64 @@
 # Incident Checklist
 
-Last updated: 2026-05-31
+Last updated: 2026-12-03
 
-Use this checklist for production incidents until a full on-call system exists.
+For the person who runs the service when a shop or a customer reports that
+something does not work.
 
-## First Response
+## First, write down and look
 
-- Record incident start time, reporter, affected shop, and affected workflow.
-- Check frontend availability and backend `GET /api/health`.
-- Check recent backend logs for HTTP 5xx, checkout failures, upload failures,
-  Firebase verification errors, and PostgreSQL errors.
-- Check PostgreSQL availability, connection count, and latest backup status.
-- Pause risky admin operations if product, stock, order, or payment state is
-  inconsistent.
+1. Write down the time, who reported it, which shop, and what they tried to do.
+2. Open the site's `/health` and the API's `/api/health`.
+3. Read the newest API log lines for HTTP 5xx answers and for database,
+   Firebase or upload errors. Each line has a request id, which joins the
+   lines of one request.
+4. Before you change anything, note the current Netlify deployment and the
+   current Cloud Run revision. You need them to go back.
 
-## Customer Impact
+Never copy a guest's order token, a Firebase token or a full customer address
+into notes or a chat.
 
-- Identify whether the issue affects browse, cart, checkout, order detail,
-  admin login, image upload, or order status updates.
-- Estimate affected orders and shops.
-- Preserve order IDs, timestamps, and customer contact references needed for
-  support follow-up.
-- Avoid logging or sharing guest access tokens, Firebase tokens, or full
-  customer addresses in incident notes.
+## Find the cause by what is broken
 
-## Mitigation
+| What the report says | Look at first |
+|---|---|
+| The site does not open | Netlify deployment status; `/health` |
+| Pages open, but no products, or every action fails | `/api/health`; Cloud Run revision and its log; the database |
+| The first page after a quiet time is slow | Expected: the API instance starts on the first request |
+| Sign-in fails for everybody | Firebase Authorized Domains; `CORS_ALLOW_ORIGINS`; Firebase status |
+| An order cannot be placed | The answer's error code. `SHOP_ORDERS_PAUSED`: the shop stopped orders. A stock or cart code: the cart changed, the customer reviews it. HTTP 429: a rate limit (see "Client address" in `production-operations.md`) |
+| A customer says "the shop did not see my order" | The shop had its admin area closed. The order is in its list, but the message and the sound come only while that page is open |
+| Stock does not come back for orders nobody confirmed | The Cloud Scheduler job and its last answer (`production-operations.md`, "The timed job") |
+| A picture upload fails | Cloudinary credentials and status. Products keep the pictures they have |
+| A shop's change does not show on its storefront | Wait 60 seconds: storefront pages are cached that long |
 
-- If frontend-only, roll back to the previous frontend deployment.
-- If API-only and no incompatible migration shipped, roll back to the previous
-  API image.
-- If database state is corrupted, stop writes and follow
-  `docs/production-operations.md` restore procedure.
-- If rate limits are blocking legitimate users, adjust edge/provider limits
-  first; do not disable checkout or auth limits globally without recording why.
-- If image uploads fail, keep product forms usable with existing image URLs
-  until Cloudinary credentials or provider status are fixed.
+## Reduce the harm
 
-## Verification
+- A shop with wrong stock, wrong prices or a problem with its orders can stop
+  new orders itself: **Admin → Settings → Pause new orders**.
+- Fault in the site only: publish the previous Netlify deployment.
+- Fault in the API only: send traffic to the previous Cloud Run revision,
+  unless the new revision applied a database migration that the old one cannot
+  work with. Check that first.
+- Wrong or lost data: stop writes and follow "Backups and restore" in
+  `docs/production-operations.md`. Restore into a new database, never over the
+  live one.
+- A rate limit blocks real customers: find out why first. Do not remove the
+  limits on sign-in and orders.
 
-- Backend health passes.
-- Storefront loads.
-- Cart add/update/remove works.
-- Guest checkout creates a viewable order.
-- Admin order list loads.
-- Admin status update works for a test order.
-- Logs show no repeated 5xx errors for the fixed path.
+## Confirm that it works again
 
-## Closeout
+- `/api/health` answers.
+- A shop's home page opens with products.
+- A product goes into the cart, and its quantity changes.
+- A guest places an order and sees its page.
+- The shop's admin area lists that order and can confirm it. Cancel it after.
+- The log shows no new 5xx answer for what was broken.
 
-- Record root cause, mitigation, affected users/orders, and follow-up tasks.
-- Confirm backup status after the incident.
-- Add a regression test or runbook update for repeatable failures.
-- Remove temporary config changes.
+## Close
+
+- Write down the cause, what you did, and which shops and orders it touched.
+  Tell those shops.
+- Look at the newest database backup.
+- Undo each temporary change of configuration.
+- If it can happen again, add a test or a line to this checklist.
