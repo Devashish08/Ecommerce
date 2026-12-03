@@ -72,6 +72,8 @@ export interface ShopSettings {
   orders_paused_message?: string;
   upi_id?: string;
   upi_payee_name?: string;
+  // Public: shown on the shop's refund policy page.
+  refund_policy_note?: string;
 }
 
 // What a settings save sends: a null key is removed, an absent key is kept.

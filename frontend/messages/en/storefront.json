@@ -372,5 +372,9 @@
       "description": "Shop {name} online for pickup and local delivery.",
       "shortDescription": "Shop {name} online."
     }
+  },
+  "Policies": {
+    "lastUpdated": "Last updated: {date}",
+    "shopNoteHeading": "Refund note from {shop}"
   }
 }

@@ -372,5 +372,9 @@
       "description": "{name} से ऑनलाइन खरीदें, पिकअप या लोकल डिलीवरी के लिए।",
       "shortDescription": "{name} से ऑनलाइन खरीदें।"
     }
+  },
+  "Policies": {
+    "lastUpdated": "पिछला बदलाव: {date}",
+    "shopNoteHeading": "{shop} की ओर से रिफ़ंड की जानकारी"
   }
 }

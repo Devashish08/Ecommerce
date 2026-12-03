@@ -372,5 +372,9 @@
       "description": "{name} ನಲ್ಲಿ ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ಖರೀದಿಸಿ, ಪಿಕಪ್ ಅಥವಾ ಸ್ಥಳೀಯ ಡೆಲಿವರಿಗಾಗಿ.",
       "shortDescription": "{name} ನಲ್ಲಿ ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ಖರೀದಿಸಿ."
     }
+  },
+  "Policies": {
+    "lastUpdated": "ಕೊನೆಯ ಬದಲಾವಣೆ: {date}",
+    "shopNoteHeading": "{shop} ಅವರ ರೀಫಂಡ್ ಮಾಹಿತಿ"
   }
 }
