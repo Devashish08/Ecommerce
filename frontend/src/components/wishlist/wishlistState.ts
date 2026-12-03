@@ -5,8 +5,9 @@ export const useWishlistState = create<{
   userId: string | null;
   ids: string[];
   loading: boolean;
-  error: string | null;
-}>(() => ({ userId: null, ids: [], loading: false, error: null }));
+  // True when the last load failed; the button words the failure in the customer's language.
+  error: boolean;
+}>(() => ({ userId: null, ids: [], loading: false, error: false }));
 
 let pending: { userId: string; token: object; promise: Promise<void> } | null = null;
 
@@ -15,7 +16,7 @@ let pending: { userId: string; token: object; promise: Promise<void> } | null = 
 export function loadWishlist(userId: string): Promise<void> {
   if (pending?.userId === userId) return pending.promise;
   const state = useWishlistState.getState();
-  useWishlistState.setState({ userId, ids: state.userId === userId ? state.ids : [], loading: true, error: null });
+  useWishlistState.setState({ userId, ids: state.userId === userId ? state.ids : [], loading: true, error: false });
   const token = {};
   const request = Promise.resolve().then(async () => {
     try {
@@ -25,7 +26,7 @@ export function loadWishlist(userId: string): Promise<void> {
       useWishlistState.setState({ ids: response.data.map((item) => item.product.id) });
     } catch {
       if (pending?.token === token) {
-        useWishlistState.setState({ error: 'Could not load wishlist. Try again.' });
+        useWishlistState.setState({ error: true });
       }
     } finally {
       if (pending?.token === token) {
@@ -40,5 +41,5 @@ export function loadWishlist(userId: string): Promise<void> {
 
 export function clearWishlist() {
   pending = null;
-  useWishlistState.setState({ userId: null, ids: [], loading: false, error: null });
+  useWishlistState.setState({ userId: null, ids: [], loading: false, error: false });
 }

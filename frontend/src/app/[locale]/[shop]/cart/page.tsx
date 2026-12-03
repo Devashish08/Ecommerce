@@ -1,6 +1,7 @@
 'use client';
 
 import { use } from 'react';
+import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { ShoppingCart, Trash2, ArrowLeft, ShoppingBag, AlertTriangle } from 'lucide-react';
 import {
@@ -27,6 +28,7 @@ interface CartPageProps {
 }
 
 export default function CartPage({ params }: CartPageProps) {
+  const t = useTranslations('Cart');
   const { shop } = use(params);
   const router = useRouter();
 
@@ -38,7 +40,7 @@ export default function CartPage({ params }: CartPageProps) {
   const { updateQuantity, removeItem, clearCart, initCart, isLoading, isSyncing, error, notice } = useCartStore();
 
   if (isLoading) return <PageLoader />;
-  if (error) return <ErrorDisplay title="Could not update cart" message={error} onRetry={() => { void initCart(shop); }} />;
+  if (error) return <ErrorDisplay title={t('updateFailedTitle')} message={error} onRetry={() => { void initCart(shop); }} />;
 
   // Check if cart belongs to a different shop
   const isDifferentShop = cartShopSlug && cartShopSlug !== shop && cartItems.length > 0;
@@ -51,22 +53,21 @@ export default function CartPage({ params }: CartPageProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-amber-500" />
-              Cart from Different Shop
+              {t('differentShopTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-muted-foreground">
-              You have items in your cart from a different shop ({cartShopSlug}).
-              Each cart can only contain items from one shop at a time.
+              {t('differentShopMessage', { shop: cartShopSlug })}
             </p>
             <p className="text-sm text-muted-foreground">
-              You can either continue shopping in that shop, or clear your cart to start fresh here.
+              {t('differentShopHint')}
             </p>
           </CardContent>
           <CardFooter className="flex flex-col sm:flex-row gap-3">
             <Button variant="outline" asChild className="w-full sm:w-auto">
               <Link href={`/${cartShopSlug}/cart`}>
-                Go to {cartShopSlug} Cart
+                {t('goToOtherCart', { shop: cartShopSlug })}
               </Link>
             </Button>
             <Button
@@ -74,7 +75,7 @@ export default function CartPage({ params }: CartPageProps) {
               onClick={clearCart}
               className="w-full sm:w-auto"
             >
-              Clear Cart & Start Fresh
+              {t('clearAndStartFresh')}
             </Button>
           </CardFooter>
         </Card>
@@ -89,10 +90,10 @@ export default function CartPage({ params }: CartPageProps) {
         {notice && <p role="status" className="mb-4">{notice}</p>}
         <EmptyState
           icon={<ShoppingCart className="h-16 w-16" />}
-          title="Your cart is empty"
-          description="Looks like you haven't added any items to your cart yet. Start shopping to fill it up!"
+          title={t('emptyTitle')}
+          description={t('emptyDescription')}
           action={{
-            label: 'Continue Shopping',
+            label: t('continueShopping'),
             onClick: () => router.push(`/${shop}`),
           }}
           className="min-h-[60vh]"
@@ -110,9 +111,9 @@ export default function CartPage({ params }: CartPageProps) {
       {/* Page Header */}
       <div className="mb-4 flex items-center justify-between gap-3 md:mb-8">
         <div>
-          <h1 className="text-xl font-bold md:text-3xl">Shopping Cart</h1>
+          <h1 className="text-xl font-bold md:text-3xl">{t('title')}</h1>
           <p className="text-sm text-muted-foreground md:mt-1 md:text-base">
-            {itemCount} {itemCount === 1 ? 'item' : 'items'} in your cart
+            {t('itemsInCart', { count: itemCount })}
           </p>
         </div>
         <Button
@@ -123,7 +124,7 @@ export default function CartPage({ params }: CartPageProps) {
           className="text-destructive hover:bg-destructive-soft hover:text-destructive"
         >
           <Trash2 className="mr-1 h-4 w-4" aria-hidden="true" />
-          Clear Cart
+          {t('clear')}
         </Button>
       </div>
 
@@ -164,7 +165,7 @@ export default function CartPage({ params }: CartPageProps) {
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`Remove ${item.product.name}`}
+                      aria-label={t('remove', { name: item.product.name })}
                       onClick={() => removeItem(item.id)}
                       disabled={isSyncing}
                       className="-mr-2 -mt-2 shrink-0 text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
@@ -203,27 +204,27 @@ export default function CartPage({ params }: CartPageProps) {
         <div className="lg:col-span-1">
           <Card className="lg:sticky lg:top-36">
             <CardHeader>
-              <CardTitle>Order Summary</CardTitle>
+              <CardTitle>{t('orderSummary')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {missingForFreeDelivery > 0 && (
                 <p className="rounded-lg bg-info-soft px-3 py-2 text-sm text-info">
-                  Add {formatPrice(missingForFreeDelivery)} more for free delivery.
+                  {t('addForFreeDelivery', { amount: formatPrice(missingForFreeDelivery) })}
                 </p>
               )}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">
-                  Subtotal ({itemCount} {itemCount === 1 ? 'item' : 'items'})
+                  {t('subtotal', { count: itemCount })}
                 </span>
                 <span className="font-medium">{formatPrice(subtotal)}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Delivery</span>
-                <span className="text-muted-foreground">Calculated at checkout</span>
+                <span className="text-muted-foreground">{t('delivery')}</span>
+                <span className="text-muted-foreground">{t('deliveryAtCheckout')}</span>
               </div>
               <Separator />
               <div className="flex justify-between text-lg font-semibold">
-                <span>Total</span>
+                <span>{t('total')}</span>
                 <span>{formatPrice(subtotal)}</span>
               </div>
             </CardContent>
@@ -233,7 +234,7 @@ export default function CartPage({ params }: CartPageProps) {
                 <Button asChild className="h-12 w-full" size="lg">
                   <Link href={`/${shop}/checkout`} aria-disabled={isSyncing} onClick={event => { if (isSyncing) event.preventDefault(); }}>
                     <ShoppingBag className="mr-2 h-4 w-4" aria-hidden="true" />
-                    Proceed to Checkout
+                    {t('proceed')}
                     <span className="ml-1 md:hidden">· {formatPrice(subtotal)}</span>
                   </Link>
                 </Button>
@@ -241,7 +242,7 @@ export default function CartPage({ params }: CartPageProps) {
               <Button variant="outline" asChild className="w-full">
                 <Link href={`/${shop}`}>
                   <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Continue Shopping
+                  {t('continueShopping')}
                 </Link>
               </Button>
             </CardFooter>

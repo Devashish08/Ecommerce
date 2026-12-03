@@ -6,6 +6,7 @@ import { wishlistApi } from '@/lib/api';
 import { useAuthStore } from '@/store';
 import { Button } from '@/components/ui/button';
 import { Heart } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { safeRedirectPath } from '@/lib/redirect';
@@ -19,6 +20,7 @@ interface WishlistButtonProps {
 }
 
 export function WishlistButton({ productId, className, variant = 'icon', showLabel = false }: WishlistButtonProps) {
+  const t = useTranslations('Common.wishlist');
   const router = useRouter();
   const pathname = usePathname();
   const { isAuthenticated, user } = useAuthStore();
@@ -53,7 +55,7 @@ export function WishlistButton({ productId, className, variant = 'icon', showLab
         ? await wishlistApi.removeFromWishlist(productId)
         : await wishlistApi.addToWishlist(productId);
       if (!response.success) {
-        if (isCurrentUser()) toast.error(response.error?.message || 'Could not update wishlist');
+        if (isCurrentUser()) toast.error(response.error?.message || t('updateFailed'));
         return;
       }
       const current = useWishlistState.getState();
@@ -61,15 +63,15 @@ export function WishlistButton({ productId, className, variant = 'icon', showLab
       useWishlistState.setState({ ids: isInWishlist
         ? current.ids.filter((id) => id !== productId)
         : [...new Set([...current.ids, productId])] });
-      toast.success(isInWishlist ? 'Removed from wishlist' : 'Added to wishlist');
+      toast.success(isInWishlist ? t('removed') : t('added'));
     } catch {
-      if (isCurrentUser()) toast.error('Could not update wishlist. Try again.');
+      if (isCurrentUser()) toast.error(t('updateFailedRetry'));
     } finally {
       setIsSaving(false);
     }
   };
 
-  const label = saved.error && userId ? 'Retry wishlist' : isInWishlist ? 'Remove from wishlist' : 'Add to wishlist';
+  const label = saved.error && userId ? t('retryLabel') : isInWishlist ? t('remove') : t('add');
   return (
     <Button
       variant="ghost"
@@ -80,11 +82,11 @@ export function WishlistButton({ productId, className, variant = 'icon', showLab
       disabled={isLoading}
       aria-label={label}
       aria-pressed={isInWishlist}
-      title={saved.error && userId ? saved.error : label}
+      title={saved.error && userId ? t('loadFailed') : label}
     >
       <Heart className={cn(variant === 'icon-sm' ? 'h-3 w-3' : 'h-4 w-4', isInWishlist && 'fill-current', isLoading && 'animate-pulse')} />
       {showLabel && <span className="ml-2">{label}</span>}
-      {saved.error && userId && <span className="text-xs">Retry</span>}
+      {saved.error && userId && <span className="text-xs">{t('retry')}</span>}
     </Button>
   );
 }

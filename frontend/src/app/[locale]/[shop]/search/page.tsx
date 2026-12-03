@@ -2,6 +2,7 @@
 
 import { use } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Search } from 'lucide-react';
 import { Breadcrumb } from '@/components/common/Breadcrumb';
 import { PageLoader } from '@/components/common/LoadingSpinner';
@@ -14,6 +15,7 @@ interface SearchPageProps {
 }
 
 export default function SearchPage({ params }: SearchPageProps) {
+  const t = useTranslations('Search');
   const { shop } = use(params);
   const searchParams = useSearchParams();
   const query = searchParams.get('q')?.trim() || '';
@@ -28,16 +30,16 @@ export default function SearchPage({ params }: SearchPageProps) {
       <Breadcrumb
         items={[
           { label: currentShop.name, href: `/${shop}` },
-          { label: 'Search' },
+          { label: t('breadcrumb') },
         ]}
         className="mb-6"
       />
 
       <div className="mb-8 space-y-4">
         <div>
-          <h1 className="text-2xl font-bold">Search Results</h1>
+          <h1 className="text-2xl font-bold">{t('title')}</h1>
           <p className="text-muted-foreground">
-            {query ? `Results for "${query}"` : 'Enter a search term to find products'}
+            {query ? t('resultsFor', { query }) : t('prompt')}
           </p>
         </div>
 
@@ -46,10 +48,10 @@ export default function SearchPage({ params }: SearchPageProps) {
           <Input
             key={query}
             type="search"
-            aria-label="Search products"
+            aria-label={t('inputLabel')}
             name="q"
             defaultValue={query}
-            placeholder="Search products..."
+            placeholder={t('placeholder')}
             className="pl-10"
           />
         </form>
@@ -59,11 +61,11 @@ export default function SearchPage({ params }: SearchPageProps) {
         <PaginatedProductGrid
           shopSlug={shop}
           query={new URLSearchParams({ q: query }).toString()}
-          errorTitle="Unable to search products"
-          emptyMessage="No products matched your search."
+          errorTitle={t('failedTitle')}
+          emptyMessage={t('noMatch')}
         />
       ) : (
-        <ProductGrid products={[]} emptyMessage="Search for a product to begin." />
+        <ProductGrid products={[]} emptyMessage={t('begin')} />
       )}
     </div>
   );

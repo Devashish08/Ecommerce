@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { useParams } from 'next/navigation';
@@ -9,6 +10,7 @@ import { useBottomBarVisible } from '@/components/shop/CartBar';
 import { cn, formatIndianPhone, getWhatsAppLink, normalizeIndianMobile10 } from '@/lib/utils';
 
 export function ShopFooter() {
+  const t = useTranslations('ShopChrome.footer');
   const { currentShop } = useShop();
   const bottomBarVisible = useBottomBarVisible();
   const { shop } = useParams<{ shop: string }>();
@@ -21,9 +23,9 @@ export function ShopFooter() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {/* Shop Info */}
           <div>
-            <h3 className="font-semibold mb-4">{currentShop?.name || 'Shop'}</h3>
+            <h3 className="font-semibold mb-4">{currentShop?.name || t('shopFallback')}</h3>
             <p className="text-sm text-muted-foreground mb-4">
-              Welcome to our shop
+              {t('welcome')}
             </p>
             {currentShop?.whatsapp_number && (
               <a
@@ -33,33 +35,33 @@ export function ShopFooter() {
                 className="inline-flex items-center gap-2 text-sm text-green-600 hover:text-green-700"
               >
                 <MessageCircle className="h-4 w-4" />
-                Chat on WhatsApp
+                {t('chatOnWhatsApp')}
               </a>
             )}
           </div>
 
           {/* Quick Links */}
           <div>
-            <h3 className="font-semibold mb-4">Quick Links</h3>
+            <h3 className="font-semibold mb-4">{t('quickLinks')}</h3>
             <ul className="space-y-2 text-sm">
               <li>
                 <Link href={`/${shopSlug}`} className="text-muted-foreground hover:text-foreground">
-                  All Products
+                  {t('allProducts')}
                 </Link>
               </li>
               <li>
                 <Link href={`/${shopSlug}/cart`} className="text-muted-foreground hover:text-foreground">
-                  Cart
+                  {t('cart')}
                 </Link>
               </li>
               <li>
                 <Link href="/account/orders" className="text-muted-foreground hover:text-foreground">
-                  Track Order
+                  {t('trackOrder')}
                 </Link>
               </li>
               <li>
                 <Link href={`/${shopSlug}/contact`} className="text-muted-foreground hover:text-foreground">
-                  Contact Us
+                  {t('contactUs')}
                 </Link>
               </li>
             </ul>
@@ -67,21 +69,21 @@ export function ShopFooter() {
 
           {/* Policies */}
           <div>
-            <h3 className="font-semibold mb-4">Policies</h3>
+            <h3 className="font-semibold mb-4">{t('policies')}</h3>
             <ul className="space-y-2 text-sm">
               <li>
                 <Link href={`/${shopSlug}/policies/terms`} className="text-muted-foreground hover:text-foreground">
-                  Terms of Service
+                  {t('terms')}
                 </Link>
               </li>
               <li>
                 <Link href={`/${shopSlug}/policies/privacy`} className="text-muted-foreground hover:text-foreground">
-                  Privacy Policy
+                  {t('privacy')}
                 </Link>
               </li>
               <li>
                 <Link href={`/${shopSlug}/policies/refund`} className="text-muted-foreground hover:text-foreground">
-                  Refund Policy
+                  {t('refund')}
                 </Link>
               </li>
             </ul>
@@ -89,7 +91,7 @@ export function ShopFooter() {
 
           {/* Contact */}
           <div>
-            <h3 className="font-semibold mb-4">Contact</h3>
+            <h3 className="font-semibold mb-4">{t('contact')}</h3>
             <ul className="space-y-3 text-sm">
               {phone && (
                 <li className="flex items-center gap-2 text-muted-foreground">
@@ -109,7 +111,7 @@ export function ShopFooter() {
 
         {/* Copyright */}
         <div className="border-t mt-8 pt-4 flex flex-col items-center gap-4 text-sm text-muted-foreground sm:flex-row sm:justify-between">
-          <p>&copy; {new Date().getFullYear()} {currentShop?.name}. All rights reserved.</p>
+          <p>{t('copyright', { year: new Date().getFullYear(), name: currentShop?.name ?? '' })}</p>
           <LanguageSwitcher />
         </div>
       </div>
@@ -117,13 +119,13 @@ export function ShopFooter() {
       {/* Floating WhatsApp Button */}
       {currentShop?.whatsapp_number && (
         <button
-          onClick={() => window.open(getWhatsAppLink(currentShop.whatsapp_number!, `Hi, I'm interested in products from ${currentShop.name}`), '_blank')}
+          onClick={() => window.open(getWhatsAppLink(currentShop.whatsapp_number!, t('whatsAppGreeting', { name: currentShop.name })), '_blank')}
           className={cn(
             'fixed right-4 z-50 rounded-full bg-green-600 p-3.5 text-white shadow-lg transition-transform hover:scale-110 hover:bg-green-700 md:bottom-6 md:right-6 md:p-4',
             // On a phone the cart bar or the product action row owns the bottom edge.
             bottomBarVisible ? 'bottom-24' : 'bottom-6',
           )}
-          aria-label="Contact on WhatsApp"
+          aria-label={t('contactOnWhatsApp')}
         >
           <MessageCircle className="h-6 w-6" />
         </button>

@@ -1,21 +1,23 @@
 'use client';
 
 import { MessageCircle, MapPin, Phone, Store } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useShop } from '@/components/shop/ShopContext';
 import { formatIndianPhone, getWhatsAppLink, normalizeIndianMobile10 } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function ShopContactPage() {
+  const t = useTranslations('Contact');
   const { currentShop } = useShop();
   const phone = normalizeIndianMobile10(currentShop?.whatsapp_number || '');
 
   return (
     <div className="container mx-auto max-w-4xl px-4 py-10">
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">Contact {currentShop?.name || 'Shop'}</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t('title', { name: currentShop?.name || t('shopFallback') })}</h1>
         <p className="text-muted-foreground">
-          Reach the shop for order questions, returns, pickup details, and product support.
+          {t('intro')}
         </p>
       </div>
 
@@ -24,7 +26,7 @@ export default function ShopContactPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <MessageCircle className="h-4 w-4" />
-              WhatsApp
+              {t('whatsapp')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -33,16 +35,16 @@ export default function ShopContactPage() {
                 <a
                   href={getWhatsAppLink(
                     currentShop.whatsapp_number,
-                    `Hi, I need support from ${currentShop.name}`
+                    t('whatsAppMessage', { name: currentShop.name })
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Chat on WhatsApp
+                  {t('chatOnWhatsApp')}
                 </a>
               </Button>
             ) : (
-              <p className="text-sm text-muted-foreground">WhatsApp support is not configured.</p>
+              <p className="text-sm text-muted-foreground">{t('whatsappMissing')}</p>
             )}
           </CardContent>
         </Card>
@@ -51,7 +53,7 @@ export default function ShopContactPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Phone className="h-4 w-4" />
-              Phone
+              {t('phone')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -60,7 +62,7 @@ export default function ShopContactPage() {
                 {formatIndianPhone(phone)}
               </a>
             ) : (
-              <p className="text-sm text-muted-foreground">Phone support is not configured.</p>
+              <p className="text-sm text-muted-foreground">{t('phoneMissing')}</p>
             )}
           </CardContent>
         </Card>
@@ -69,7 +71,7 @@ export default function ShopContactPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Store className="h-4 w-4" />
-              Store
+              {t('store')}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -83,11 +85,11 @@ export default function ShopContactPage() {
                 </p>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">Store address is not configured.</p>
+              <p className="text-sm text-muted-foreground">{t('addressMissing')}</p>
             )}
             {currentShop?.settings?.pickup_hours && (
               <p className="text-sm text-muted-foreground">
-                Pickup hours: {currentShop.settings.pickup_hours}
+                {t('pickupHours', { hours: currentShop.settings.pickup_hours })}
               </p>
             )}
           </CardContent>

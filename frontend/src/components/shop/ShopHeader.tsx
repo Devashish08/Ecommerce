@@ -16,6 +16,7 @@ import { safeImageUrl } from '@/lib/utils';
 
 export function ShopHeader() {
   const t = useTranslations('Storefront.search');
+  const tc = useTranslations('ShopChrome.header');
   const router = useRouter();
   const pathname = usePathname();
   const { shop } = useParams<{ shop: string }>();
@@ -56,7 +57,7 @@ export function ShopHeader() {
                 <SafeImage src={logoUrl} alt="" eager />
               </span>
             ) : null}
-            <span className="truncate text-lg font-bold md:text-xl">{currentShop?.name || 'Shop'}</span>
+            <span className="truncate text-lg font-bold md:text-xl">{currentShop?.name || tc('shopFallback')}</span>
           </Link>
 
           {/* Search: a row of its own on a phone, between name and actions on a wide screen */}
@@ -79,7 +80,7 @@ export function ShopHeader() {
           <div className="flex shrink-0 items-center gap-1 md:gap-2">
             {/* Cart */}
             <Button asChild variant="ghost" size="icon" className="relative">
-              <Link href={`/${shopSlug}/cart`} aria-label="Cart">
+              <Link href={`/${shopSlug}/cart`} aria-label={tc('cart')}>
                 <ShoppingCart className="h-5 w-5" />
                 {cartItemCount > 0 && (
                   <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
@@ -92,14 +93,14 @@ export function ShopHeader() {
             {/* Account */}
             {isAuthenticated ? (
               <Button asChild variant="ghost" size="icon">
-                <Link href="/account" aria-label="My account">
+                <Link href="/account" aria-label={tc('myAccountLabel')}>
                   <User className="h-5 w-5" />
                 </Link>
               </Button>
             ) : (
               <Button asChild variant="ghost" size="sm" className="hidden sm:flex">
                 <Link href={loginHref}>
-                  Login
+                  {tc('login')}
                 </Link>
               </Button>
             )}
@@ -107,19 +108,19 @@ export function ShopHeader() {
             {/* Mobile Menu */}
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild className="md:hidden">
-                <Button variant="ghost" size="icon" aria-label="Open shop menu">
+                <Button variant="ghost" size="icon" aria-label={tc('openMenu')}>
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
               <SheetContent side="right" className="w-[300px] sm:w-[400px]">
-                <SheetTitle className="sr-only">Shop menu</SheetTitle>
+                <SheetTitle className="sr-only">{tc('menuTitle')}</SheetTitle>
                 <SheetDescription className="sr-only">
-                  Browse categories and open account links.
+                  {tc('menuDescription')}
                 </SheetDescription>
                 <nav className="flex flex-col gap-4 mt-8">
                   {/* Categories */}
                   <div className="border-t pt-4">
-                    <h3 className="font-semibold mb-2">Categories</h3>
+                    <h3 className="font-semibold mb-2">{tc('categories')}</h3>
                     <ul className="space-y-2">
                       {categories.map((category) => (
                         <li key={category.id}>
@@ -141,23 +142,23 @@ export function ShopHeader() {
                       <ul className="space-y-2">
                         <li>
                           <Link href="/account" onClick={() => setMobileMenuOpen(false)}>
-                            My Account
+                            {tc('myAccount')}
                           </Link>
                         </li>
                         <li>
                           <Link href="/account/orders" onClick={() => setMobileMenuOpen(false)}>
-                            My Orders
+                            {tc('myOrders')}
                           </Link>
                         </li>
                         <li>
                           <Link href="/account/wishlist" onClick={() => setMobileMenuOpen(false)}>
-                            Wishlist
+                            {tc('wishlist')}
                           </Link>
                         </li>
                       </ul>
                     ) : (
                       <Button asChild className="w-full">
-                        <Link href={loginHref} onClick={() => setMobileMenuOpen(false)}>Login / Sign Up</Link>
+                        <Link href={loginHref} onClick={() => setMobileMenuOpen(false)}>{tc('loginSignUp')}</Link>
                       </Button>
                     )}
                   </div>
@@ -173,7 +174,7 @@ export function ShopHeader() {
             href={`/${shopSlug}`}
             className="text-muted-foreground hover:text-foreground transition-colors"
           >
-            All Products
+            {tc('allProducts')}
           </Link>
           {categories.slice(0, 6).map((category) => (
             <Link
@@ -185,7 +186,7 @@ export function ShopHeader() {
             </Link>
           ))}
           {categories.length > 6 && (
-            <span className="text-muted-foreground">+{categories.length - 6} more</span>
+            <span className="text-muted-foreground">{tc('moreCategories', { count: categories.length - 6 })}</span>
           )}
         </nav>
       </div>

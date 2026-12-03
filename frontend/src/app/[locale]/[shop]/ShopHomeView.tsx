@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { useShop } from '@/components/shop/ShopContext';
 import { shopApi } from '@/lib/api';
@@ -21,9 +22,11 @@ interface ShopHomeViewProps {
 }
 
 export function ShopHomeView({ initialProducts }: ShopHomeViewProps) {
+  const t = useTranslations('ShopHome');
   const { currentShop, categories } = useShop();
   const [products, setProducts] = useState<Product[]>(initialProducts ?? []);
   const [isLoading, setIsLoading] = useState(initialProducts == null);
+  // An empty string is a failure without a server message; the screen then words it in the customer's language.
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const shopSlug = currentShop?.slug;
@@ -45,11 +48,11 @@ export function ShopHomeView({ initialProducts }: ShopHomeViewProps) {
           setProducts(response.data.items || []);
         } else {
           setProducts([]);
-          setError(response.error?.message || 'Failed to load products');
+          setError(response.error?.message || '');
         }
       } catch {
         setProducts([]);
-        setError('Failed to load products');
+        setError('');
       } finally {
         setIsLoading(false);
       }
@@ -64,7 +67,7 @@ export function ShopHomeView({ initialProducts }: ShopHomeViewProps) {
 
   const bannerUrl = currentShop.settings?.banner_url ? safeImageUrl(currentShop.settings.banner_url, '') : '';
   const logoUrl = currentShop.settings?.logo_url ? safeImageUrl(currentShop.settings.logo_url, '') : '';
-  const shortDescription = currentShop.settings?.short_description || 'Browse products available for pickup and local delivery.';
+  const shortDescription = currentShop.settings?.short_description || t('defaultDescription');
 
   return (
     <div className="container mx-auto px-4 py-4 md:py-8">
@@ -89,7 +92,7 @@ export function ShopHomeView({ initialProducts }: ShopHomeViewProps) {
               <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-background ring-1 ring-border md:h-16 md:w-16">
                 <Image
                   src={logoUrl}
-                  alt={`${currentShop.name} logo`}
+                  alt={t('logoAlt', { name: currentShop.name })}
                   fill
                   className="object-cover"
                   sizes="64px"
@@ -108,13 +111,13 @@ export function ShopHomeView({ initialProducts }: ShopHomeViewProps) {
                   {currentShop.settings?.delivery_enabled && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 text-success">
                       <Truck className="h-3.5 w-3.5" aria-hidden="true" />
-                      Delivery Available
+                      {t('deliveryAvailable')}
                     </span>
                   )}
                   {currentShop.settings?.pickup_enabled && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-info-soft px-2.5 py-1 text-info">
                       <Store className="h-3.5 w-3.5" aria-hidden="true" />
-                      Store Pickup
+                      {t('storePickup')}
                     </span>
                   )}
                 </div>
@@ -127,7 +130,7 @@ export function ShopHomeView({ initialProducts }: ShopHomeViewProps) {
       {/* Categories Section: one row that scrolls sideways on a phone */}
       {categories.length > 0 && (
         <section className="mb-8">
-          <h2 className="mb-4 text-lg font-semibold md:text-2xl">Shop by Category</h2>
+          <h2 className="mb-4 text-lg font-semibold md:text-2xl">{t('shopByCategory')}</h2>
           <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:flex-wrap md:gap-6 md:overflow-visible md:px-0">
             {categories.map((category) => (
               <CategoryCard
@@ -143,9 +146,9 @@ export function ShopHomeView({ initialProducts }: ShopHomeViewProps) {
       {/* Featured Products Section */}
       <section>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold md:text-2xl">Featured Products</h2>
+          <h2 className="text-lg font-semibold md:text-2xl">{t('featuredProducts')}</h2>
           <Button variant="ghost" asChild className="text-primary">
-            <Link href={`/${currentShop.slug}/category/all`}>View All</Link>
+            <Link href={`/${currentShop.slug}/category/all`}>{t('viewAll')}</Link>
           </Button>
         </div>
 
@@ -159,16 +162,16 @@ export function ShopHomeView({ initialProducts }: ShopHomeViewProps) {
               </div>
             ))}
           </div>
-        ) : error ? (
+        ) : error !== null ? (
           <ErrorDisplay
-            title="Unable to load products"
-            message={error}
+            title={t('loadFailedTitle')}
+            message={error || t('loadFailed')}
             onRetry={() => setRetryKey((value) => value + 1)}
           />
         ) : (
           <ProductGrid
             products={products}
-            emptyMessage="No products available yet. Check back soon!"
+            emptyMessage={t('empty')}
           />
         )}
       </section>
@@ -184,9 +187,9 @@ export function ShopHomeView({ initialProducts }: ShopHomeViewProps) {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
-              <h3 className="font-semibold md:mb-2">Local Delivery</h3>
+              <h3 className="font-semibold md:mb-2">{t('localDelivery')}</h3>
               <p className="text-sm text-muted-foreground">
-                We deliver to select areas. Enter your pincode at checkout.
+                {t('localDeliveryHint')}
               </p>
             </div>
           )}
@@ -199,9 +202,9 @@ export function ShopHomeView({ initialProducts }: ShopHomeViewProps) {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                 </svg>
               </div>
-              <h3 className="font-semibold md:mb-2">Store Pickup</h3>
+              <h3 className="font-semibold md:mb-2">{t('storePickup')}</h3>
               <p className="text-sm text-muted-foreground">
-                {currentShop.settings?.pickup_hours || 'Visit our store to pickup your order'}
+                {currentShop.settings?.pickup_hours || t('pickupHint')}
               </p>
             </div>
           )}
@@ -213,9 +216,9 @@ export function ShopHomeView({ initialProducts }: ShopHomeViewProps) {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
               </svg>
             </div>
-            <h3 className="font-semibold md:mb-2">Need Help?</h3>
+            <h3 className="font-semibold md:mb-2">{t('needHelp')}</h3>
             <p className="text-sm text-muted-foreground">
-              Contact us on WhatsApp for any questions
+              {t('needHelpHint')}
             </p>
           </div>
         </div>

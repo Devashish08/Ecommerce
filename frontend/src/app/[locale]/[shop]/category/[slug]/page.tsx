@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useState, use } from 'react';
+import { useTranslations } from 'next-intl';
 import { useShop } from '@/components/shop/ShopContext';
 import { rupeesToPaise } from '@/lib/utils';
 import { PaginatedProductGrid } from '@/components/shop/ProductGrid';
@@ -46,46 +47,47 @@ function FilterControls({
   onReset,
   priceError,
 }: FilterControlsProps) {
+  const t = useTranslations('Category');
   const stockId = useId();
   return (
     <div className="space-y-6">
       {/* Sort */}
       <div>
-        <Label className="mb-2 block">Sort By</Label>
+        <Label className="mb-2 block">{t('sortBy')}</Label>
         <Select value={sortBy} onValueChange={(v) => onSortByChange(v as SortOption)}>
-          <SelectTrigger aria-label="Sort by">
+          <SelectTrigger aria-label={t('sortByLabel')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="newest">Newest First</SelectItem>
-            <SelectItem value="price_asc">Price: Low to High</SelectItem>
-            <SelectItem value="price_desc">Price: High to Low</SelectItem>
+            <SelectItem value="newest">{t('sortNewest')}</SelectItem>
+            <SelectItem value="price_asc">{t('sortPriceAsc')}</SelectItem>
+            <SelectItem value="price_desc">{t('sortPriceDesc')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
       {/* Price Range */}
       <div>
-        <Label className="mb-2 block">Price Range (₹)</Label>
+        <Label className="mb-2 block">{t('priceRange')}</Label>
         <div className="flex gap-2">
           <Input
             type="number"
-            aria-label="Minimum price in rupees"
+            aria-label={t('minPriceLabel')}
             aria-invalid={Boolean(priceError)}
             min="0"
             step="0.01"
-            placeholder="Min"
+            placeholder={t('min')}
             value={minPrice}
             onChange={(e) => onMinPriceChange(e.target.value)}
             className="w-full"
           />
           <Input
             type="number"
-            aria-label="Maximum price in rupees"
+            aria-label={t('maxPriceLabel')}
             aria-invalid={Boolean(priceError)}
             min="0"
             step="0.01"
-            placeholder="Max"
+            placeholder={t('max')}
             value={maxPrice}
             onChange={(e) => onMaxPriceChange(e.target.value)}
             className="w-full"
@@ -101,7 +103,7 @@ function FilterControls({
           checked={inStockOnly}
           onCheckedChange={(checked) => onInStockOnlyChange(checked === true)}
         />
-        <Label htmlFor={stockId}>In Stock Only</Label>
+        <Label htmlFor={stockId}>{t('inStockOnly')}</Label>
       </div>
 
       {/* Reset */}
@@ -110,13 +112,14 @@ function FilterControls({
         className="w-full"
         onClick={onReset}
       >
-        Reset Filters
+        {t('resetFilters')}
       </Button>
     </div>
   );
 }
 
 export default function CategoryPage({ params }: CategoryPageProps) {
+  const t = useTranslations('Category');
   const { shop: shopSlug, slug: categorySlug } = use(params);
 
   const { currentShop, categories } = useShop();
@@ -131,9 +134,9 @@ export default function CategoryPage({ params }: CategoryPageProps) {
   const min = minPrice === '' ? undefined : rupeesToPaise(Number(minPrice));
   const max = maxPrice === '' ? undefined : rupeesToPaise(Number(maxPrice));
   const priceError = Number(minPrice) < 0 || Number(maxPrice) < 0 || [min, max].some((value) => value !== undefined && (!Number.isSafeInteger(value) || value < 0))
-    ? 'Enter valid non-negative prices in rupees.'
+    ? t('priceInvalid')
     : min !== undefined && max !== undefined && min > max
-      ? 'Minimum price must not exceed maximum price.' : null;
+      ? t('priceOrder') : null;
 
   useEffect(() => {
     if (priceError || (min === prices.min && max === prices.max)) return;
@@ -158,7 +161,7 @@ export default function CategoryPage({ params }: CategoryPageProps) {
     if (categorySlug === 'all') {
       return {
         id: 'all',
-        name: 'All Products',
+        name: t('allProducts'),
         slug: 'all',
         sort_order: 0,
         is_active: true,
@@ -168,7 +171,7 @@ export default function CategoryPage({ params }: CategoryPageProps) {
     }
 
     return categories.find((c) => c.slug === categorySlug) || null;
-  }, [categorySlug, categories]);
+  }, [categorySlug, categories, t]);
 
   if (!currentShop) {
     return <PageLoader />;
@@ -180,7 +183,7 @@ export default function CategoryPage({ params }: CategoryPageProps) {
       <Breadcrumb
         items={[
           { label: currentShop.name, href: `/${shopSlug}` },
-          { label: category?.name || 'Category' },
+          { label: category?.name || t('categoryFallback') },
         ]}
         className="mb-6"
       />
@@ -188,7 +191,7 @@ export default function CategoryPage({ params }: CategoryPageProps) {
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold">{category?.name || 'Products'}</h1>
+          <h1 className="text-2xl md:text-3xl font-bold">{category?.name || t('productsFallback')}</h1>
         </div>
 
         {/* Mobile Filter Button */}
@@ -196,12 +199,12 @@ export default function CategoryPage({ params }: CategoryPageProps) {
           <SheetTrigger asChild>
             <Button variant="outline" className="md:hidden">
               <SlidersHorizontal className="h-4 w-4 mr-2" />
-              Filters
+              {t('filters')}
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="w-[300px]">
-            <SheetTitle>Filters</SheetTitle>
-            <SheetDescription>Sort products and filter by price or stock.</SheetDescription>
+            <SheetTitle>{t('filters')}</SheetTitle>
+            <SheetDescription>{t('filtersDescription')}</SheetDescription>
             <FilterControls
               sortBy={sortBy}
               onSortByChange={setSortBy}
@@ -222,7 +225,7 @@ export default function CategoryPage({ params }: CategoryPageProps) {
         {/* Desktop Filters Sidebar */}
         <aside className="hidden md:block w-64 shrink-0">
           <div className="sticky top-24 p-4 border rounded-lg">
-            <h2 className="font-semibold mb-4">Filters</h2>
+            <h2 className="font-semibold mb-4">{t('filters')}</h2>
             <FilterControls
               sortBy={sortBy}
               onSortByChange={setSortBy}
@@ -244,7 +247,7 @@ export default function CategoryPage({ params }: CategoryPageProps) {
             shopSlug={shopSlug}
             query={query.toString()}
             disabled={Boolean(priceError) || min !== prices.min || max !== prices.max}
-            emptyMessage={`No products found${category ? ` in ${category.name}` : ''}`}
+            emptyMessage={category ? t('emptyInCategory', { name: category.name }) : t('empty')}
           />
         </div>
       </div>

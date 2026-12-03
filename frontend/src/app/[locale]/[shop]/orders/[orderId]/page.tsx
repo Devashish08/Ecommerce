@@ -42,6 +42,7 @@ interface OrderConfirmationPageProps {
 
 export default function OrderConfirmationPage({ params }: OrderConfirmationPageProps) {
   const { shop: shopSlug, orderId } = use(params);
+  const t = useTranslations('Orders.detail');
   const tStatus = useTranslations('OrderStatus');
   const router = useRouter();
 
@@ -50,7 +51,8 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isCancelling, setIsCancelling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // A failure without a server message keeps its reason; the screen then words it in the customer's language.
+  const [error, setError] = useState<{ message: string; reason: 'missing' | 'failed' } | null>(null);
 
   useEffect(() => {
     const fetchOrder = async () => {
@@ -59,11 +61,11 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
         if (response.success && response.data) {
           setOrder(response.data);
         } else {
-          setError(response.error?.message || 'Order not found');
+          setError({ message: response.error?.message || '', reason: 'missing' });
         }
       } catch (err) {
         console.error('Error fetching order:', err);
-        setError('Failed to load order details');
+        setError({ message: '', reason: 'failed' });
       } finally {
         setIsLoading(false);
       }
@@ -77,7 +79,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
   const handleCancelOrder = async () => {
     if (!order) return;
 
-    const confirmed = window.confirm('Are you sure you want to cancel this order?');
+    const confirmed = window.confirm(t('confirmCancel'));
     if (!confirmed) return;
 
     setIsCancelling(true);
@@ -89,13 +91,13 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
           ? { ...currentOrder, ...updatedOrder, status: updatedOrder.status }
           : updatedOrder
         );
-        toast.success('Order cancelled successfully');
+        toast.success(t('cancelled'));
       } else {
-        toast.error(response.error?.message || 'Failed to cancel order');
+        toast.error(response.error?.message || t('cancelFailed'));
       }
     } catch (err) {
       console.error('Error cancelling order:', err);
-      toast.error('Failed to cancel order');
+      toast.error(t('cancelFailed'));
     } finally {
       setIsCancelling(false);
     }
@@ -112,10 +114,10 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
       <div className="container mx-auto px-4 py-8">
         <EmptyState
           icon={<AlertCircle className="h-12 w-12" />}
-          title="Order not found"
-          description={error || 'The order you are looking for does not exist or you do not have permission to view it.'}
+          title={t('notFoundTitle')}
+          description={error ? error.message || t(error.reason === 'failed' ? 'loadFailed' : 'notFoundTitle') : t('notFoundMessage')}
           action={{
-            label: 'View All Orders',
+            label: t('viewAll'),
             onClick: () => router.push(`/${shopSlug}/orders`),
           }}
         />
@@ -139,7 +141,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
         onClick={() => router.push(`/${shopSlug}/orders`)}
       >
         <ArrowLeft className="h-4 w-4 mr-2" />
-        Back to Orders
+        {t('back')}
       </Button>
 
       {/* Success Header */}
@@ -151,7 +153,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
           {tStatus(`heading.${order.status}`)}
         </h1>
         <p className="text-muted-foreground mt-2">
-          Order #{order.order_number}
+          {t('orderNumber', { number: order.order_number })}
         </p>
         <OrderStatusBadge status={order.status} className="mt-3" />
         {order.status === 'cancelled' && <CancelReason reason={order.cancel_reason} audience="customer" className="mt-2" />}
@@ -168,10 +170,10 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Truck className="h-5 w-5" />
-                  Track Order
+                  {t('trackOrder')}
                 </CardTitle>
                 <CardDescription>
-                  Current order status. Refresh this page for updates.
+                  {t('trackDescription')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -226,7 +228,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
                             </p>
                             {isCurrent && (
                               <p className="text-sm text-muted-foreground mt-1">
-                                Current status
+                                {t('currentStatus')}
                               </p>
                             )}
                           </div>
@@ -244,7 +246,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Package className="h-5 w-5" />
-                Order Items
+                {t('items')}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -261,7 +263,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
                       <p className="font-medium line-clamp-2">{item.product_name}</p>
                       <div className="mt-2 flex items-center justify-between">
                         <span className="text-sm text-muted-foreground">
-                          Qty: {item.quantity} x {formatPrice(item.price)}
+                          {t('quantityLine', { quantity: item.quantity, price: formatPrice(item.price) })}
                         </span>
                         <span className="font-medium">{formatPrice(item.total)}</span>
                       </div>
@@ -278,7 +280,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <MapPin className="h-5 w-5" />
-                  Shipping Address
+                  {t('shippingAddress')}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -308,12 +310,12 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Store className="h-5 w-5" />
-                  Store Pickup
+                  {t('storePickup')}
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-muted-foreground">
-                  Check the order status above. Collect your order when it is marked Ready for Pickup. Contact the shop if you need help.
+                  {t('pickupInfo')}
                 </p>
               </CardContent>
             </Card>
@@ -324,14 +326,14 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
         <div className="lg:col-span-1">
           <Card className="sticky top-4">
             <CardHeader>
-              <CardTitle>Order Summary</CardTitle>
+              <CardTitle>{t('summary')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Order Date */}
               <div className="flex items-center gap-3 text-sm">
                 <Calendar className="h-4 w-4 text-muted-foreground" />
                 <div>
-                  <p className="text-muted-foreground">Order Date</p>
+                  <p className="text-muted-foreground">{t('orderDate')}</p>
                   <p className="font-medium">{formatDateTime(order.created_at)}</p>
                 </div>
               </div>
@@ -340,7 +342,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
               <div className="flex items-center gap-3 text-sm">
                 <CreditCard className="h-4 w-4 text-muted-foreground" />
                 <div>
-                  <p className="text-muted-foreground">Payment Method</p>
+                  <p className="text-muted-foreground">{t('paymentMethod')}</p>
                   <p className="font-medium">
                     <PaymentMethodLabel method={order.payment_method} />
                   </p>
@@ -355,9 +357,9 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
                   <Truck className="h-4 w-4 text-muted-foreground" />
                 )}
                 <div>
-                  <p className="text-muted-foreground">Delivery Method</p>
+                  <p className="text-muted-foreground">{t('deliveryMethod')}</p>
                   <p className="font-medium">
-                    {isPickup ? 'Store Pickup' : 'Home Delivery'}
+                    {isPickup ? t('storePickup') : t('homeDelivery')}
                   </p>
                 </div>
               </div>
@@ -367,33 +369,33 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
               {/* Order Totals */}
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="text-muted-foreground">{t('subtotal')}</span>
                   <span>{formatPrice(order.subtotal)}</span>
                 </div>
                 {order.discount > 0 && (
                   <div className="flex justify-between text-sm text-green-600">
-                    <span>Discount</span>
+                    <span>{t('discount')}</span>
                     <span>-{formatPrice(order.discount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Delivery Charge</span>
+                  <span className="text-muted-foreground">{t('deliveryCharge')}</span>
                   <span>
-                    {order.delivery_charge === 0 ? 'Free' : formatPrice(order.delivery_charge)}
+                    {order.delivery_charge === 0 ? t('free') : formatPrice(order.delivery_charge)}
                   </span>
                 </div>
                 <Separator />
                 <div className="flex justify-between font-semibold text-lg">
-                  <span>Total</span>
+                  <span>{t('total')}</span>
                   <span>{formatPrice(order.total)}</span>
                 </div>
               </div>
 
               {/* Payment Status */}
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Payment Status</span>
+                <span className="text-muted-foreground">{t('paymentStatus')}</span>
                 <Badge variant={order.payment_status === 'paid' ? 'default' : 'secondary'}>
-                  {order.payment_status === 'paid' ? 'Paid' : 'Pending'}
+                  {order.payment_status === 'paid' ? t('paid') : t('pending')}
                 </Badge>
               </div>
 
@@ -402,7 +404,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
                 <>
                   <Separator />
                   <div>
-                    <p className="text-sm text-muted-foreground mb-1">Order Notes</p>
+                    <p className="text-sm text-muted-foreground mb-1">{t('notes')}</p>
                     <p className="text-sm">{order.notes}</p>
                   </div>
                 </>
@@ -413,7 +415,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
               <Button asChild className="w-full">
                 <Link href={`/${shopSlug}`}>
                   <ShoppingBag className="h-4 w-4 mr-2" />
-                  Continue Shopping
+                  {t('continueShopping')}
                 </Link>
               </Button>
 
@@ -428,12 +430,12 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
                   {isCancelling ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Cancelling...
+                      {t('cancelling')}
                     </>
                   ) : (
                     <>
                       <XCircle className="h-4 w-4 mr-2" />
-                      Cancel Order
+                      {t('cancel')}
                     </>
                   )}
                 </Button>

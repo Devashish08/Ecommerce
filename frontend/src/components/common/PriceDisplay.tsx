@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { formatPrice, getDiscountPercentage } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +24,7 @@ export function PriceDisplay({
   showDiscount = true,
   className
 }: PriceDisplayProps) {
+  const t = useTranslations('Storefront.product');
   const discount = getDiscountPercentage(price, comparePrice ?? null);
   const classes = sizeClasses[size];
 
@@ -36,7 +38,7 @@ export function PriceDisplay({
           </span>
           {showDiscount && discount && (
             <Badge variant="secondary" className="text-xs">
-              {discount}% off
+              {t('off', { percent: discount })}
             </Badge>
           )}
         </>

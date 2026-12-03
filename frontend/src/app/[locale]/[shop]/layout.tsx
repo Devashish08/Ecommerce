@@ -1,14 +1,17 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { hasLocale } from 'next-intl';
+import { getTranslations } from 'next-intl/server';
 import { ShopHeader } from '@/components/shop/ShopHeader';
 import { ShopFooter } from '@/components/shop/ShopFooter';
 import { CartBar } from '@/components/shop/CartBar';
 import { ShopProvider } from '@/components/shop/ShopProvider';
+import { routing } from '@/i18n/routing';
 import { fetchCategories, fetchShop } from '@/lib/serverApi';
 
 interface ShopLayoutProps {
   children: React.ReactNode;
-  params: Promise<{ shop: string }>;
+  params: Promise<{ locale: string; shop: string }>;
 }
 
 // Storefront pages are rendered on the server and served from cache for this
@@ -20,25 +23,27 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: ShopLayoutProps): Promise<Metadata> {
-  const { shop } = await params;
+  const { locale, shop } = await params;
+  if (!hasLocale(routing.locales, locale)) return {};
+  const t = await getTranslations({ locale, namespace: 'ShopChrome.metadata' });
   // A failed lookup must not break the page head; the layout reports the failure.
   const shopData = await fetchShop(shop).catch(() => null);
   if (!shopData) {
     return {
-      title: 'Shop Not Found',
+      title: t('notFound'),
     };
   }
 
   const location = [shopData.address, shopData.city, shopData.pincode].filter(Boolean).join(', ');
 
   return {
-    title: `${shopData.name} | Local Shop`,
+    title: t('title', { name: shopData.name }),
     description: location
-      ? `Shop ${shopData.name} online. Pickup and local delivery from ${location}.`
-      : `Shop ${shopData.name} online for pickup and local delivery.`,
+      ? t('descriptionWithLocation', { name: shopData.name, location })
+      : t('description', { name: shopData.name }),
     openGraph: {
       title: shopData.name,
-      description: location || `Shop ${shopData.name} online.`,
+      description: location || t('shortDescription', { name: shopData.name }),
       type: 'website',
     },
   };

@@ -36,58 +36,86 @@ export interface CheckoutValidationInput {
   serviceablePincodes: string[];
 }
 
-export function validateCheckoutForm(input: CheckoutValidationInput): CheckoutFormErrors {
-  const errors: CheckoutFormErrors = {};
+// Each reason a field is rejected has a stable code. The English sentence is what
+// callers without a translator show; the checkout page words the code in the
+// customer's language from the message files.
+export const CHECKOUT_ERROR_TEXT = {
+  nameRequired: 'Name is required',
+  phoneRequired: 'Phone number is required',
+  phoneInvalid: 'Enter a valid 10-digit phone number',
+  fullNameRequired: 'Full name is required',
+  addressRequired: 'Address is required',
+  cityRequired: 'City is required',
+  stateRequired: 'State is required',
+  pincodeRequired: 'Pincode is required',
+  pincodeInvalid: 'Enter a valid 6-digit pincode',
+  pincodeNotServiceable: 'Delivery not available in this area',
+} as const;
+
+export type CheckoutErrorCode = keyof typeof CHECKOUT_ERROR_TEXT;
+
+export type CheckoutFormErrorCodes = { [Field in keyof CheckoutFormErrors]?: CheckoutErrorCode };
+
+export function checkoutErrorCodes(input: CheckoutValidationInput): CheckoutFormErrorCodes {
+  const errors: CheckoutFormErrorCodes = {};
 
   if (input.isAuthenticated) {
     if (!input.contactName?.trim()) {
-      errors.contactName = 'Name is required';
+      errors.contactName = 'nameRequired';
     }
     if (!input.contactPhone?.trim()) {
-      errors.contactPhone = 'Phone number is required';
+      errors.contactPhone = 'phoneRequired';
     } else if (!isValidIndianPhone(input.contactPhone)) {
-      errors.contactPhone = 'Enter a valid 10-digit phone number';
+      errors.contactPhone = 'phoneInvalid';
     }
   } else if (input.continueAsGuest) {
     if (!input.guestName.trim()) {
-      errors.guestName = 'Name is required';
+      errors.guestName = 'nameRequired';
     }
     if (!input.guestPhone.trim()) {
-      errors.guestPhone = 'Phone number is required';
+      errors.guestPhone = 'phoneRequired';
     } else if (!isValidIndianPhone(input.guestPhone)) {
-      errors.guestPhone = 'Enter a valid 10-digit phone number';
+      errors.guestPhone = 'phoneInvalid';
     }
   }
 
   if (input.orderType === 'delivery') {
     if (!input.shippingAddress.name.trim()) {
-      errors.name = 'Full name is required';
+      errors.name = 'fullNameRequired';
     }
     if (!input.shippingAddress.phone.trim()) {
-      errors.phone = 'Phone number is required';
+      errors.phone = 'phoneRequired';
     } else if (!isValidIndianPhone(input.shippingAddress.phone)) {
-      errors.phone = 'Enter a valid 10-digit phone number';
+      errors.phone = 'phoneInvalid';
     }
     if (!input.shippingAddress.address_line1.trim()) {
-      errors.address_line1 = 'Address is required';
+      errors.address_line1 = 'addressRequired';
     }
     if (!input.shippingAddress.city.trim()) {
-      errors.city = 'City is required';
+      errors.city = 'cityRequired';
     }
     if (!input.shippingAddress.state.trim()) {
-      errors.state = 'State is required';
+      errors.state = 'stateRequired';
     }
     if (!input.shippingAddress.pincode.trim()) {
-      errors.pincode = 'Pincode is required';
+      errors.pincode = 'pincodeRequired';
     } else if (!isValidPincode(input.shippingAddress.pincode)) {
-      errors.pincode = 'Enter a valid 6-digit pincode';
+      errors.pincode = 'pincodeInvalid';
     }
 
     if (!errors.pincode &&
         !input.serviceablePincodes.some((pincode) => normalizeIndianPincode6(pincode) === normalizeIndianPincode6(input.shippingAddress.pincode))) {
-      errors.pincode = 'Delivery not available in this area';
+      errors.pincode = 'pincodeNotServiceable';
     }
   }
 
+  return errors;
+}
+
+export function validateCheckoutForm(input: CheckoutValidationInput): CheckoutFormErrors {
+  const errors: CheckoutFormErrors = {};
+  for (const [field, code] of Object.entries(checkoutErrorCodes(input)) as [keyof CheckoutFormErrors, CheckoutErrorCode][]) {
+    errors[field] = CHECKOUT_ERROR_TEXT[code];
+  }
   return errors;
 }

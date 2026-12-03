@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { usePathname } from '@/i18n/navigation';
 import { useShopStore, useCartStore, useAuthStore } from '@/store';
 import { PageLoader } from '@/components/common/LoadingSpinner';
@@ -17,6 +18,7 @@ interface ShopProviderProps {
 }
 
 export function ShopProvider({ shopSlug, initialShop, initialCategories, children }: ShopProviderProps) {
+  const t = useTranslations('ShopChrome.provider');
   const { fetchShop, fetchCategories, currentShop, categories, isLoading, error } = useShopStore();
   const { initCart, shopSlug: cartShop, owner, error: cartError } = useCartStore();
   const { firebaseUser, isLoading: authLoading } = useAuthStore();
@@ -56,15 +58,15 @@ export function ShopProvider({ shopSlug, initialShop, initialCategories, childre
     return (
       <div className="min-h-screen flex items-center justify-center">
         <ErrorDisplay
-          title="Shop not found"
-          message="The shop you're looking for doesn't exist or is unavailable."
+          title={t('shopNotFoundTitle')}
+          message={t('shopNotFound')}
         />
       </div>
     );
   }
 
   if (reviewPath && cartError && owner === undefined) {
-    return <ErrorDisplay title="Could not load cart" message={cartError} onRetry={() => { void initCart(shopSlug); }} />;
+    return <ErrorDisplay title={t('cartLoadFailedTitle')} message={cartError} onRetry={() => { void initCart(shopSlug); }} />;
   }
   if (reviewPath && (authLoading || cartShop !== shopSlug || owner !== (firebaseUser?.uid ?? null))) {
     return <PageLoader />;

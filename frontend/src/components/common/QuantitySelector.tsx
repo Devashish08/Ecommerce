@@ -1,4 +1,5 @@
 import { Minus, Plus } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -20,6 +21,7 @@ export function QuantitySelector({
   disabled = false,
   className,
 }: QuantitySelectorProps) {
+  const t = useTranslations('Common.quantity');
   const decrease = () => {
     if (value > min) onChange(value - 1);
   };
@@ -41,7 +43,7 @@ export function QuantitySelector({
         variant="outline"
         size="icon"
         type="button"
-        aria-label="Decrease quantity"
+        aria-label={t('decrease')}
         onClick={decrease}
         disabled={disabled || value <= min}
         className="h-10 w-10"
@@ -51,7 +53,7 @@ export function QuantitySelector({
       <Input
         type="number"
         inputMode="numeric"
-        aria-label="Quantity"
+        aria-label={t('label')}
         value={value}
         onChange={handleInputChange}
         min={min}
@@ -63,7 +65,7 @@ export function QuantitySelector({
         variant="outline"
         size="icon"
         type="button"
-        aria-label="Increase quantity"
+        aria-label={t('increase')}
         onClick={increase}
         disabled={disabled || value >= max}
         className="h-10 w-10"

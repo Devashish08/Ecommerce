@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { hasLocale } from 'next-intl';
+import { getTranslations } from 'next-intl/server';
+import { routing } from '@/i18n/routing';
 import { pickRelatedProducts } from '@/lib/relatedProducts';
 import { fetchProduct, fetchProducts } from '@/lib/serverApi';
 import { ProductView } from './ProductView';
 
 interface ProductPageProps {
-  params: Promise<{ shop: string; slug: string }>;
+  params: Promise<{ locale: string; shop: string; slug: string }>;
 }
 
 export const revalidate = 60;
@@ -16,20 +19,22 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
-  const { shop, slug } = await params;
+  const { locale, shop, slug } = await params;
+  if (!hasLocale(routing.locales, locale)) return {};
+  const t = await getTranslations({ locale, namespace: 'Product.metadata' });
   // A failed lookup must not break the page head.
   const product = await fetchProduct(shop, slug).catch(() => null);
   if (!product) {
     return {
-      title: 'Product Not Found',
+      title: t('notFound'),
     };
   }
 
   const image = Array.isArray(product.images) ? product.images[0] : undefined;
-  const description = product.description || `Buy ${product.name} online for pickup or local delivery.`;
+  const description = product.description || t('description', { name: product.name });
 
   return {
-    title: `${product.name} | ${product.category?.name || 'Product'}`,
+    title: `${product.name} | ${product.category?.name || t('categoryFallback')}`,
     description,
     openGraph: {
       title: product.name,

@@ -6,7 +6,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import { toast } from 'sonner';
 import { useCartItems, useCartSubtotal, useCartStore, useAuthStore, useShopStore } from '@/store';
 import { orderApi, userApi } from '@/lib/api';
-import { validateCheckoutForm, type CheckoutFormErrors, type CheckoutShippingAddress } from '@/lib/checkoutValidation';
+import { checkoutErrorCodes, type CheckoutFormErrorCodes, type CheckoutShippingAddress } from '@/lib/checkoutValidation';
 import { formatPrice, safeImageUrl } from '@/lib/utils';
 import { Card, CardHeader, CardContent, CardFooter, CardTitle, CardDescription } from '@/components/ui/card';
 import { SafeImage } from '@/components/common/SafeImage';
@@ -62,7 +62,13 @@ function orderOutcomeUnknown(error: ApiError | null | undefined): boolean {
 export default function CheckoutPage({ params }: CheckoutPageProps) {
   const { shop: shopSlug } = use(params);
   const router = useRouter();
+  const t = useTranslations('Checkout');
   const tPayment = useTranslations('Payment');
+  // Effects that run once per sign-in read the current translator without depending on it.
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   // Store hooks
   const cartItems = useCartItems();
@@ -88,7 +94,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
 
   // UI state
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formErrors, setFormErrors] = useState<CheckoutFormErrors>({});
+  const [formErrors, setFormErrors] = useState<CheckoutFormErrorCodes>({});
   const [isLoadingAddresses, setIsLoadingAddresses] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
@@ -143,10 +149,10 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
         if (response.success && response.data) {
           setSavedAddresses(response.data);
         } else {
-          toast.error(response.error?.message || 'Failed to load saved addresses');
+          toast.error(response.error?.message || tRef.current('addressesLoadFailed'));
         }
       } catch {
-        if (!cancelled) toast.error('Failed to load saved addresses');
+        if (!cancelled) toast.error(tRef.current('addressesLoadFailed'));
       } finally {
         if (!cancelled) setIsLoadingAddresses(false);
       }
@@ -189,7 +195,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
     setSelectedAddressId('');
     setShippingAddress(prev => ({ ...prev, [field]: value }));
     // Clear error when user types
-    if (formErrors[field as keyof CheckoutFormErrors]) {
+    if (formErrors[field as keyof CheckoutFormErrorCodes]) {
       setFormErrors(prev => ({ ...prev, [field]: undefined }));
     }
   };
@@ -223,11 +229,11 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const validateForm = (): boolean => {
     if (checkoutUnavailable) {
       setFormErrors({});
-      toast.error('Checkout is currently unavailable for this shop');
+      toast.error(t('unavailableToast'));
       return false;
     }
 
-    const errors = validateCheckoutForm({
+    const errors = checkoutErrorCodes({
       isAuthenticated,
       continueAsGuest,
       orderType,
@@ -246,17 +252,17 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const handlePlaceOrder = async () => {
     if (submitting.current || cartLoading || isSyncing || cartError) return;
     if (!validateForm()) {
-      toast.error('Please fill in all required fields correctly');
+      toast.error(t('fieldsInvalid'));
       return;
     }
 
     if (cartItems.length === 0) {
-      toast.error('Your cart is empty');
+      toast.error(t('emptyTitle'));
       return;
     }
 
     if (!termsAccepted) {
-      toast.error('Please accept the terms before placing your order');
+      toast.error(t('termsRequired'));
       return;
     }
 
@@ -311,14 +317,14 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
         if (!await initCart(shopSlug)) return;
         if (owner !== useAuthStore.getState().firebaseUser?.uid || useCartStore.getState().shopSlug !== shopSlug) return;
         const freshShop = await useShopStore.getState().fetchShop(shopSlug);
-        if (!freshShop) { setSubmitError('Could not refresh shop settings. Please retry.'); return; }
+        if (!freshShop) { setSubmitError(t('shopRefreshFailed')); return; }
         if (owner !== useAuthStore.getState().firebaseUser?.uid || useCartStore.getState().shopSlug !== shopSlug) return;
         const freshCart = useCartStore.getState();
         const freshItems = freshCart.items.map(item => ({ product_id: item.product.id,
           quantity: item.quantity, unit_price: item.product.price })).sort((a, b) => a.product_id.localeCompare(b.product_id));
         const freshTotal = freshCart.subtotal + calculateDeliveryFee(freshCart.subtotal, freshShop.settings);
         if (JSON.stringify(reviewedItems) !== JSON.stringify(freshItems) || freshTotal !== orderTotal) {
-          setSubmitError('Your cart changed. Review the updated items and total before placing your order.');
+          setSubmitError(t('cartChanged'));
           setTermsAccepted(false);
           return;
         }
@@ -336,18 +342,18 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
       if (response.success && response.data) {
         // The order transaction already consumed the cart. Never DELETE a later cart.
         resetCart();
-        toast.success('Order placed successfully!');
+        toast.success(t('placed'));
         router.push(`/${shopSlug}/orders/${response.data.id}`);
       } else {
-        const message = response.error?.message || 'Failed to place order. Please try again.';
+        const message = response.error?.message || t('placeFailed');
         setSubmitError(message);
         toast.error(message);
         const details = response.error?.details as { items?: { product_id: string; reason: string; available_stock?: number }[] } | undefined;
         const errors: Record<string, string> = {};
         for (const item of details?.items || []) {
           errors[item.product_id] = item.reason === 'insufficient_stock'
-            ? `Only ${item.available_stock ?? 0} available. Update this item in your cart.`
-            : 'This item is no longer available. Remove it from your cart.';
+            ? t('itemInsufficientStock', { count: item.available_stock ?? 0 })
+            : t('itemUnavailable');
         }
         setItemErrors(errors);
         if (response.error?.code === 'SHOP_ORDERS_PAUSED') {
@@ -362,8 +368,8 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
       }
     } catch (error) {
       console.error('Order placement error:', error);
-      toast.error('Something went wrong. Please try again.');
-      setSubmitError('Something went wrong. Please try again.');
+      toast.error(t('somethingWrong'));
+      setSubmitError(t('somethingWrong'));
     } finally {
       submitting.current = false;
       setIsSubmitting(false);
@@ -376,7 +382,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   }
 
   if (cartError) {
-    return <ErrorDisplay title="Could not refresh cart" message={cartError} onRetry={() => { void initCart(shopSlug); }} />;
+    return <ErrorDisplay title={t('cartRefreshFailedTitle')} message={cartError} onRetry={() => { void initCart(shopSlug); }} />;
   }
 
   // Empty cart state
@@ -386,10 +392,10 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
         {notice && <p role="status" className="mb-4">{notice}</p>}
         <EmptyState
           icon={<ShoppingBag className="h-12 w-12" />}
-          title="Your cart is empty"
-          description="Add some products to your cart before checkout."
+          title={t('emptyTitle')}
+          description={t('emptyDescription')}
           action={{
-            label: 'Continue Shopping',
+            label: t('continueShopping'),
             onClick: () => router.push(`/${shopSlug}`),
           }}
         />
@@ -406,10 +412,10 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
         onClick={() => router.back()}
       >
         <ArrowLeft className="h-4 w-4 mr-2" />
-        Back to Cart
+        {t('backToCart')}
       </Button>
 
-      <h1 className="mb-4 text-xl font-bold md:mb-8 md:text-3xl">Checkout</h1>
+      <h1 className="mb-4 text-xl font-bold md:mb-8 md:text-3xl">{t('title')}</h1>
       {notice && <p role="status" className="mb-4 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">{notice}</p>}
       <div className="mb-4 empty:hidden"><OrdersPausedBanner variant="notice" /></div>
 
@@ -419,24 +425,24 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
           {!isAuthenticated && (
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-brand-soft px-4 py-3 text-sm">
               <LogIn className="h-4 w-4 text-primary" aria-hidden="true" />
-              <span>Have an account?</span>
+              <span>{t('haveAccount')}</span>
               <Link href={`/auth/login?redirect=/${shopSlug}/checkout`} className="font-semibold text-primary underline">
-                Sign in
+                {t('signIn')}
               </Link>
-              <span className="text-muted-foreground">to use your saved addresses. You can also order without an account.</span>
+              <span className="text-muted-foreground">{t('signInHint')}</span>
             </p>
           )}
           {isAuthenticated && (
             <Card>
               <CardHeader>
-                <CardTitle>Contact Details</CardTitle>
+                <CardTitle>{t('contactDetails')}</CardTitle>
                 <CardDescription>
-                  We&apos;ll use these details if we need to contact you about this order.
+                  {t('contactDetailsHint')}
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="contactName">Contact name</Label>
+                  <Label htmlFor="contactName">{t('contactName')}</Label>
                   <Input
                     id="contactName"
                     value={contactName}
@@ -447,17 +453,17 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                     className={formErrors.contactName ? 'border-destructive' : ''}
                   />
                   {formErrors.contactName && (
-                    <p className="text-sm text-destructive">{formErrors.contactName}</p>
+                    <p className="text-sm text-destructive">{t(`errors.${formErrors.contactName}`)}</p>
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="contactPhone">Contact phone</Label>
+                  <Label htmlFor="contactPhone">{t('contactPhone')}</Label>
                   <Input
                     id="contactPhone"
                     type="tel"
                     inputMode="numeric"
                     autoComplete="tel-national"
-                    placeholder="10-digit phone number"
+                    placeholder={t('phonePlaceholder')}
                     value={contactPhone}
                     onChange={(event) => {
                       setContactPhone(event.target.value);
@@ -466,7 +472,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                     className={formErrors.contactPhone ? 'border-destructive' : ''}
                   />
                   {formErrors.contactPhone && (
-                    <p className="text-sm text-destructive">{formErrors.contactPhone}</p>
+                    <p className="text-sm text-destructive">{t(`errors.${formErrors.contactPhone}`)}</p>
                   )}
                 </div>
               </CardContent>
@@ -479,20 +485,20 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <UserPlus className="h-5 w-5" />
-                  Your Details
+                  {t('yourDetails')}
                 </CardTitle>
                 <CardDescription>
-                  We&apos;ll use this information to contact you about your order.
+                  {t('yourDetailsHint')}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="guestName">Full Name *</Label>
+                    <Label htmlFor="guestName">{t('fullName')}</Label>
                     <Input
                       id="guestName"
                       autoComplete="name"
-                      placeholder="Enter your name"
+                      placeholder={t('guestNamePlaceholder')}
                       value={guestName}
                       onChange={(e) => {
                         setGuestName(e.target.value);
@@ -503,17 +509,17 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                       className={formErrors.guestName ? 'border-destructive' : ''}
                     />
                     {formErrors.guestName && (
-                      <p className="text-sm text-destructive">{formErrors.guestName}</p>
+                      <p className="text-sm text-destructive">{t(`errors.${formErrors.guestName}`)}</p>
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="guestPhone">Phone Number *</Label>
+                    <Label htmlFor="guestPhone">{t('phoneNumber')}</Label>
                     <Input
                       id="guestPhone"
                       type="tel"
                       inputMode="numeric"
                       autoComplete="tel-national"
-                      placeholder="10-digit phone number"
+                      placeholder={t('phonePlaceholder')}
                       value={guestPhone}
                       onChange={(e) => {
                         setGuestPhone(e.target.value);
@@ -524,7 +530,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                       className={formErrors.guestPhone ? 'border-destructive' : ''}
                     />
                     {formErrors.guestPhone && (
-                      <p className="text-sm text-destructive">{formErrors.guestPhone}</p>
+                      <p className="text-sm text-destructive">{t(`errors.${formErrors.guestPhone}`)}</p>
                     )}
                   </div>
                 </div>
@@ -537,10 +543,10 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Truck className="h-5 w-5" />
-                Order Type
+                {t('orderType')}
               </CardTitle>
               <CardDescription>
-                Choose how you want to receive your order.
+                {t('orderTypeHint')}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -562,12 +568,12 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <Truck className="h-5 w-5" />
-                        <span className="font-medium">Delivery</span>
+                        <span className="font-medium">{t('delivery')}</span>
                       </div>
                       <p className="text-sm text-muted-foreground mt-1">
                         {deliveryFee === 0
-                          ? 'Free delivery'
-                          : `Delivery fee: ${formatPrice(deliveryFee)}`}
+                          ? t('freeDelivery')
+                          : t('deliveryFee', { amount: formatPrice(deliveryFee) })}
                       </p>
                     </div>
                   </Label>
@@ -586,10 +592,10 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <Store className="h-5 w-5" />
-                        <span className="font-medium">Store Pickup</span>
+                        <span className="font-medium">{t('storePickup')}</span>
                       </div>
                       <p className="text-sm text-muted-foreground mt-1">
-                        {currentShop?.settings?.pickup_hours || 'Pick up from store'}
+                        {currentShop?.settings?.pickup_hours || t('pickupFromStore')}
                       </p>
                     </div>
                   </Label>
@@ -599,9 +605,9 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
               {checkoutUnavailable && (
                 <Alert variant="destructive" className="mt-4">
                   <AlertCircle className="h-4 w-4" />
-                  <AlertTitle>Checkout unavailable</AlertTitle>
+                  <AlertTitle>{t('unavailableTitle')}</AlertTitle>
                   <AlertDescription>
-                    This shop is not accepting pickup or delivery orders right now.
+                    {t('unavailableMessage')}
                   </AlertDescription>
                 </Alert>
               )}
@@ -610,7 +616,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
               {orderType === 'pickup' && currentShop?.address && (
                 <Alert className="mt-4">
                   <MapPin className="h-4 w-4" />
-                  <AlertTitle>Pickup Location</AlertTitle>
+                  <AlertTitle>{t('pickupLocation')}</AlertTitle>
                   <AlertDescription>
                     {currentShop.address}, {currentShop.city} - {currentShop.pincode}
                   </AlertDescription>
@@ -625,10 +631,10 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <MapPin className="h-5 w-5" />
-                  Shipping Address
+                  {t('shippingAddress')}
                 </CardTitle>
                 <CardDescription>
-                  Enter the address where you want your order delivered.
+                  {t('shippingAddressHint')}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -636,9 +642,9 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                   <div className="space-y-3 rounded-lg border p-4">
                     <div className="flex items-center justify-between gap-3">
                       <div>
-                        <p className="font-medium">Saved Addresses</p>
+                        <p className="font-medium">{t('savedAddresses')}</p>
                         <p className="text-sm text-muted-foreground">
-                          Select an address or enter a new one below.
+                          {t('savedAddressesHint')}
                         </p>
                       </div>
                       {isLoadingAddresses && (
@@ -646,7 +652,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                       )}
                     </div>
                     {!isLoadingAddresses && savedAddresses.length === 0 && (
-                      <p className="text-sm text-muted-foreground">No saved addresses found.</p>
+                      <p className="text-sm text-muted-foreground">{t('noSavedAddresses')}</p>
                     )}
                     {savedAddresses.length > 0 && (
                       <RadioGroup
@@ -672,7 +678,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                               <span className="flex items-center gap-2 font-medium">
                                 {address.name}
                                 {address.is_default && (
-                                  <span className="rounded bg-primary/10 px-2 py-0.5 text-xs text-primary">Default</span>
+                                  <span className="rounded bg-primary/10 px-2 py-0.5 text-xs text-primary">{t('default')}</span>
                                 )}
                               </span>
                               <span className="block text-muted-foreground">
@@ -693,53 +699,53 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="name">Full Name *</Label>
+                    <Label htmlFor="name">{t('fullName')}</Label>
                     <Input
                       id="name"
-                      placeholder="Enter full name"
+                      placeholder={t('namePlaceholder')}
                       value={shippingAddress.name}
                       onChange={(e) => updateAddress('name', e.target.value)}
                       className={formErrors.name ? 'border-destructive' : ''}
                     />
                     {formErrors.name && (
-                      <p className="text-sm text-destructive">{formErrors.name}</p>
+                      <p className="text-sm text-destructive">{t(`errors.${formErrors.name}`)}</p>
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="phone">Phone Number *</Label>
+                    <Label htmlFor="phone">{t('phoneNumber')}</Label>
                     <Input
                       id="phone"
                       type="tel"
-                      placeholder="10-digit phone number"
+                      placeholder={t('phonePlaceholder')}
                       value={shippingAddress.phone}
                       onChange={(e) => updateAddress('phone', e.target.value)}
                       className={formErrors.phone ? 'border-destructive' : ''}
                     />
                     {formErrors.phone && (
-                      <p className="text-sm text-destructive">{formErrors.phone}</p>
+                      <p className="text-sm text-destructive">{t(`errors.${formErrors.phone}`)}</p>
                     )}
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="address_line1">Address Line 1 *</Label>
+                  <Label htmlFor="address_line1">{t('addressLine1')}</Label>
                   <Input
                     id="address_line1"
-                    placeholder="House/Flat No., Building Name, Street"
+                    placeholder={t('addressLine1Placeholder')}
                     value={shippingAddress.address_line1}
                     onChange={(e) => updateAddress('address_line1', e.target.value)}
                     className={formErrors.address_line1 ? 'border-destructive' : ''}
                   />
                   {formErrors.address_line1 && (
-                    <p className="text-sm text-destructive">{formErrors.address_line1}</p>
+                    <p className="text-sm text-destructive">{t(`errors.${formErrors.address_line1}`)}</p>
                   )}
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="address_line2">Address Line 2 (Optional)</Label>
+                  <Label htmlFor="address_line2">{t('addressLine2')}</Label>
                   <Input
                     id="address_line2"
-                    placeholder="Landmark, Area"
+                    placeholder={t('addressLine2Placeholder')}
                     value={shippingAddress.address_line2}
                     onChange={(e) => updateAddress('address_line2', e.target.value)}
                   />
@@ -747,42 +753,42 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
 
                 <div className="grid sm:grid-cols-3 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="city">City *</Label>
+                    <Label htmlFor="city">{t('city')}</Label>
                     <Input
                       id="city"
-                      placeholder="City"
+                      placeholder={t('cityPlaceholder')}
                       value={shippingAddress.city}
                       onChange={(e) => updateAddress('city', e.target.value)}
                       className={formErrors.city ? 'border-destructive' : ''}
                     />
                     {formErrors.city && (
-                      <p className="text-sm text-destructive">{formErrors.city}</p>
+                      <p className="text-sm text-destructive">{t(`errors.${formErrors.city}`)}</p>
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="state">State *</Label>
+                    <Label htmlFor="state">{t('state')}</Label>
                     <Input
                       id="state"
-                      placeholder="State"
+                      placeholder={t('statePlaceholder')}
                       value={shippingAddress.state}
                       onChange={(e) => updateAddress('state', e.target.value)}
                       className={formErrors.state ? 'border-destructive' : ''}
                     />
                     {formErrors.state && (
-                      <p className="text-sm text-destructive">{formErrors.state}</p>
+                      <p className="text-sm text-destructive">{t(`errors.${formErrors.state}`)}</p>
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="pincode">Pincode *</Label>
+                    <Label htmlFor="pincode">{t('pincode')}</Label>
                     <Input
                       id="pincode"
-                      placeholder="6-digit pincode"
+                      placeholder={t('pincodePlaceholder')}
                       value={shippingAddress.pincode}
                       onChange={(e) => updateAddress('pincode', e.target.value)}
                       className={formErrors.pincode ? 'border-destructive' : ''}
                     />
                     {formErrors.pincode && (
-                      <p className="text-sm text-destructive">{formErrors.pincode}</p>
+                      <p className="text-sm text-destructive">{t(`errors.${formErrors.pincode}`)}</p>
                     )}
                   </div>
                 </div>
@@ -795,10 +801,10 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <CreditCard className="h-5 w-5" />
-                Payment Method
+                {t('paymentMethod')}
               </CardTitle>
               <CardDescription>
-                Choose how you want to pay for your order.
+                {t('paymentMethodHint')}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -877,14 +883,14 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
           {/* Order Notes */}
           <Card>
             <CardHeader>
-              <CardTitle>Order Notes (Optional)</CardTitle>
+              <CardTitle>{t('notes')}</CardTitle>
               <CardDescription>
-                Add any special instructions or notes for your order.
+                {t('notesHint')}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <Textarea
-                placeholder="E.g., Special packaging instructions, delivery time preferences..."
+                placeholder={t('notesPlaceholder')}
                 value={orderNotes}
                 onChange={(e) => setOrderNotes(e.target.value)}
                 rows={3}
@@ -899,7 +905,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <ShoppingBag className="h-5 w-5" />
-                Order Summary
+                {t('orderSummary')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -913,7 +919,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm truncate">{item.product.name}</p>
                       <p className="text-sm text-muted-foreground">
-                        Qty: {item.quantity}
+                        {t('quantity', { count: item.quantity })}
                       </p>
                       <p className="text-sm font-medium">
                         {formatPrice(item.line_total)}
@@ -929,16 +935,16 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
               {/* Totals */}
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="text-muted-foreground">{t('subtotal')}</span>
                   <span>{formatPrice(cartSubtotal)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Delivery Fee</span>
-                  <span>{deliveryFee === 0 ? 'Free' : formatPrice(deliveryFee)}</span>
+                  <span className="text-muted-foreground">{t('deliveryFeeLabel')}</span>
+                  <span>{deliveryFee === 0 ? t('free') : formatPrice(deliveryFee)}</span>
                 </div>
                 <Separator />
                 <div className="flex justify-between font-semibold text-lg">
-                  <span>Total</span>
+                  <span>{t('total')}</span>
                   <span>{formatPrice(orderTotal)}</span>
                 </div>
               </div>
@@ -950,13 +956,13 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                   <Alert variant="warning">
                     <AlertCircle className="h-4 w-4" />
                     <AlertDescription>
-                      Add {formatPrice(currentShop.settings.free_delivery_above - cartSubtotal)} more for free delivery!
+                      {t('addForFreeDelivery', { amount: formatPrice(currentShop.settings.free_delivery_above - cartSubtotal) })}
                     </AlertDescription>
                   </Alert>
                 )}
             </CardContent>
             <CardFooter className="flex-col gap-3">
-              {submitError && <p role="alert" className="text-sm text-destructive">{submitError} <Link href={`/${shopSlug}/cart`} className="underline">Review cart</Link></p>}
+              {submitError && <p role="alert" className="text-sm text-destructive">{submitError} <Link href={`/${shopSlug}/cart`} className="underline">{t('reviewCart')}</Link></p>}
               <div className="flex items-start gap-3 rounded-md border p-3">
                 <Checkbox
                   id="termsAccepted"
@@ -965,15 +971,18 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                   className="mt-0.5"
                 />
                 <Label htmlFor="termsAccepted" className="block text-sm font-normal leading-relaxed">
-                  I agree to the{' '}
-                  <Link href={`/${shopSlug}/policies/terms`} className="font-medium underline">
-                    terms of service
-                  </Link>
-                  ,{' '}
-                  <Link href={`/${shopSlug}/policies/privacy`} className="font-medium underline">
-                    privacy policy
-                  </Link>
-                  , and shop fulfillment policies.
+                  {t.rich('termsAgreement', {
+                    terms: (chunks) => (
+                      <Link href={`/${shopSlug}/policies/terms`} className="font-medium underline">
+                        {chunks}
+                      </Link>
+                    ),
+                    privacy: (chunks) => (
+                      <Link href={`/${shopSlug}/policies/privacy`} className="font-medium underline">
+                        {chunks}
+                      </Link>
+                    ),
+                  })}
                 </Label>
               </div>
               {/* On a phone the order button and the total stay fixed at the bottom edge. */}
@@ -987,11 +996,11 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                 {isSubmitting ? (
                   <>
                     <Loader2 className="h-5 w-5 mr-2 animate-spin" />
-                    Placing Order...
+                    {t('placing')}
                   </>
                 ) : (
                   <>
-                    Place Order - {formatPrice(orderTotal)}
+                    {t('placeOrder', { total: formatPrice(orderTotal) })}
                   </>
                 )}
               </Button>

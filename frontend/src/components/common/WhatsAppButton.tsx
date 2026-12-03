@@ -1,4 +1,5 @@
 import { MessageCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { getWhatsAppLink } from '@/lib/utils';
 import { cn } from '@/lib/utils';
@@ -20,6 +21,7 @@ export function WhatsAppButton({
   className,
   children
 }: WhatsAppButtonProps) {
+  const t = useTranslations('Common');
   const handleClick = () => {
     window.open(getWhatsAppLink(phone, message), '_blank');
   };
@@ -32,7 +34,7 @@ export function WhatsAppButton({
       className={cn('bg-green-600 hover:bg-green-700 text-white', className)}
     >
       <MessageCircle className="h-4 w-4 mr-2" />
-      {children || 'WhatsApp'}
+      {children || t('whatsapp')}
     </Button>
   );
 }

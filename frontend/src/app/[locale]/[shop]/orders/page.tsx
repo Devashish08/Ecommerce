@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, use, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { orderApi } from '@/lib/api';
 import { useAuthStore } from '@/store';
@@ -24,6 +25,7 @@ interface OrdersPageProps {
 }
 
 export default function OrdersPage({ params }: OrdersPageProps) {
+  const t = useTranslations('Orders');
   const { shop: shopSlug } = use(params);
   const router = useRouter();
 
@@ -31,6 +33,7 @@ export default function OrdersPage({ params }: OrdersPageProps) {
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // An empty string is a failure without a server message; the screen then words it in the customer's language.
   const [error, setError] = useState<string | null>(null);
 
   const fetchOrders = useCallback(async () => {
@@ -48,11 +51,11 @@ export default function OrdersPage({ params }: OrdersPageProps) {
         // Filter orders for current shop if needed, or show all
         setOrders(response.data);
       } else {
-        setError(response.error?.message || 'Failed to load orders');
+        setError(response.error?.message || '');
       }
     } catch (err) {
       console.error('Error fetching orders:', err);
-      setError('Failed to load orders');
+      setError('');
     } finally {
       setIsLoading(false);
     }
@@ -75,10 +78,10 @@ export default function OrdersPage({ params }: OrdersPageProps) {
       <div className="container mx-auto px-4 py-8">
         <EmptyState
           icon={<LogIn className="h-12 w-12" />}
-          title="Sign in to view your orders"
-          description="Please sign in to your account to view your order history."
+          title={t('signInTitle')}
+          description={t('signInDescription')}
           action={{
-            label: 'Sign In',
+            label: t('signIn'),
             onClick: () => router.push(`/auth/login?redirect=/${shopSlug}/orders`),
           }}
         />
@@ -87,15 +90,15 @@ export default function OrdersPage({ params }: OrdersPageProps) {
   }
 
   // Error state
-  if (error) {
+  if (error !== null) {
     return (
       <div className="container mx-auto px-4 py-8">
         <EmptyState
           icon={<XCircle className="h-12 w-12" />}
-          title="Failed to load orders"
-          description={error}
+          title={t('loadFailed')}
+          description={error || t('loadFailed')}
           action={{
-            label: 'Try Again',
+            label: t('retry'),
             onClick: fetchOrders,
           }}
         />
@@ -109,10 +112,10 @@ export default function OrdersPage({ params }: OrdersPageProps) {
       <div className="container mx-auto px-4 py-8">
         <EmptyState
           icon={<ShoppingBag className="h-12 w-12" />}
-          title="No orders yet"
-          description="You haven't placed any orders yet. Start shopping to see your orders here!"
+          title={t('emptyTitle')}
+          description={t('emptyDescription')}
           action={{
-            label: 'Start Shopping',
+            label: t('startShopping'),
             onClick: () => router.push(`/${shopSlug}`),
           }}
         />
@@ -126,10 +129,10 @@ export default function OrdersPage({ params }: OrdersPageProps) {
       <div className="mb-8">
         <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-3">
           <Package className="h-7 w-7" />
-          My Orders
+          {t('title')}
         </h1>
         <p className="text-muted-foreground mt-1">
-          {orders.length} {orders.length === 1 ? 'order' : 'orders'} found
+          {t('found', { count: orders.length })}
         </p>
       </div>
 
@@ -152,7 +155,7 @@ export default function OrdersPage({ params }: OrdersPageProps) {
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                       <div>
                         <p className="font-semibold text-base">
-                          Order #{order.order_number}
+                          {t('orderNumber', { number: order.order_number })}
                         </p>
                         <p className="text-sm text-muted-foreground">
                           {formatDate(order.created_at)}
@@ -164,19 +167,19 @@ export default function OrdersPage({ params }: OrdersPageProps) {
                     {/* Order Items Summary */}
                     <div className="mt-2">
                       <p className="text-sm text-muted-foreground line-clamp-1">
-                        {order.item_count ?? 0} {(order.item_count ?? 0) === 1 ? 'item' : 'items'}
+                        {t('items', { count: order.item_count ?? 0 })}
                       </p>
                     </div>
 
                     {/* Order Total and Actions */}
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4">
                       <div>
-                        <span className="text-sm text-muted-foreground">Total: </span>
+                        <span className="text-sm text-muted-foreground">{t('total')}{' '}</span>
                         <span className="font-semibold">{formatPrice(order.total)}</span>
                       </div>
                       <Button asChild variant="outline" size="sm">
                         <Link href={`/${shopSlug}/orders/${order.id}`}>
-                          View Details
+                          {t('viewDetails')}
                           <ChevronRight className="h-4 w-4 ml-1" />
                         </Link>
                       </Button>
@@ -194,7 +197,7 @@ export default function OrdersPage({ params }: OrdersPageProps) {
         <Button variant="outline" asChild>
           <Link href={`/${shopSlug}`}>
             <ShoppingBag className="h-4 w-4 mr-2" />
-            Continue Shopping
+            {t('continueShopping')}
           </Link>
         </Button>
       </div>
