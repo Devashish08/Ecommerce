@@ -65,6 +65,21 @@ Do not manually mutate production rows as a rollback shortcut unless the exact S
 
 Before launch, require the target-commit CI, container build, startup/API health, migration evidence, super-admin and shop-admin login, a test order for every live shop, order workflow verification, policy pages, dependency-vulnerability checks, backups/restore drill, uptime monitoring, and structured-log alerting. Record the evidence in `docs/launch-evidence-template.md`; keep a filled record outside the repository when it contains private URLs or account details.
 
+## Frontend checks on the first hosted deployment
+
+These behaviours were confirmed with a local `next start` only. Netlify's Next.js
+documentation lists time-based revalidation as supported, and does not name the
+Next.js 16 `proxy.ts` file, so confirm each one on the first preview deployment:
+
+1. Language routing (`frontend/src/proxy.ts`): `/green-grocery` answers in English,
+   `/hi/<shop>` and `/kn/<shop>` answer in Hindi and Kannada, and the language
+   switcher sets the `NEXT_LOCALE` cookie and keeps the choice on the next visit.
+2. A shop or product that does not exist answers HTTP 404, not a 200 page.
+3. A shop home page and a product page arrive with their content in the HTML, and a
+   change made in the admin area is visible on the storefront within about a minute
+   (pages are cached for 60 seconds).
+4. `/health` answers and is not redirected to a language prefix.
+
 ## Launch verification
 
 After an approved production deployment, export the values listed in the launch evidence template and run:
