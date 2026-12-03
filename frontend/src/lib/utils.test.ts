@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getOrderStatusSteps, isValidIndianPhone, isValidPincode, normalizeIndianMobile10, normalizeIndianPincode6, safeImageUrl } from './utils';
+import { isValidIndianPhone, isValidPincode, normalizeIndianMobile10, normalizeIndianPincode6, safeImageUrl } from './utils';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
@@ -33,19 +33,5 @@ describe('Indian contact validation', () => {
   });
   it('serves the default image fallback from public', () => {
     expect(existsSync(path.join(process.cwd(), 'public', safeImageUrl()))).toBe(true);
-  });
-});
-
-describe('getOrderStatusSteps', () => {
-  it('uses pickup-specific fulfillment steps', () => {
-    const keys = getOrderStatusSteps('ready', 'pickup').map((step) => step.key);
-
-    expect(keys).toEqual(['pending', 'confirmed', 'processing', 'ready', 'delivered']);
-  });
-
-  it('uses delivery-specific fulfillment steps', () => {
-    const keys = getOrderStatusSteps('shipped', 'delivery').map((step) => step.key);
-
-    expect(keys).toEqual(['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered']);
   });
 });

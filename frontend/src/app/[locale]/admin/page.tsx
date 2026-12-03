@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
 import { StatsCard } from '@/components/admin/StatsCard';
+import { OrderStatusBadge } from '@/components/order/OrderStatusBadge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import {
   Table,
@@ -30,17 +31,6 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
 import type { DashboardStats } from '@/types';
-
-const orderStatusColors: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  pending: 'secondary',
-  confirmed: 'default',
-  processing: 'default',
-  ready: 'default',
-  shipped: 'default',
-  out_for_delivery: 'default',
-  delivered: 'default',
-  cancelled: 'destructive',
-};
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -264,9 +254,7 @@ export default function AdminDashboardPage() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={orderStatusColors[order.status] || 'secondary'}>
-                          {order.status.replace(/_/g, ' ')}
-                        </Badge>
+                        <OrderStatusBadge status={order.status} />
                       </TableCell>
                       <TableCell className="text-right">
                         {formatPrice(order.total)}

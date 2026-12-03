@@ -7,7 +7,7 @@ import { useAuthStore } from '@/store';
 import { formatPrice, formatDate } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { OrderStatusBadge } from '@/components/order/OrderStatusBadge';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import {
@@ -15,27 +15,13 @@ import {
   ChevronRight,
   ShoppingBag,
   LogIn,
-  Clock,
-  CheckCircle,
   XCircle,
-  Truck,
 } from 'lucide-react';
-import type { Order, OrderStatus } from '@/types';
+import type { Order } from '@/types';
 
 interface OrdersPageProps {
   params: Promise<{ shop: string }>;
 }
-
-const statusConfig: Record<OrderStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline'; icon: React.ReactNode }> = {
-  pending: { label: 'Pending', variant: 'secondary', icon: <Clock className="h-3 w-3" /> },
-  confirmed: { label: 'Confirmed', variant: 'default', icon: <CheckCircle className="h-3 w-3" /> },
-  processing: { label: 'Processing', variant: 'default', icon: <Package className="h-3 w-3" /> },
-  ready: { label: 'Ready', variant: 'default', icon: <Package className="h-3 w-3" /> },
-  shipped: { label: 'Shipped', variant: 'default', icon: <Truck className="h-3 w-3" /> },
-  out_for_delivery: { label: 'Out for Delivery', variant: 'default', icon: <Truck className="h-3 w-3" /> },
-  delivered: { label: 'Delivered', variant: 'secondary', icon: <CheckCircle className="h-3 w-3" /> },
-  cancelled: { label: 'Cancelled', variant: 'destructive', icon: <XCircle className="h-3 w-3" /> },
-};
 
 export default function OrdersPage({ params }: OrdersPageProps) {
   const { shop: shopSlug } = use(params);
@@ -150,8 +136,6 @@ export default function OrdersPage({ params }: OrdersPageProps) {
       {/* Orders List */}
       <div className="space-y-4">
         {orders.map((order) => {
-          const statusInfo = statusConfig[order.status];
-
           return (
             <Card key={order.id} className="overflow-hidden hover:shadow-md transition-shadow">
               <CardContent className="p-4 md:p-6">
@@ -174,10 +158,7 @@ export default function OrdersPage({ params }: OrdersPageProps) {
                           {formatDate(order.created_at)}
                         </p>
                       </div>
-                      <Badge variant={statusInfo.variant} className="w-fit">
-                        {statusInfo.icon}
-                        {statusInfo.label}
-                      </Badge>
+                      <OrderStatusBadge status={order.status} showIcon className="w-fit" />
                     </div>
 
                     {/* Order Items Summary */}

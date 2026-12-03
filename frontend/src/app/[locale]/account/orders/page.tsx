@@ -9,7 +9,7 @@ import {
   Card,
   CardContent,
 } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { OrderStatusBadge } from '@/components/order/OrderStatusBadge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   ArrowLeft,
@@ -19,21 +19,7 @@ import {
   Calendar,
   Store,
 } from 'lucide-react';
-import type { Order, OrderStatus } from '@/types';
-
-const statusConfig: Record<
-  OrderStatus,
-  { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }
-> = {
-  pending: { label: 'Pending', variant: 'outline' },
-  confirmed: { label: 'Confirmed', variant: 'secondary' },
-  processing: { label: 'Processing', variant: 'secondary' },
-  ready: { label: 'Ready', variant: 'default' },
-  shipped: { label: 'Shipped', variant: 'default' },
-  out_for_delivery: { label: 'Out for Delivery', variant: 'default' },
-  delivered: { label: 'Delivered', variant: 'default' },
-  cancelled: { label: 'Cancelled', variant: 'destructive' },
-};
+import type { Order } from '@/types';
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -196,7 +182,6 @@ export default function OrdersPage() {
 
       <div className="space-y-4">
         {orders.map((order) => {
-          const statusInfo = statusConfig[order.status];
           const orderHref = order.shop?.slug
             ? `/${order.shop.slug}/orders/${order.id}`
             : `/account/orders/${order.id}`;
@@ -212,9 +197,7 @@ export default function OrdersPage() {
                         <h3 className="font-semibold">
                           Order #{order.order_number}
                         </h3>
-                        <Badge variant={statusInfo.variant}>
-                          {statusInfo.label}
-                        </Badge>
+                        <OrderStatusBadge status={order.status} />
                       </div>
 
                       {/* Order Details */}

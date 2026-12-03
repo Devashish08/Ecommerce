@@ -17,5 +17,36 @@
     "emptyHint": "कृपया थोड़ी देर बाद देखें।",
     "openShop": "{name} खोलें",
     "shopNow": "खरीदारी करें"
+  },
+  "OrderStatus": {
+    "label": {
+      "pending": "लंबित",
+      "confirmed": "पुष्टि हुई",
+      "processing": "तैयारी में",
+      "ready": "तैयार",
+      "shipped": "भेज दिया",
+      "out_for_delivery": "डिलीवरी के लिए निकला",
+      "delivered": "पहुँच गया",
+      "cancelled": "रद्द"
+    },
+    "heading": {
+      "pending": "ऑर्डर मिल गया",
+      "confirmed": "ऑर्डर की पुष्टि हुई",
+      "processing": "ऑर्डर तैयार हो रहा है",
+      "ready": "ले जाने के लिए तैयार",
+      "shipped": "ऑर्डर भेज दिया गया",
+      "out_for_delivery": "डिलीवरी के लिए निकला",
+      "delivered": "ऑर्डर पहुँच गया",
+      "cancelled": "ऑर्डर रद्द हुआ"
+    },
+    "step": {
+      "pending": "ऑर्डर मिल गया",
+      "confirmed": "पुष्टि हुई",
+      "processing": "तैयारी में",
+      "ready": "तैयार",
+      "shipped": "भेज दिया",
+      "out_for_delivery": "डिलीवरी के लिए निकला",
+      "delivered": "पहुँच गया"
+    }
   }
 }

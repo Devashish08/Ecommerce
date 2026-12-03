@@ -17,5 +17,36 @@
     "emptyHint": "ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ನೋಡಿ.",
     "openShop": "{name} ತೆರೆಯಿರಿ",
     "shopNow": "ಖರೀದಿಸಿ"
+  },
+  "OrderStatus": {
+    "label": {
+      "pending": "ಬಾಕಿ",
+      "confirmed": "ದೃಢೀಕರಿಸಲಾಗಿದೆ",
+      "processing": "ತಯಾರಾಗುತ್ತಿದೆ",
+      "ready": "ಸಿದ್ಧ",
+      "shipped": "ಕಳುಹಿಸಲಾಗಿದೆ",
+      "out_for_delivery": "ಡೆಲಿವರಿಗೆ ಹೊರಟಿದೆ",
+      "delivered": "ತಲುಪಿದೆ",
+      "cancelled": "ರದ್ದಾಗಿದೆ"
+    },
+    "heading": {
+      "pending": "ಆರ್ಡರ್ ಸ್ವೀಕರಿಸಲಾಗಿದೆ",
+      "confirmed": "ಆರ್ಡರ್ ದೃಢೀಕರಿಸಲಾಗಿದೆ",
+      "processing": "ಆರ್ಡರ್ ತಯಾರಾಗುತ್ತಿದೆ",
+      "ready": "ತೆಗೆದುಕೊಂಡು ಹೋಗಲು ಸಿದ್ಧ",
+      "shipped": "ಆರ್ಡರ್ ಕಳುಹಿಸಲಾಗಿದೆ",
+      "out_for_delivery": "ಡೆಲಿವರಿಗೆ ಹೊರಟಿದೆ",
+      "delivered": "ಆರ್ಡರ್ ತಲುಪಿದೆ",
+      "cancelled": "ಆರ್ಡರ್ ರದ್ದಾಗಿದೆ"
+    },
+    "step": {
+      "pending": "ಆರ್ಡರ್ ಸ್ವೀಕರಿಸಲಾಗಿದೆ",
+      "confirmed": "ದೃಢೀಕರಿಸಲಾಗಿದೆ",
+      "processing": "ತಯಾರಾಗುತ್ತಿದೆ",
+      "ready": "ಸಿದ್ಧ",
+      "shipped": "ಕಳುಹಿಸಲಾಗಿದೆ",
+      "out_for_delivery": "ಡೆಲಿವರಿಗೆ ಹೊರಟಿದೆ",
+      "delivered": "ತಲುಪಿದೆ"
+    }
   }
 }

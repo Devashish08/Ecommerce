@@ -123,36 +123,6 @@ export function truncateText(text: string, maxLength: number): string {
   return text.slice(0, maxLength).trim() + '...';
 }
 
-// Generate order status steps
-export function getOrderStatusSteps(currentStatus: string, deliveryMethod?: 'pickup' | 'delivery') {
-  const pickupSteps = [
-    { key: 'pending', label: 'Order Placed' },
-    { key: 'confirmed', label: 'Confirmed' },
-    { key: 'processing', label: 'Processing' },
-    { key: 'ready', label: 'Ready' },
-    { key: 'delivered', label: 'Delivered' },
-  ];
-
-  const deliverySteps = [
-    { key: 'pending', label: 'Order Placed' },
-    { key: 'confirmed', label: 'Confirmed' },
-    { key: 'processing', label: 'Processing' },
-    { key: 'shipped', label: 'Shipped' },
-    { key: 'out_for_delivery', label: 'Out for Delivery' },
-    { key: 'delivered', label: 'Delivered' },
-  ];
-
-  const steps = deliveryMethod === 'pickup' ? pickupSteps : deliverySteps;
-  const currentIndex = steps.findIndex(s => s.key === currentStatus);
-
-  return steps.map((step, index) => ({
-    ...step,
-    completed: index < currentIndex,
-    current: index === currentIndex,
-    upcoming: index > currentIndex,
-  }));
-}
-
 // Slugify text
 export function slugify(text: string): string {
   return text

@@ -14,6 +14,8 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import { useTranslations } from 'next-intl';
+import { isCancellableOrderStatus, nextOrderStatus, ORDER_STATUSES } from '@/lib/orderStatus';
 import type { DeliveryMethod, OrderStatus } from '@/types';
 
 interface OrderStatusSelectProps {
@@ -24,41 +26,21 @@ interface OrderStatusSelectProps {
   disabled?: boolean;
 }
 
-const statusOptions: { value: OrderStatus; label: string }[] = [
-  { value: 'pending', label: 'Pending' },
-  { value: 'confirmed', label: 'Confirmed' },
-  { value: 'processing', label: 'Processing' },
-  { value: 'ready', label: 'Ready' },
-  { value: 'shipped', label: 'Shipped' },
-  { value: 'out_for_delivery', label: 'Out for Delivery' },
-  { value: 'delivered', label: 'Delivered' },
-  { value: 'cancelled', label: 'Cancelled' },
-];
-
-const actionLabels: Partial<Record<OrderStatus, string>> = {
-  confirmed: 'Confirm order', processing: 'Start processing', ready: 'Mark ready for pickup',
-  shipped: 'Mark shipped', out_for_delivery: 'Out for delivery', delivered: 'Mark delivered',
-};
-
+// The statuses an admin may choose from the current one: stay, the next step, or cancel.
 function allowedNextStatuses(
   currentStatus: OrderStatus,
   deliveryMethod?: DeliveryMethod
 ): OrderStatus[] {
   if (!deliveryMethod) {
-    return statusOptions.map((option) => option.value);
+    return [...ORDER_STATUSES];
   }
 
-  const flow: OrderStatus[] =
-    deliveryMethod === 'pickup'
-      ? ['pending', 'confirmed', 'processing', 'ready', 'delivered']
-      : ['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered'];
-
-  const currentIndex = flow.indexOf(currentStatus);
   const next: OrderStatus[] = [currentStatus];
-  if (currentIndex >= 0 && currentIndex < flow.length - 1) {
-    next.push(flow[currentIndex + 1]);
+  const step = nextOrderStatus(currentStatus, deliveryMethod);
+  if (step) {
+    next.push(step);
   }
-  if (['pending', 'confirmed', 'processing'].includes(currentStatus)) {
+  if (isCancellableOrderStatus(currentStatus)) {
     next.push('cancelled');
   }
   return next;
@@ -71,6 +53,7 @@ export function OrderStatusSelect({
   onStatusChange,
   disabled = false,
 }: OrderStatusSelectProps) {
+  const t = useTranslations('OrderStatus');
   const [isUpdating, setIsUpdating] = useState(false);
   const [status, setStatus] = useState<OrderStatus>(currentStatus);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -78,13 +61,13 @@ export function OrderStatusSelect({
   const pending = useRef(false);
   const visibleStatusOptions = useMemo(() => {
     const allowed = new Set(allowedNextStatuses(status, deliveryMethod));
-    return statusOptions.filter((option) => allowed.has(option.value));
+    return ORDER_STATUSES.filter((option) => allowed.has(option));
   }, [deliveryMethod, status]);
   const nextStatus = deliveryMethod
     ? allowedNextStatuses(status, deliveryMethod).find((value) => value !== status && value !== 'cancelled')
     : undefined;
   const nextLabel = nextStatus === 'delivered' && deliveryMethod === 'pickup'
-    ? 'Mark collected' : nextStatus && actionLabels[nextStatus];
+    ? t('action.collected') : nextStatus && nextStatus !== 'cancelled' && nextStatus !== 'pending' ? t(`action.${nextStatus}`) : undefined;
 
   useEffect(() => {
     setStatus(currentStatus);
@@ -103,7 +86,7 @@ export function OrderStatusSelect({
         setStatus(newStatus);
         setCancelOpen(false);
         onStatusChange?.(newStatus);
-        toast.success(`Order status updated to ${statusOptions.find(s => s.value === newStatus)?.label}`);
+        toast.success(t('updated', { status: t(`label.${newStatus}`) }));
       } else {
         setError(response.error?.message || 'Failed to update order status');
       }
@@ -150,8 +133,8 @@ export function OrderStatusSelect({
           </SelectTrigger>
           <SelectContent>
             {visibleStatusOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
+              <SelectItem key={option} value={option}>
+                {t(`label.${option}`)}
               </SelectItem>
             ))}
           </SelectContent>

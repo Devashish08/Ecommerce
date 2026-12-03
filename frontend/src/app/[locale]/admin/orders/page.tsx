@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import {
   Table,
@@ -26,6 +27,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import { adminApi } from '@/lib/api';
 import { formatOrderDateIST, formatOrderTimeIST } from '@/lib/orderDate';
+import { ORDER_STATUSES } from '@/lib/orderStatus';
 import { formatPrice } from '@/lib/utils';
 import type { Order, OrderStatus, Pagination } from '@/types';
 import {
@@ -36,20 +38,9 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
-const statusFilterOptions: { value: string; label: string }[] = [
-  { value: 'all', label: 'All Status' },
-  { value: 'pending', label: 'Pending' },
-  { value: 'confirmed', label: 'Confirmed' },
-  { value: 'processing', label: 'Processing' },
-  { value: 'ready', label: 'Ready' },
-  { value: 'shipped', label: 'Shipped' },
-  { value: 'out_for_delivery', label: 'Out for Delivery' },
-  { value: 'delivered', label: 'Delivered' },
-  { value: 'cancelled', label: 'Cancelled' },
-];
-
 export default function AdminOrdersPage() {
   const router = useRouter();
+  const tStatus = useTranslations('OrderStatus');
   const [orders, setOrders] = useState<Order[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -142,9 +133,10 @@ export default function AdminOrdersPage() {
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
                 <SelectContent>
-                  {statusFilterOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
+                  <SelectItem value="all">{tStatus('filterAll')}</SelectItem>
+                  {ORDER_STATUSES.map((status) => (
+                    <SelectItem key={status} value={status}>
+                      {tStatus(`label.${status}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>

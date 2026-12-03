@@ -2,10 +2,13 @@
 
 import { useState, useEffect, use } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
+import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { orderApi } from '@/lib/api';
 import { useAuthStore } from '@/store';
-import { formatPrice, formatDateTime, getOrderStatusSteps } from '@/lib/utils';
+import { formatPrice, formatDateTime } from '@/lib/utils';
+import { getOrderStatusSteps } from '@/lib/orderStatus';
+import { OrderStatusBadge } from '@/components/order/OrderStatusBadge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -28,36 +31,15 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react';
-import type { Order, OrderStatus } from '@/types';
+import type { Order } from '@/types';
 
 interface OrderConfirmationPageProps {
   params: Promise<{ shop: string; orderId: string }>;
 }
 
-const statusConfig: Record<OrderStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline'; color: string }> = {
-  pending: { label: 'Pending', variant: 'secondary', color: 'text-yellow-600' },
-  confirmed: { label: 'Confirmed', variant: 'default', color: 'text-blue-600' },
-  processing: { label: 'Processing', variant: 'default', color: 'text-blue-600' },
-  ready: { label: 'Ready for Pickup', variant: 'default', color: 'text-green-600' },
-  shipped: { label: 'Shipped', variant: 'default', color: 'text-blue-600' },
-  out_for_delivery: { label: 'Out for Delivery', variant: 'default', color: 'text-blue-600' },
-  delivered: { label: 'Delivered', variant: 'secondary', color: 'text-green-600' },
-  cancelled: { label: 'Cancelled', variant: 'destructive', color: 'text-red-600' },
-};
-
-const statusHeadings: Record<OrderStatus, string> = {
-  pending: 'Order Placed',
-  confirmed: 'Order Confirmed',
-  processing: 'Order Being Prepared',
-  ready: 'Ready for Pickup',
-  shipped: 'Order Shipped',
-  out_for_delivery: 'Out for Delivery',
-  delivered: 'Order Delivered',
-  cancelled: 'Order Cancelled',
-};
-
 export default function OrderConfirmationPage({ params }: OrderConfirmationPageProps) {
   const { shop: shopSlug, orderId } = use(params);
+  const tStatus = useTranslations('OrderStatus');
   const router = useRouter();
 
   const { isLoading: authLoading } = useAuthStore();
@@ -138,7 +120,6 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
     );
   }
 
-  const statusInfo = statusConfig[order.status];
   const isPickup = order.delivery_method === 'pickup';
   const statusSteps = getOrderStatusSteps(order.status, order.delivery_method);
   const canCancel = order.status === 'pending';
@@ -161,14 +142,12 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
           <CheckCircle className="h-8 w-8 text-green-600" />
         </div>
         <h1 className="text-2xl md:text-3xl font-bold">
-          {statusHeadings[order.status]}
+          {tStatus(`heading.${order.status}`)}
         </h1>
         <p className="text-muted-foreground mt-2">
           Order #{order.order_number}
         </p>
-        <Badge variant={statusInfo.variant} className="mt-3">
-          {statusInfo.label}
-        </Badge>
+        <OrderStatusBadge status={order.status} className="mt-3" />
       </div>
 
       <div className="grid lg:grid-cols-3 gap-8">
@@ -234,7 +213,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
                                   : 'text-muted-foreground'
                               }`}
                             >
-                              {step.label}
+                              {tStatus(`step.${step.key}`)}
                             </p>
                             {isCurrent && (
                               <p className="text-sm text-muted-foreground mt-1">

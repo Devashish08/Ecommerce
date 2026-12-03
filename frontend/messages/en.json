@@ -20,5 +20,47 @@
     "emptyHint": "Please check back soon.",
     "openShop": "Open {name}",
     "shopNow": "Shop now"
+  },
+  "OrderStatus": {
+    "label": {
+      "pending": "Pending",
+      "confirmed": "Confirmed",
+      "processing": "Processing",
+      "ready": "Ready",
+      "shipped": "Shipped",
+      "out_for_delivery": "Out for Delivery",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
+    },
+    "heading": {
+      "pending": "Order Placed",
+      "confirmed": "Order Confirmed",
+      "processing": "Order Being Prepared",
+      "ready": "Ready for Pickup",
+      "shipped": "Order Shipped",
+      "out_for_delivery": "Out for Delivery",
+      "delivered": "Order Delivered",
+      "cancelled": "Order Cancelled"
+    },
+    "step": {
+      "pending": "Order Placed",
+      "confirmed": "Confirmed",
+      "processing": "Processing",
+      "ready": "Ready",
+      "shipped": "Shipped",
+      "out_for_delivery": "Out for Delivery",
+      "delivered": "Delivered"
+    },
+    "action": {
+      "confirmed": "Confirm order",
+      "processing": "Start processing",
+      "ready": "Mark ready for pickup",
+      "shipped": "Mark shipped",
+      "out_for_delivery": "Out for delivery",
+      "delivered": "Mark delivered",
+      "collected": "Mark collected"
+    },
+    "filterAll": "All Status",
+    "updated": "Order status updated to {status}"
   }
 }
