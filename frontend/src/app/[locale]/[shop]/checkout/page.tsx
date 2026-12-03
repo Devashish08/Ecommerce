@@ -1,7 +1,5 @@
 'use client';
 
-/* eslint-disable @next/next/no-img-element */
-
 import { useState, useEffect, useRef, use } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
 import { toast } from 'sonner';
@@ -10,6 +8,7 @@ import { orderApi, userApi } from '@/lib/api';
 import { validateCheckoutForm, type CheckoutFormErrors, type CheckoutShippingAddress } from '@/lib/checkoutValidation';
 import { formatPrice, safeImageUrl } from '@/lib/utils';
 import { Card, CardHeader, CardContent, CardFooter, CardTitle, CardDescription } from '@/components/ui/card';
+import { SafeImage } from '@/components/common/SafeImage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -67,6 +66,8 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const { initCart, resetCart, isLoading: cartLoading, isSyncing, error: cartError, notice } = useCartStore();
   const { user, isAuthenticated, isLoading: authLoading } = useAuthStore();
   const { currentShop } = useShopStore();
+  // A customer who is not signed in orders as a guest: name and phone are enough.
+  const continueAsGuest = !isAuthenticated;
 
   // Form state
   const [orderType, setOrderType] = useState<DeliveryMethod>('delivery');
@@ -77,7 +78,6 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const [guestPhone, setGuestPhone] = useState('');
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
-  const [continueAsGuest, setContinueAsGuest] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -384,85 +384,34 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
     );
   }
 
-  // Login prompt for non-authenticated users
-  if (!isAuthenticated && !continueAsGuest) {
-    return (
-      <div className="container mx-auto px-4 py-8 max-w-2xl">
-        <Button
-          variant="ghost"
-          className="mb-6"
-          onClick={() => router.back()}
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Cart
-        </Button>
-
-        <Card>
-          <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Sign in to continue</CardTitle>
-            <CardDescription>
-              Sign in to your account to track your orders and enjoy a faster checkout experience.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Button className="w-full" size="lg" asChild>
-              <Link href={`/auth/login?redirect=/${shopSlug}/checkout`}>
-                <LogIn className="h-5 w-5 mr-2" />
-                Sign In
-              </Link>
-            </Button>
-
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">
-                  Or
-                </span>
-              </div>
-            </div>
-
-            <Button
-              variant="outline"
-              className="w-full"
-              size="lg"
-              onClick={() => setContinueAsGuest(true)}
-            >
-              <UserPlus className="h-5 w-5 mr-2" />
-              Continue as Guest
-            </Button>
-          </CardContent>
-          <CardFooter className="justify-center">
-            <p className="text-sm text-muted-foreground">
-              Don&apos;t have an account?{' '}
-              <Link href={`/auth/register?redirect=/${shopSlug}/checkout`} className="text-primary hover:underline">
-                Create one
-              </Link>
-            </p>
-          </CardFooter>
-        </Card>
-      </div>
-    );
-  }
-
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="container mx-auto px-4 py-4 md:py-8">
       <Button
         variant="ghost"
-        className="mb-6"
+        size="sm"
+        className="-ml-2 mb-2 md:mb-4"
         onClick={() => router.back()}
       >
         <ArrowLeft className="h-4 w-4 mr-2" />
         Back to Cart
       </Button>
 
-      <h1 className="text-2xl md:text-3xl font-bold mb-8">Checkout</h1>
-      {notice && <p role="status" className="mb-4">{notice}</p>}
+      <h1 className="mb-4 text-xl font-bold md:mb-8 md:text-3xl">Checkout</h1>
+      {notice && <p role="status" className="mb-4 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">{notice}</p>}
 
-      <div className="grid lg:grid-cols-3 gap-8">
+      <div className="grid gap-4 lg:grid-cols-3 lg:gap-8">
         {/* Main Form */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="space-y-4 lg:col-span-2 lg:space-y-6">
+          {!isAuthenticated && (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-brand-soft px-4 py-3 text-sm">
+              <LogIn className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>Have an account?</span>
+              <Link href={`/auth/login?redirect=/${shopSlug}/checkout`} className="font-semibold text-primary underline">
+                Sign in
+              </Link>
+              <span className="text-muted-foreground">to use your saved addresses. You can also order without an account.</span>
+            </p>
+          )}
           {isAuthenticated && (
             <Card>
               <CardHeader>
@@ -492,6 +441,8 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                   <Input
                     id="contactPhone"
                     type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
                     placeholder="10-digit phone number"
                     value={contactPhone}
                     onChange={(event) => {
@@ -526,6 +477,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                     <Label htmlFor="guestName">Full Name *</Label>
                     <Input
                       id="guestName"
+                      autoComplete="name"
                       placeholder="Enter your name"
                       value={guestName}
                       onChange={(e) => {
@@ -545,6 +497,8 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                     <Input
                       id="guestPhone"
                       type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
                       placeholder="10-digit phone number"
                       value={guestPhone}
                       onChange={(e) => {
@@ -905,7 +859,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
 
         {/* Order Summary Sidebar */}
         <div className="lg:col-span-1">
-          <Card className="sticky top-4">
+          <Card className="lg:sticky lg:top-36">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <ShoppingBag className="h-5 w-5" />
@@ -917,12 +871,8 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
               <div className="space-y-3 max-h-64 overflow-y-auto">
                 {cartItems.map((item) => (
                   <div key={item.product.id} data-cart-item={item.product.id} className="flex gap-3">
-                    <div className="w-16 h-16 rounded-md overflow-hidden bg-muted shrink-0">
-                      <img
-                        src={safeImageUrl(item.product.images?.[0], 'https://placehold.co/100x100/e2e8f0/64748b?text=No+Image')}
-                        alt={item.product.name}
-                        className="w-full h-full object-cover"
-                      />
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-muted">
+                      <SafeImage src={safeImageUrl(item.product.images?.[0], '')} alt={item.product.name} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm truncate">{item.product.name}</p>
@@ -978,7 +928,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                   onCheckedChange={(checked) => setTermsAccepted(checked === true)}
                   className="mt-0.5"
                 />
-                <Label htmlFor="termsAccepted" className="text-sm font-normal leading-relaxed">
+                <Label htmlFor="termsAccepted" className="block text-sm font-normal leading-relaxed">
                   I agree to the{' '}
                   <Link href={`/${shopSlug}/policies/terms`} className="font-medium underline">
                     terms of service
@@ -990,8 +940,10 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                   , and shop fulfillment policies.
                 </Label>
               </div>
+              {/* On a phone the order button and the total stay fixed at the bottom edge. */}
+              <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 px-4 pt-3 pb-safe backdrop-blur md:static md:z-auto md:w-full md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
               <Button
-                className="w-full"
+                className="h-12 w-full"
                 size="lg"
                 onClick={handlePlaceOrder}
                 disabled={isSubmitting || isSyncing || cartLoading || checkoutUnavailable || !termsAccepted}
@@ -1007,10 +959,13 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
                   </>
                 )}
               </Button>
+              </div>
             </CardFooter>
           </Card>
         </div>
       </div>
+      {/* Keeps the end of the page clear of the fixed order button. */}
+      <div className="h-20 md:hidden" aria-hidden="true" />
     </div>
   );
 }

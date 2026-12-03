@@ -23,8 +23,8 @@ function useCartBarVisible(): boolean {
 export function useBottomBarVisible(): boolean {
   const section = sectionOf(usePathname());
   const cartBarVisible = useCartBarVisible();
-  // The product page and the cart page each have a fixed action row of their own.
-  return cartBarVisible || section === 'product' || section === 'cart';
+  // These pages each have a fixed action row of their own.
+  return cartBarVisible || section === 'product' || section === 'cart' || section === 'checkout';
 }
 
 export function CartBar({ shopSlug }: { shopSlug: string }) {

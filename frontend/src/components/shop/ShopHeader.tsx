@@ -2,7 +2,7 @@
 
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Search, ShoppingCart, Menu, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,13 @@ export function ShopHeader() {
   const shopSlug = shop || currentShop?.slug || '';
   const logoUrl = safeImageUrl(currentShop?.settings?.logo_url, '');
   const loginHref = `/auth/login?redirect=${encodeURIComponent(pathname || `/${shopSlug}`)}`;
+
+  // On a page change Next keeps the scroll position while the top of the new
+  // page counts as visible. It does not know that this sticky header covers
+  // that part, so a small scroll offset would hide the start of the page.
+  useEffect(() => {
+    if (window.scrollY > 0 && window.scrollY < 200) window.scrollTo(0, 0);
+  }, [pathname]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

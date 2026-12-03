@@ -69,12 +69,15 @@ vi.mock('@/lib/api', () => ({
 }));
 
 describe('checkout auth state', () => {
-  it('shows the sign-in prompt after unauthenticated refresh state resolves', async () => {
+  it('opens the guest form with a sign-in link after unauthenticated refresh state resolves', async () => {
     render(
       <CheckoutPage params={Promise.resolve({ shop: 'green-grocery' })} />
     );
 
-    expect(await screen.findByText('Sign in to continue')).toBeTruthy();
+    expect(await screen.findByText('Your Details')).toBeTruthy();
+    expect(document.getElementById('guestName')).toBeTruthy();
+    expect(document.getElementById('guestPhone')).toBeTruthy();
     expect(screen.getByRole('link', { name: /sign in/i }).getAttribute('href')).toBe('/auth/login?redirect=/green-grocery/checkout');
+    expect(screen.queryByText('Sign in to continue')).toBeNull();
   });
 });
