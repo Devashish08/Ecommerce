@@ -161,3 +161,25 @@ it('sends a new Idempotency-Key after a definitive 4xx answer', async () => {
   expect(orderKeys[1]).toBeTruthy();
   expect(orderKeys[1]).not.toBe(orderKeys[0]);
 });
+
+it('repeats the same order after a lost answer although the cart on the server is already empty', async () => {
+  const orderKeys: string[] = [];
+  const orderBodies: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
+    if (url.endsWith('/addresses')) return ok({ addresses: [] });
+    if (url.endsWith('/shops/main')) return ok(shop);
+    // The first order request reached the server: from then on the cart is empty.
+    if (url.endsWith('/cart/merge')) return ok(orderKeys.length === 0 ? cart : { ...cart, items: [], subtotal: 0 });
+    orderKeys.push((options?.headers as Record<string, string>)['Idempotency-Key']);
+    orderBodies.push(String(options?.body));
+    if (orderKeys.length === 1) throw new TypeError('Failed to fetch');
+    return ok({ id: 'order-1', replayed: true });
+  }));
+  await openCheckout();
+  await placeOrder(1, orderKeys);
+  await placeOrder(2, orderKeys);
+
+  expect(orderKeys[1]).toBe(orderKeys[0]);
+  expect(orderBodies[1]).toBe(orderBodies[0]);
+  await waitFor(() => expect(push).toHaveBeenCalledWith('/main/orders/order-1'));
+});

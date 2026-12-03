@@ -89,7 +89,7 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
   const submitting = useRef(false);
-  const orderIdempotencyKey = useRef<string | null>(null);
+  const pendingOrder = useRef<{ key: string; owner: string | undefined; body: string } | null>(null);
   const contactOwner = useRef<string | null | undefined>(undefined);
 
   // Shop settings
@@ -259,57 +259,69 @@ export default function CheckoutPage({ params }: CheckoutPageProps) {
     const reviewedItems = cartItems.map(item => ({ product_id: item.product.id,
       quantity: item.quantity, unit_price: item.product.price })).sort((a, b) => a.product_id.localeCompare(b.product_id));
 
-    try {
-      if (!await initCart(shopSlug)) return;
-      if (owner !== useAuthStore.getState().firebaseUser?.uid || useCartStore.getState().shopSlug !== shopSlug) return;
-      const freshShop = await useShopStore.getState().fetchShop(shopSlug);
-      if (!freshShop) { setSubmitError('Could not refresh shop settings. Please retry.'); return; }
-      if (owner !== useAuthStore.getState().firebaseUser?.uid || useCartStore.getState().shopSlug !== shopSlug) return;
-      const freshCart = useCartStore.getState();
-      const freshItems = freshCart.items.map(item => ({ product_id: item.product.id,
-        quantity: item.quantity, unit_price: item.product.price })).sort((a, b) => a.product_id.localeCompare(b.product_id));
-      const freshTotal = freshCart.subtotal + calculateDeliveryFee(freshCart.subtotal, freshShop.settings);
-      if (JSON.stringify(reviewedItems) !== JSON.stringify(freshItems) || freshTotal !== orderTotal) {
-        setSubmitError('Your cart changed. Review the updated items and total before placing your order.');
-        setTermsAccepted(false);
-        return;
-      }
-      const orderData: CreateOrderInput = {
-        delivery_method: orderType,
-        payment_method: paymentMethod,
-        notes: orderNotes || undefined,
-        expected_cart: { items: reviewedItems, total: orderTotal },
+    const orderData: CreateOrderInput = {
+      delivery_method: orderType,
+      payment_method: paymentMethod,
+      notes: orderNotes || undefined,
+      expected_cart: { items: reviewedItems, total: orderTotal },
+    };
+
+    // Add shipping address for delivery orders
+    if (orderType === 'delivery') {
+      orderData.shipping_address = {
+        name: shippingAddress.name,
+        phone: shippingAddress.phone,
+        address_line1: shippingAddress.address_line1,
+        address_line2: shippingAddress.address_line2 || undefined,
+        city: shippingAddress.city,
+        state: shippingAddress.state || undefined,
+        pincode: shippingAddress.pincode,
       };
+    }
 
-      // Add shipping address for delivery orders
-      if (orderType === 'delivery') {
-        orderData.shipping_address = {
-          name: shippingAddress.name,
-          phone: shippingAddress.phone,
-          address_line1: shippingAddress.address_line1,
-          address_line2: shippingAddress.address_line2 || undefined,
-          city: shippingAddress.city,
-          state: shippingAddress.state || undefined,
-          pincode: shippingAddress.pincode,
-        };
+    if (isAuthenticated) {
+      orderData.contact_name = contactName;
+      orderData.contact_phone = contactPhone;
+    }
+
+    // Add guest info if not authenticated
+    if (!isAuthenticated && continueAsGuest) {
+      orderData.guest_name = guestName;
+      orderData.guest_phone = guestPhone;
+    }
+
+    // An order whose answer was lost is sent again unchanged and without the cart
+    // refresh: when the server did place it, the cart there is already empty and
+    // only the same key and body bring the stored order back.
+    const body = JSON.stringify(orderData);
+    const pending = pendingOrder.current;
+    const isRetry = pending !== null && pending.owner === owner && pending.body === body;
+
+    try {
+      if (!isRetry) {
+        if (!await initCart(shopSlug)) return;
+        if (owner !== useAuthStore.getState().firebaseUser?.uid || useCartStore.getState().shopSlug !== shopSlug) return;
+        const freshShop = await useShopStore.getState().fetchShop(shopSlug);
+        if (!freshShop) { setSubmitError('Could not refresh shop settings. Please retry.'); return; }
+        if (owner !== useAuthStore.getState().firebaseUser?.uid || useCartStore.getState().shopSlug !== shopSlug) return;
+        const freshCart = useCartStore.getState();
+        const freshItems = freshCart.items.map(item => ({ product_id: item.product.id,
+          quantity: item.quantity, unit_price: item.product.price })).sort((a, b) => a.product_id.localeCompare(b.product_id));
+        const freshTotal = freshCart.subtotal + calculateDeliveryFee(freshCart.subtotal, freshShop.settings);
+        if (JSON.stringify(reviewedItems) !== JSON.stringify(freshItems) || freshTotal !== orderTotal) {
+          setSubmitError('Your cart changed. Review the updated items and total before placing your order.');
+          setTermsAccepted(false);
+          return;
+        }
       }
 
-      if (isAuthenticated) {
-        orderData.contact_name = contactName;
-        orderData.contact_phone = contactPhone;
-      }
-
-      // Add guest info if not authenticated
-      if (!isAuthenticated && continueAsGuest) {
-        orderData.guest_name = guestName;
-        orderData.guest_phone = guestPhone;
-      }
-
-      orderIdempotencyKey.current ??= crypto.randomUUID();
-      const response = await orderApi.createOrder(shopSlug, orderData, orderIdempotencyKey.current);
+      const idempotencyKey = isRetry ? pending.key : crypto.randomUUID();
+      const response = await orderApi.createOrder(shopSlug, orderData, idempotencyKey);
       const ownerChanged = owner !== useAuthStore.getState().firebaseUser?.uid;
       // A key belongs to one customer: keep it only while the outcome is unknown and nobody else signed in.
-      if (ownerChanged || response.success || !orderOutcomeUnknown(response.error)) orderIdempotencyKey.current = null;
+      pendingOrder.current = !ownerChanged && !response.success && orderOutcomeUnknown(response.error)
+        ? { key: idempotencyKey, owner, body }
+        : null;
       if (ownerChanged) return;
 
       if (response.success && response.data) {
