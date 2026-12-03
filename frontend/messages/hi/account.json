@@ -131,7 +131,9 @@
       "shopUnavailable": "इस सामान की दुकान अभी उपलब्ध नहीं है",
       "addedToCart": "कार्ट में जुड़ गया",
       "addToCartFailed": "कार्ट में नहीं जुड़ा"
-    }
+    },
+    "removeLabel": "{name} को विशलिस्ट से हटाएँ",
+    "deleteLabel": "{name} को विशलिस्ट से मिटाएँ"
   },
   "Auth": {
     "loading": "लोड हो रहा है...",
@@ -195,6 +197,45 @@
         "popupBlocked": "ब्राउज़र ने पॉप-अप रोक दिया। कृपया पॉप-अप की अनुमति दें और फिर कोशिश करें।",
         "networkError": "नेटवर्क में दिक्कत है। कृपया अपना कनेक्शन जाँचें और फिर कोशिश करें।"
       }
+    }
+  },
+  "AddressCard": {
+    "default": "डिफ़ॉल्ट",
+    "openMenu": "मेन्यू खोलें",
+    "edit": "बदलें",
+    "setDefault": "डिफ़ॉल्ट बनाएँ",
+    "delete": "हटाएँ",
+    "phone": "फ़ोन: {phone}"
+  },
+  "AddressForm": {
+    "nameLabel": "नाम *",
+    "namePlaceholder": "पूरा नाम लिखें",
+    "phoneLabel": "फ़ोन नंबर *",
+    "phonePlaceholder": "10 अंकों का मोबाइल नंबर",
+    "line1Label": "पता, लाइन 1 *",
+    "line1Placeholder": "मकान/फ़्लैट नंबर, बिल्डिंग, गली",
+    "line2Label": "पता, लाइन 2",
+    "line2Placeholder": "इलाका, लैंडमार्क (वैकल्पिक)",
+    "cityLabel": "शहर *",
+    "cityPlaceholder": "शहर",
+    "stateLabel": "राज्य *",
+    "statePlaceholder": "राज्य",
+    "pincodeLabel": "PIN code *",
+    "pincodePlaceholder": "6 अंकों का PIN code",
+    "setDefault": "इसे डिफ़ॉल्ट पता बनाएँ",
+    "cancel": "रद्द करें",
+    "saving": "सहेज रहे हैं...",
+    "update": "पता अपडेट करें",
+    "add": "पता जोड़ें",
+    "error": {
+      "nameRequired": "नाम ज़रूरी है",
+      "phoneRequired": "फ़ोन नंबर ज़रूरी है",
+      "phoneInvalid": "कृपया 10 अंकों का सही भारतीय फ़ोन नंबर लिखें",
+      "addressRequired": "पता ज़रूरी है",
+      "cityRequired": "शहर ज़रूरी है",
+      "stateRequired": "राज्य ज़रूरी है",
+      "pincodeRequired": "PIN code ज़रूरी है",
+      "pincodeInvalid": "कृपया 6 अंकों का सही PIN code लिखें"
     }
   }
 }

@@ -130,4 +130,19 @@ describe('account wishlist', () => {
     expect(await screen.findByText('Apples')).toBeTruthy();
     expect(wishlistApi.getWishlist).toHaveBeenCalledTimes(2);
   });
+
+  it.each(['Remove Apples from wishlist', 'Delete Apples from wishlist'])(
+    'names the icon-only button "%s" and removes the product when it is pressed',
+    async (label) => {
+      useAuthStore.setState({ user, isAuthenticated: true, isLoading: false });
+      useShopStore.setState({ currentShop: shop });
+      vi.mocked(wishlistApi.getWishlist).mockResolvedValue({ success: true, data: [wishlistItem], error: null });
+      vi.mocked(wishlistApi.removeFromWishlist).mockResolvedValue({ success: true, data: null, error: null });
+      render(<WishlistPage />);
+      fireEvent.click(await screen.findByRole('button', { name: label }));
+      await act(async () => {});
+      expect(wishlistApi.removeFromWishlist).toHaveBeenCalledWith(wishlistItem.product.id);
+      expect(toast.success).toHaveBeenCalledWith('Removed from wishlist');
+    },
+  );
 });

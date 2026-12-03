@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,6 +25,7 @@ interface FormErrors {
 }
 
 export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProps) {
+  const t = useTranslations('AddressForm');
   const [formData, setFormData] = useState<AddressInput>({
     name: '',
     phone: '',
@@ -57,36 +59,36 @@ export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProp
 
     // Name validation
     if (!formData.name.trim()) {
-      newErrors.name = 'Name is required';
+      newErrors.name = t('error.nameRequired');
     }
 
     // Phone validation
     if (!formData.phone.trim()) {
-      newErrors.phone = 'Phone number is required';
+      newErrors.phone = t('error.phoneRequired');
     } else if (!isValidIndianPhone(formData.phone)) {
-      newErrors.phone = 'Please enter a valid 10-digit Indian phone number';
+      newErrors.phone = t('error.phoneInvalid');
     }
 
     // Address line 1 validation
     if (!formData.address_line1.trim()) {
-      newErrors.address_line1 = 'Address is required';
+      newErrors.address_line1 = t('error.addressRequired');
     }
 
     // City validation
     if (!formData.city.trim()) {
-      newErrors.city = 'City is required';
+      newErrors.city = t('error.cityRequired');
     }
 
     // State validation
     if (!formData.state?.trim()) {
-      newErrors.state = 'State is required';
+      newErrors.state = t('error.stateRequired');
     }
 
     // Pincode validation
     if (!formData.pincode.trim()) {
-      newErrors.pincode = 'Pincode is required';
+      newErrors.pincode = t('error.pincodeRequired');
     } else if (!isValidPincode(formData.pincode)) {
-      newErrors.pincode = 'Please enter a valid 6-digit pincode';
+      newErrors.pincode = t('error.pincodeInvalid');
     }
 
     setErrors(newErrors);
@@ -120,10 +122,10 @@ export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProp
     <form onSubmit={handleSubmit} className="space-y-4">
       {/* Name */}
       <div className="space-y-2">
-        <Label htmlFor="name">Name *</Label>
+        <Label htmlFor="name">{t('nameLabel')}</Label>
         <Input
           id="name"
-          placeholder="Enter full name"
+          placeholder={t('namePlaceholder')}
           value={formData.name}
           onChange={(e) => handleInputChange('name', e.target.value)}
           aria-invalid={!!errors.name}
@@ -135,11 +137,11 @@ export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProp
 
       {/* Phone */}
       <div className="space-y-2">
-        <Label htmlFor="phone">Phone Number *</Label>
+        <Label htmlFor="phone">{t('phoneLabel')}</Label>
         <Input
           id="phone"
           type="tel"
-          placeholder="10-digit mobile number"
+          placeholder={t('phonePlaceholder')}
           value={formData.phone}
           onChange={(e) => handleInputChange('phone', e.target.value)}
           aria-invalid={!!errors.phone}
@@ -151,10 +153,10 @@ export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProp
 
       {/* Address Line 1 */}
       <div className="space-y-2">
-        <Label htmlFor="address_line1">Address Line 1 *</Label>
+        <Label htmlFor="address_line1">{t('line1Label')}</Label>
         <Input
           id="address_line1"
-          placeholder="House/Flat No., Building, Street"
+          placeholder={t('line1Placeholder')}
           value={formData.address_line1}
           onChange={(e) => handleInputChange('address_line1', e.target.value)}
           aria-invalid={!!errors.address_line1}
@@ -166,10 +168,10 @@ export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProp
 
       {/* Address Line 2 */}
       <div className="space-y-2">
-        <Label htmlFor="address_line2">Address Line 2</Label>
+        <Label htmlFor="address_line2">{t('line2Label')}</Label>
         <Input
           id="address_line2"
-          placeholder="Area, Landmark (Optional)"
+          placeholder={t('line2Placeholder')}
           value={formData.address_line2 || ''}
           onChange={(e) => handleInputChange('address_line2', e.target.value || undefined)}
         />
@@ -179,10 +181,10 @@ export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProp
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* City */}
         <div className="space-y-2">
-          <Label htmlFor="city">City *</Label>
+          <Label htmlFor="city">{t('cityLabel')}</Label>
           <Input
             id="city"
-            placeholder="City"
+            placeholder={t('cityPlaceholder')}
             value={formData.city}
             onChange={(e) => handleInputChange('city', e.target.value)}
             aria-invalid={!!errors.city}
@@ -194,10 +196,10 @@ export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProp
 
         {/* State */}
         <div className="space-y-2">
-          <Label htmlFor="state">State *</Label>
+          <Label htmlFor="state">{t('stateLabel')}</Label>
           <Input
             id="state"
-            placeholder="State"
+            placeholder={t('statePlaceholder')}
             value={formData.state}
             onChange={(e) => handleInputChange('state', e.target.value)}
             aria-invalid={!!errors.state}
@@ -210,10 +212,10 @@ export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProp
 
       {/* Pincode */}
       <div className="space-y-2">
-        <Label htmlFor="pincode">Pincode *</Label>
+        <Label htmlFor="pincode">{t('pincodeLabel')}</Label>
         <Input
           id="pincode"
-          placeholder="6-digit pincode"
+          placeholder={t('pincodePlaceholder')}
           value={formData.pincode}
           onChange={(e) => handleInputChange('pincode', e.target.value)}
           aria-invalid={!!errors.pincode}
@@ -233,7 +235,7 @@ export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProp
           }
         />
         <Label htmlFor="is_default" className="cursor-pointer font-normal">
-          Set as default address
+          {t('setDefault')}
         </Label>
       </div>
 
@@ -246,7 +248,7 @@ export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProp
           disabled={isSubmitting}
           className="w-full sm:w-auto"
         >
-          Cancel
+          {t('cancel')}
         </Button>
         <Button
           type="submit"
@@ -254,10 +256,10 @@ export function AddressForm({ initialData, onSubmit, onCancel }: AddressFormProp
           className="w-full sm:w-auto"
         >
           {isSubmitting
-            ? 'Saving...'
+            ? t('saving')
             : initialData
-            ? 'Update Address'
-            : 'Add Address'}
+            ? t('update')
+            : t('add')}
         </Button>
       </div>
     </form>

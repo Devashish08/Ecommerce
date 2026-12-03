@@ -250,6 +250,7 @@ export default function WishlistPage() {
                   className="absolute top-2 right-2 bg-white/80 hover:bg-white text-red-500 hover:text-red-600"
                   onClick={() => handleRemoveFromWishlist(item.product.id)}
                   disabled={isRemoving}
+                  aria-label={t('removeLabel', { name: product.name })}
                 >
                   {isRemoving ? (
                     <HeartOff className="h-4 w-4 animate-pulse" />
@@ -307,6 +308,7 @@ export default function WishlistPage() {
                     className="shrink-0"
                     onClick={() => handleRemoveFromWishlist(item.product.id)}
                     disabled={isRemoving}
+                    aria-label={t('deleteLabel', { name: product.name })}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>

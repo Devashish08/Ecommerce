@@ -1,6 +1,7 @@
 'use client';
 
 import { MoreVertical, Edit, Trash2, Star } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ interface AddressCardProps {
 }
 
 export function AddressCard({ address, onEdit, onDelete, onSetDefault }: AddressCardProps) {
+  const t = useTranslations('AddressCard');
   const fullAddress = [
     address.address_line1,
     address.address_line2,
@@ -40,7 +42,7 @@ export function AddressCard({ address, onEdit, onDelete, onSetDefault }: Address
             <h3 className="font-semibold text-base">{address.name}</h3>
             {address.is_default && (
               <Badge variant="secondary" className="text-xs">
-                Default
+                {t('default')}
               </Badge>
             )}
           </div>
@@ -49,18 +51,18 @@ export function AddressCard({ address, onEdit, onDelete, onSetDefault }: Address
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-sm" className="shrink-0">
                 <MoreVertical className="h-4 w-4" />
-                <span className="sr-only">Open menu</span>
+                <span className="sr-only">{t('openMenu')}</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => onEdit(address)}>
                 <Edit className="h-4 w-4" />
-                Edit
+                {t('edit')}
               </DropdownMenuItem>
               {!address.is_default && (
                 <DropdownMenuItem onClick={() => onSetDefault(address)}>
                   <Star className="h-4 w-4" />
-                  Set as Default
+                  {t('setDefault')}
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
@@ -69,7 +71,7 @@ export function AddressCard({ address, onEdit, onDelete, onSetDefault }: Address
                 onClick={() => onDelete(address)}
               >
                 <Trash2 className="h-4 w-4" />
-                Delete
+                {t('delete')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -78,7 +80,7 @@ export function AddressCard({ address, onEdit, onDelete, onSetDefault }: Address
         {/* Address details */}
         <div className="mt-3 space-y-1">
           <p className="text-sm text-muted-foreground">{fullAddress}</p>
-          <p className="text-sm text-muted-foreground">Phone: {address.phone}</p>
+          <p className="text-sm text-muted-foreground">{t('phone', { phone: address.phone })}</p>
         </div>
       </CardContent>
     </Card>

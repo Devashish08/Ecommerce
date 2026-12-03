@@ -131,7 +131,9 @@
       "shopUnavailable": "Product shop is unavailable",
       "addedToCart": "Added to cart",
       "addToCartFailed": "Failed to add to cart"
-    }
+    },
+    "removeLabel": "Remove {name} from wishlist",
+    "deleteLabel": "Delete {name} from wishlist"
   },
   "Auth": {
     "loading": "Loading...",
@@ -195,6 +197,45 @@
         "popupBlocked": "Popup was blocked by browser. Please allow popups and try again.",
         "networkError": "Network error. Please check your connection and try again."
       }
+    }
+  },
+  "AddressCard": {
+    "default": "Default",
+    "openMenu": "Open menu",
+    "edit": "Edit",
+    "setDefault": "Set as Default",
+    "delete": "Delete",
+    "phone": "Phone: {phone}"
+  },
+  "AddressForm": {
+    "nameLabel": "Name *",
+    "namePlaceholder": "Enter full name",
+    "phoneLabel": "Phone Number *",
+    "phonePlaceholder": "10-digit mobile number",
+    "line1Label": "Address Line 1 *",
+    "line1Placeholder": "House/Flat No., Building, Street",
+    "line2Label": "Address Line 2",
+    "line2Placeholder": "Area, Landmark (Optional)",
+    "cityLabel": "City *",
+    "cityPlaceholder": "City",
+    "stateLabel": "State *",
+    "statePlaceholder": "State",
+    "pincodeLabel": "Pincode *",
+    "pincodePlaceholder": "6-digit pincode",
+    "setDefault": "Set as default address",
+    "cancel": "Cancel",
+    "saving": "Saving...",
+    "update": "Update Address",
+    "add": "Add Address",
+    "error": {
+      "nameRequired": "Name is required",
+      "phoneRequired": "Phone number is required",
+      "phoneInvalid": "Please enter a valid 10-digit Indian phone number",
+      "addressRequired": "Address is required",
+      "cityRequired": "City is required",
+      "stateRequired": "State is required",
+      "pincodeRequired": "Pincode is required",
+      "pincodeInvalid": "Please enter a valid 6-digit pincode"
     }
   }
 }

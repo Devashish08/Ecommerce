@@ -131,7 +131,9 @@
       "shopUnavailable": "ಈ ಸಾಮಾನಿನ ಅಂಗಡಿ ಈಗ ಲಭ್ಯವಿಲ್ಲ",
       "addedToCart": "ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ",
       "addToCartFailed": "ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಲಿಲ್ಲ"
-    }
+    },
+    "removeLabel": "{name} ಅನ್ನು ವಿಶ್‌ಲಿಸ್ಟ್‌ನಿಂದ ತೆಗೆಯಿರಿ",
+    "deleteLabel": "{name} ಅನ್ನು ವಿಶ್‌ಲಿಸ್ಟ್‌ನಿಂದ ಅಳಿಸಿ"
   },
   "Auth": {
     "loading": "ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
@@ -195,6 +197,45 @@
         "popupBlocked": "ಬ್ರೌಸರ್ ಪಾಪ್‌ಅಪ್ ತಡೆದಿದೆ. ದಯವಿಟ್ಟು ಪಾಪ್‌ಅಪ್‌ಗೆ ಅನುಮತಿ ನೀಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
         "networkError": "ನೆಟ್‌ವರ್ಕ್ ಸಮಸ್ಯೆ ಇದೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಕನೆಕ್ಷನ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
       }
+    }
+  },
+  "AddressCard": {
+    "default": "ಡೀಫಾಲ್ಟ್",
+    "openMenu": "ಮೆನು ತೆರೆಯಿರಿ",
+    "edit": "ಬದಲಿಸಿ",
+    "setDefault": "ಡೀಫಾಲ್ಟ್ ಮಾಡಿ",
+    "delete": "ಅಳಿಸಿ",
+    "phone": "ಫೋನ್: {phone}"
+  },
+  "AddressForm": {
+    "nameLabel": "ಹೆಸರು *",
+    "namePlaceholder": "ಪೂರ್ಣ ಹೆಸರು ಬರೆಯಿರಿ",
+    "phoneLabel": "ಫೋನ್ ನಂಬರ್ *",
+    "phonePlaceholder": "10 ಅಂಕಿಯ ಮೊಬೈಲ್ ನಂಬರ್",
+    "line1Label": "ವಿಳಾಸ ಸಾಲು 1 *",
+    "line1Placeholder": "ಮನೆ/ಫ್ಲಾಟ್ ನಂಬರ್, ಕಟ್ಟಡ, ರಸ್ತೆ",
+    "line2Label": "ವಿಳಾಸ ಸಾಲು 2",
+    "line2Placeholder": "ಪ್ರದೇಶ, ಹತ್ತಿರದ ಗುರುತು (ಐಚ್ಛಿಕ)",
+    "cityLabel": "ನಗರ *",
+    "cityPlaceholder": "ನಗರ",
+    "stateLabel": "ರಾಜ್ಯ *",
+    "statePlaceholder": "ರಾಜ್ಯ",
+    "pincodeLabel": "PIN code *",
+    "pincodePlaceholder": "6 ಅಂಕಿಯ PIN code",
+    "setDefault": "ಇದನ್ನು ಡೀಫಾಲ್ಟ್ ವಿಳಾಸ ಮಾಡಿ",
+    "cancel": "ರದ್ದುಮಾಡಿ",
+    "saving": "ಉಳಿಸಲಾಗುತ್ತಿದೆ...",
+    "update": "ವಿಳಾಸ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ",
+    "add": "ವಿಳಾಸ ಸೇರಿಸಿ",
+    "error": {
+      "nameRequired": "ಹೆಸರು ಬೇಕು",
+      "phoneRequired": "ಫೋನ್ ನಂಬರ್ ಬೇಕು",
+      "phoneInvalid": "ದಯವಿಟ್ಟು 10 ಅಂಕಿಯ ಸರಿಯಾದ ಭಾರತೀಯ ಫೋನ್ ನಂಬರ್ ಬರೆಯಿರಿ",
+      "addressRequired": "ವಿಳಾಸ ಬೇಕು",
+      "cityRequired": "ನಗರ ಬೇಕು",
+      "stateRequired": "ರಾಜ್ಯ ಬೇಕು",
+      "pincodeRequired": "PIN code ಬೇಕು",
+      "pincodeInvalid": "ದಯವಿಟ್ಟು 6 ಅಂಕಿಯ ಸರಿಯಾದ PIN code ಬರೆಯಿರಿ"
     }
   }
 }
