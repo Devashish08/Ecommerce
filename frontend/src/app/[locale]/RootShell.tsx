@@ -24,7 +24,8 @@ export function RootShell({ locale, children }: { locale: string; children: Reac
         <TelemetryProvider>
           <AuthProvider>{children}</AuthProvider>
         </TelemetryProvider>
-        <Toaster />
+        {/* At the top, so a message never covers the fixed cart bar or action row of a phone. */}
+        <Toaster position="top-center" />
       </body>
     </html>
   );

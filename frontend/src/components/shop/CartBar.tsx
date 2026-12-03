@@ -7,12 +7,23 @@ import { formatPrice } from '@/lib/utils';
 import { useCartItemCount, useCartSubtotal } from '@/store';
 
 // On a phone the cart stays one tap away while the customer keeps browsing.
-// True while the bar is on the screen of a phone, so other fixed controls can move out of its way.
-export function useCartBarVisible(): boolean {
-  const pathname = usePathname() || '';
+// Pages that end in their own action (the product page has its fixed "Add to Cart" row).
+const SECTIONS_WITHOUT_CART_BAR = ['cart', 'checkout', 'orders', 'product'];
+
+const sectionOf = (pathname: string | null) => (pathname || '').split('/')[2];
+
+function useCartBarVisible(): boolean {
+  const section = sectionOf(usePathname());
   const count = useCartItemCount();
-  const section = pathname.split('/')[2];
-  return count > 0 && section !== 'cart' && section !== 'checkout' && section !== 'orders';
+  return count > 0 && !SECTIONS_WITHOUT_CART_BAR.includes(section);
+}
+
+// True while a fixed bar holds the bottom edge of a phone screen, so other
+// fixed controls can move out of its way.
+export function useBottomBarVisible(): boolean {
+  const section = sectionOf(usePathname());
+  const cartBarVisible = useCartBarVisible();
+  return cartBarVisible || section === 'product';
 }
 
 export function CartBar({ shopSlug }: { shopSlug: string }) {

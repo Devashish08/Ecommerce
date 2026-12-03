@@ -1,7 +1,5 @@
 'use client';
 
-/* eslint-disable @next/next/no-img-element */
-
 import { useEffect, useState, use } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
 import { toast } from 'sonner';
@@ -10,6 +8,7 @@ import { useShop } from '@/components/shop/ShopContext';
 import { shopApi, wishlistApi } from '@/lib/api';
 import { Breadcrumb } from '@/components/common/Breadcrumb';
 import { PriceDisplay } from '@/components/common/PriceDisplay';
+import { SafeImage } from '@/components/common/SafeImage';
 import { StockBadge } from '@/components/common/StockBadge';
 import { QuantitySelector } from '@/components/common/QuantitySelector';
 import { WhatsAppButton } from '@/components/common/WhatsAppButton';
@@ -166,13 +165,13 @@ export function ProductView({ params, initialProduct, initialRelatedProducts }: 
     );
   }
 
-  const fallbackImage = 'https://placehold.co/600x600/e2e8f0/64748b?text=No+Image';
+  // An unsafe or missing address becomes '' and shows the placeholder.
   const images = product.images?.length > 0
-    ? product.images.map((image) => safeImageUrl(image, fallbackImage))
-    : [fallbackImage];
+    ? product.images.map((image) => safeImageUrl(image, ''))
+    : [''];
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="container mx-auto px-4 py-4 md:py-8">
       {/* Breadcrumb */}
       <Breadcrumb
         items={[
@@ -180,34 +179,34 @@ export function ProductView({ params, initialProduct, initialRelatedProducts }: 
           { label: 'Products', href: `/${shopSlug}/category/all` },
           { label: product.name },
         ]}
-        className="mb-6"
+        className="mb-4 md:mb-6"
       />
 
-      <div className="grid md:grid-cols-2 gap-8 lg:gap-12">
+      <div className="grid gap-6 md:grid-cols-2 md:gap-8 lg:gap-12">
         {/* Image Gallery */}
         <div className="space-y-4">
           {/* Main Image */}
-          <div className="relative aspect-square overflow-hidden rounded-lg bg-muted">
-            <img
-              src={images[selectedImageIndex]}
-              alt={product.name}
-              className="object-cover w-full h-full"
-            />
+          <div className="relative aspect-square overflow-hidden rounded-2xl bg-muted">
+            <SafeImage key={selectedImageIndex} src={images[selectedImageIndex]} alt={product.name} eager />
 
             {/* Navigation Arrows */}
             {images.length > 1 && (
               <>
                 <button
+                  type="button"
+                  aria-label="Previous picture"
                   onClick={() => setSelectedImageIndex(i => i === 0 ? images.length - 1 : i - 1)}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white rounded-full p-2"
+                  className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 hover:bg-white"
                 >
-                  <ChevronLeft className="h-5 w-5" />
+                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <button
+                  type="button"
+                  aria-label="Next picture"
                   onClick={() => setSelectedImageIndex(i => i === images.length - 1 ? 0 : i + 1)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white rounded-full p-2"
+                  className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 hover:bg-white"
                 >
-                  <ChevronRight className="h-5 w-5" />
+                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
                 </button>
               </>
             )}
@@ -218,14 +217,17 @@ export function ProductView({ params, initialProduct, initialRelatedProducts }: 
             <div className="flex gap-2 overflow-x-auto">
               {images.map((img, index) => (
                 <button
+                  type="button"
                   key={index}
+                  aria-label={`Show picture ${index + 1}`}
+                  aria-pressed={selectedImageIndex === index}
                   onClick={() => setSelectedImageIndex(index)}
                   className={cn(
-                    'shrink-0 w-20 h-20 rounded-md overflow-hidden border-2',
+                    'h-16 w-16 shrink-0 overflow-hidden rounded-md border-2 md:h-20 md:w-20',
                     selectedImageIndex === index ? 'border-primary' : 'border-transparent'
                   )}
                 >
-                  <img src={img} alt="" className="w-full h-full object-cover" />
+                  <SafeImage src={img} alt="" />
                 </button>
               ))}
             </div>
@@ -233,7 +235,7 @@ export function ProductView({ params, initialProduct, initialRelatedProducts }: 
         </div>
 
         {/* Product Info */}
-        <div className="space-y-6">
+        <div className="space-y-5 md:space-y-6">
           {/* Title */}
           <div>
             <h1 className="text-2xl md:text-3xl font-bold">{product.name}</h1>
@@ -271,10 +273,11 @@ export function ProductView({ params, initialProduct, initialRelatedProducts }: 
               />
             </div>
 
-            <div className="flex gap-3">
+            {/* On a phone these actions stay fixed at the bottom edge while the page scrolls. */}
+            <div className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t bg-card/95 px-4 pt-3 pb-safe backdrop-blur md:static md:z-auto md:gap-3 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
               <Button
                 size="lg"
-                className="flex-1"
+                className="h-12 flex-1"
                 onClick={handleAddToCart}
                 disabled={product.stock <= 0 || isAddingToCart}
               >
@@ -282,12 +285,12 @@ export function ProductView({ params, initialProduct, initialRelatedProducts }: 
                 {product.stock <= 0 ? 'Out of Stock' : 'Add to Cart'}
               </Button>
 
-              <Button variant="outline" size="lg" onClick={handleAddToWishlist}>
-                <Heart className="h-5 w-5" />
+              <Button variant="outline" size="lg" className="h-12" aria-label="Add to wishlist" onClick={handleAddToWishlist}>
+                <Heart className="h-5 w-5" aria-hidden="true" />
               </Button>
 
-              <Button variant="outline" size="lg" onClick={handleShare}>
-                <Share2 className="h-5 w-5" />
+              <Button variant="outline" size="lg" className="h-12" aria-label="Share this product" onClick={handleShare}>
+                <Share2 className="h-5 w-5" aria-hidden="true" />
               </Button>
             </div>
 
@@ -363,11 +366,13 @@ export function ProductView({ params, initialProduct, initialRelatedProducts }: 
 
       {/* Related Products */}
       {relatedProducts.length > 0 && (
-        <section className="mt-16">
-          <h2 className="text-2xl font-semibold mb-6">Related Products</h2>
+        <section className="mt-10 md:mt-16">
+          <h2 className="mb-4 text-lg font-semibold md:mb-6 md:text-2xl">Related Products</h2>
           <ProductGrid products={relatedProducts} />
         </section>
       )}
+      {/* Keeps the end of the page clear of the fixed action row. */}
+      <div className="h-20 md:hidden" aria-hidden="true" />
     </div>
   );
 }

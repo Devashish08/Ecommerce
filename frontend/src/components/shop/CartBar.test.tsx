@@ -30,7 +30,7 @@ it('shows the item count and total and opens the cart', () => {
   expect(link.textContent).toContain('View cart');
 });
 
-it.each(['/main/cart', '/main/checkout', '/main/orders/order-1'])('stays out of the way on %s', (path) => {
+it.each(['/main/cart', '/main/checkout', '/main/orders/order-1', '/main/product/tea'])('stays out of the way on %s', (path) => {
   pathname = path;
   useCartStore.setState({ items: [item(1)], subtotal: 6500 });
   render(<CartBar shopSlug="main" />);

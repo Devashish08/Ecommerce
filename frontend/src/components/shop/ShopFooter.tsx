@@ -5,12 +5,12 @@ import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { useParams } from 'next/navigation';
 import { Phone, MapPin, MessageCircle } from 'lucide-react';
 import { useShop } from '@/components/shop/ShopContext';
-import { useCartBarVisible } from '@/components/shop/CartBar';
+import { useBottomBarVisible } from '@/components/shop/CartBar';
 import { cn, formatIndianPhone, getWhatsAppLink, normalizeIndianMobile10 } from '@/lib/utils';
 
 export function ShopFooter() {
   const { currentShop } = useShop();
-  const cartBarVisible = useCartBarVisible();
+  const bottomBarVisible = useBottomBarVisible();
   const { shop } = useParams<{ shop: string }>();
   const shopSlug = shop || currentShop?.slug || '';
   const phone = normalizeIndianMobile10(currentShop?.whatsapp_number || '');
@@ -120,8 +120,8 @@ export function ShopFooter() {
           onClick={() => window.open(getWhatsAppLink(currentShop.whatsapp_number!, `Hi, I'm interested in products from ${currentShop.name}`), '_blank')}
           className={cn(
             'fixed right-4 z-50 rounded-full bg-green-600 p-3.5 text-white shadow-lg transition-transform hover:scale-110 hover:bg-green-700 md:bottom-6 md:right-6 md:p-4',
-            // On a phone the cart bar owns the bottom edge.
-            cartBarVisible ? 'bottom-24' : 'bottom-6',
+            // On a phone the cart bar or the product action row owns the bottom edge.
+            bottomBarVisible ? 'bottom-24' : 'bottom-6',
           )}
           aria-label="Contact on WhatsApp"
         >
