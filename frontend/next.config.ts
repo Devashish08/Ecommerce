@@ -26,6 +26,10 @@ function requireHostedEnv(name: string): string {
 }
 
 if (hostedFrontendBuild) {
+  // Development sign-in accepts a token that anybody can write.
+  if ((process.env.NEXT_PUBLIC_DEV_AUTH || "").trim() !== "") {
+    throw new Error("NEXT_PUBLIC_DEV_AUTH must not be set for hosted frontend builds");
+  }
   const apiUrl = requireHostedEnv("NEXT_PUBLIC_API_URL");
   if (apiProxyTarget) {
     // The browser must call the site's own address, whatever that address is.

@@ -12,6 +12,7 @@ common_env=(
   # Explicit empties prevent Next.js dotenv loading from refilling missing values.
   VERCEL_ENV=
   API_PROXY_TARGET=
+  NEXT_PUBLIC_DEV_AUTH=
   NEXT_PUBLIC_API_URL=
   NEXT_PUBLIC_FIREBASE_API_KEY=firebase-real-key
   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=shop-prod.firebaseapp.com
@@ -34,6 +35,7 @@ assert_build_fails() {
     env \
       -u VERCEL_ENV \
       -u API_PROXY_TARGET \
+      -u NEXT_PUBLIC_DEV_AUTH \
       -u NEXT_PUBLIC_API_URL \
       -u NEXT_PUBLIC_FIREBASE_API_KEY \
       -u NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN \
@@ -106,6 +108,12 @@ assert_build_fails \
   API_PROXY_TARGET=http://127.0.0.1:8081 \
   NEXT_PUBLIC_API_URL=/api \
   NEXT_PUBLIC_FIREBASE_APP_ID=
+
+assert_build_fails \
+  "development-sign-in" \
+  "NEXT_PUBLIC_DEV_AUTH must not be set for hosted frontend builds" \
+  NEXT_PUBLIC_API_URL=https://api.shop.test/api \
+  NEXT_PUBLIC_DEV_AUTH=true
 
 assert_build_fails \
   "placeholder-firebase-config" \

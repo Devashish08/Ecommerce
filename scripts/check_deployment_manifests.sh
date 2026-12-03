@@ -98,6 +98,10 @@ if ! grep -Eq "^ENV API_PROXY_TARGET=http://127\.0\.0\.1:${api_port} \\\\$" "$do
   exit 1
 fi
 grep -Eq '^[[:space:]]*NEXT_PUBLIC_API_URL=/api \\$' "$dockerfile"
+if grep -Fq 'NEXT_PUBLIC_DEV_AUTH' "$dockerfile" "$blueprint"; then
+  echo "the deployed image must not know the development sign-in" >&2
+  exit 1
+fi
 # The API sees every request come from the site, so it must trust that one address.
 grep -Fxq '    TRUSTED_PROXIES=127.0.0.1/32' "$dockerfile"
 grep -Fq "spawn('/app/ecommerce-api'" "$start_file"

@@ -11,6 +11,7 @@ import {
   ConfirmationResult,
   Auth
 } from 'firebase/auth';
+import { devAuthEnabled, devIdToken, devSignOut, onDevAuthChange } from './devAuth';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -84,6 +85,7 @@ export const signInWithGoogle = async () => {
 };
 
 export const logOut = async () => {
+  if (devAuthEnabled()) return devSignOut();
   return signOut(getFirebaseAuth());
 };
 
@@ -92,6 +94,7 @@ export const onAuthChange = (callback: (user: FirebaseUser | null) => void) => {
     // Return a no-op unsubscribe function during SSR
     return () => {};
   }
+  if (devAuthEnabled()) return onDevAuthChange(callback);
   if (!isFirebaseConfigured()) {
     callback(null);
     return () => {};
@@ -103,6 +106,7 @@ export const getIdToken = async (): Promise<string | null> => {
   if (typeof window === 'undefined') {
     return null;
   }
+  if (devAuthEnabled()) return devIdToken();
   if (!isFirebaseConfigured()) {
     return null;
   }
