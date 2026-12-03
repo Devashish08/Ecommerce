@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { orderApi } from '@/lib/api';
 import { formatDate, formatPrice } from '@/lib/utils';
@@ -24,6 +24,7 @@ import type { Order } from '@/types';
 
 export default function OrdersPage() {
   const t = useTranslations('AccountOrders');
+  const locale = useLocale();
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -199,7 +200,7 @@ export default function OrdersPage() {
                         {/* Date */}
                         <div className="flex items-center gap-1.5">
                           <Calendar className="h-4 w-4" />
-                          <span>{formatDate(order.created_at)}</span>
+                          <span>{formatDate(order.created_at, locale)}</span>
                         </div>
 
                         {order.shop && (

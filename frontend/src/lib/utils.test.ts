@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { formatDate, formatDateTime, isValidIndianPhone, isValidPincode, normalizeIndianMobile10, normalizeIndianPincode6, safeImageUrl } from './utils';
+import { formatOrderDateTimeIST } from './orderDate';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
@@ -41,6 +42,15 @@ describe('date formatting', () => {
   it('shows the Indian calendar day whatever the zone of the device or server', () => {
     expect(formatDate('2026-01-01T19:00:00Z')).toBe('2 Jan 2026');
     expect(formatDateTime('2026-01-01T19:00:00Z')).toMatch(/^2 Jan 2026, 12:30\s?am$/i);
+  });
+
+  it('writes the month in the language of the page and keeps Latin digits', () => {
+    expect(formatDate('2026-12-03T09:10:00Z', 'hi')).toBe('3 दिस॰ 2026');
+    expect(formatDate('2026-12-03T09:10:00Z', 'kn')).toMatch(/^ಡಿಸೆಂ 3,\s?2026$/);
+    expect(formatDateTime('2026-12-03T09:10:00Z', 'hi')).toMatch(/^3 दिस॰ 2026, 02:40\s?pm$/i);
+    expect(formatOrderDateTimeIST('2026-12-03T09:10:00Z')).toBe('03 Dec 2026, 02:40 PM IST');
+    expect(formatOrderDateTimeIST('2026-12-03T09:10:00Z', 'hi')).toMatch(/^03 दिस॰ 2026, 02:40 pm IST$/i);
+    expect(formatOrderDateTimeIST('2026-12-03T09:10:00Z', 'kn')).toMatch(/^03 ಡಿಸೆಂ 2026, 02:40 pm IST$/i);
   });
 
   it('shows a dash for a missing or unreadable date', () => {

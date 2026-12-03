@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, use, useCallback } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { orderApi } from '@/lib/api';
 import { useAuthStore } from '@/store';
@@ -26,6 +26,7 @@ interface OrdersPageProps {
 
 export default function OrdersPage({ params }: OrdersPageProps) {
   const t = useTranslations('Orders');
+  const locale = useLocale();
   const { shop: shopSlug } = use(params);
   const router = useRouter();
 
@@ -158,7 +159,7 @@ export default function OrdersPage({ params }: OrdersPageProps) {
                           {t('orderNumber', { number: order.order_number })}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          {formatDate(order.created_at)}
+                          {formatDate(order.created_at, locale)}
                         </p>
                       </div>
                       <OrderStatusBadge status={order.status} showIcon className="w-fit" />

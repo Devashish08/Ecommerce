@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageLoader } from '@/components/common/LoadingSpinner';
@@ -14,6 +14,7 @@ const pill = 'inline-flex rounded-full border px-2 py-0.5 text-xs font-medium';
 
 export default function CustomersPage() {
   const t = useTranslations('AdminCustomers');
+  const locale = useLocale();
   const [customers, setCustomers] = useState<AdminCustomer[]>([]);
   const [pagination, setPagination] = useState<Pagination>({
     page: 1,
@@ -178,7 +179,7 @@ export default function CustomersPage() {
                     </td>
                     <td className={`${cellClass} col-span-3 text-xs text-muted-foreground md:text-sm`}>
                       <span className="md:hidden">{t('colLastOrder')}: </span>
-                      {formatDate(customer.last_order_at)}
+                      {formatDate(customer.last_order_at, locale)}
                     </td>
                   </tr>
                 ))}

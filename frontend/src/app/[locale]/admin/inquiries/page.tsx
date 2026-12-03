@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -43,6 +43,7 @@ const statusConfig: Record<InquiryStatus, { icon: React.ElementType; tone: strin
 
 export default function InquiriesPage() {
   const t = useTranslations('AdminInquiries');
+  const locale = useLocale();
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -212,7 +213,7 @@ export default function InquiriesPage() {
               {inquiries.map((inquiry) => (
                 <tr key={inquiry.id} className={rowClass}>
                   <td className={`${cellClass} col-start-2 row-start-1 text-right text-xs text-muted-foreground md:text-left md:text-sm`}>
-                    {formatDateTime(inquiry.created_at)}
+                    {formatDateTime(inquiry.created_at, locale)}
                   </td>
                   <td className={`${cellClass} col-start-1 row-start-1 min-w-0 break-words font-medium`}>{inquiry.name}</td>
                   <td className={`${cellClass} col-span-2 row-start-2 break-all text-xs text-muted-foreground md:text-sm`}>
@@ -280,7 +281,7 @@ export default function InquiriesPage() {
           <DialogHeader>
             <DialogTitle>{t('detailsTitle')}</DialogTitle>
             <DialogDescription>
-              {t('submitted', { date: selectedInquiry ? formatDateTime(selectedInquiry.created_at) : '' })}
+              {t('submitted', { date: selectedInquiry ? formatDateTime(selectedInquiry.created_at, locale) : '' })}
             </DialogDescription>
           </DialogHeader>
           {selectedInquiry && (

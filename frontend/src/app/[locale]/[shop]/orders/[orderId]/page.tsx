@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, use } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { orderApi } from '@/lib/api';
 import { useAuthStore } from '@/store';
@@ -45,6 +45,7 @@ const ORDER_REFRESH_MS = 30_000;
 export default function OrderConfirmationPage({ params }: OrderConfirmationPageProps) {
   const { shop: shopSlug, orderId } = use(params);
   const t = useTranslations('Orders.detail');
+  const locale = useLocale();
   const tStatus = useTranslations('OrderStatus');
   const router = useRouter();
 
@@ -364,7 +365,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
                 <Calendar className="h-4 w-4 text-muted-foreground" />
                 <div>
                   <p className="text-muted-foreground">{t('orderDate')}</p>
-                  <p className="font-medium">{formatDateTime(order.created_at)}</p>
+                  <p className="font-medium">{formatDateTime(order.created_at, locale)}</p>
                 </div>
               </div>
 

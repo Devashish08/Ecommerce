@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import {
@@ -42,6 +42,7 @@ import { toast } from 'sonner';
 
 export default function AdminOrderDetailPage() {
   const t = useTranslations('AdminOrderDetail');
+  const locale = useLocale();
   const params = useParams();
   const router = useRouter();
   const orderId = params.id as string;
@@ -138,7 +139,7 @@ export default function AdminOrderDetailPage() {
         <div className="min-w-0 flex-1">
           <h1 className="break-words text-xl font-bold md:text-2xl">{t('title', { number: order.order_number })}</h1>
           <p className="text-sm text-muted-foreground">
-            {t('created', { date: formatOrderDateTimeIST(order.created_at) })}
+            {t('created', { date: formatOrderDateTimeIST(order.created_at, locale) })}
           </p>
         </div>
         <Button variant="outline" className="size-11 shrink-0 p-0 md:w-auto md:px-4" onClick={handlePrint}>
@@ -151,7 +152,7 @@ export default function AdminOrderDetailPage() {
       <div className="hidden print:block">
         <h1 className="text-xl font-bold">{t('title', { number: order.order_number })}</h1>
         <p className="text-sm">
-          {t('printDate', { date: formatOrderDateTimeIST(order.created_at) })}
+          {t('printDate', { date: formatOrderDateTimeIST(order.created_at, locale) })}
         </p>
       </div>
 
@@ -172,10 +173,10 @@ export default function AdminOrderDetailPage() {
             <div>
               <p className="text-sm text-muted-foreground">{t('info.date')}</p>
               <p className="font-medium">
-                {formatOrderDateIST(order.created_at)}
+                {formatOrderDateIST(order.created_at, locale)}
               </p>
               <p className="text-sm text-muted-foreground">
-                {formatOrderTimeIST(order.created_at)}
+                {formatOrderTimeIST(order.created_at, locale)}
               </p>
             </div>
             <div>

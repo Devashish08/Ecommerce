@@ -157,7 +157,9 @@ client store's refreshed copy once it exists.
 - `lib/orderStatus.ts` mirrors `order_lifecycle.go`; no page keeps its own list
   of statuses. `components/order/OrderStatusBadge.tsx` and
   `components/admin/OrderStatusSelect.tsx` are the only status UI.
-- Dates are shown in Indian time on every device (`lib/utils.ts`).
+- Dates are shown in Indian time on every device, with the month in the
+  language of the page and Latin digits (`lib/utils.ts`, `lib/orderDate.ts`).
+  Prices keep one form, `₹1,234`, in every language.
 - Pictures go through `components/common/SafeImage.tsx`: a placeholder when a
   picture is missing or does not load, lazy loading, and for Cloudinary uploads
   a `srcset` with a copy at the shown width (`lib/imageUrl.ts`).

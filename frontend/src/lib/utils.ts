@@ -48,11 +48,17 @@ function parseDate(value: string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+// Month names follow the language of the page. Digits stay Latin in every
+// language, as on a printed bill.
+export function dateLocale(locale: string): string {
+  return `${locale}-IN-u-nu-latn`;
+}
+
 // Format date; a missing or unreadable date gives "-".
-export function formatDate(dateString: string | null | undefined): string {
+export function formatDate(dateString: string | null | undefined, locale = 'en'): string {
   const date = parseDate(dateString);
   if (!date) return '-';
-  return date.toLocaleDateString('en-IN', {
+  return date.toLocaleDateString(dateLocale(locale), {
     timeZone: SHOP_TIME_ZONE,
     year: 'numeric',
     month: 'short',
@@ -61,10 +67,10 @@ export function formatDate(dateString: string | null | undefined): string {
 }
 
 // Format datetime; a missing or unreadable date gives "-".
-export function formatDateTime(dateString: string | null | undefined): string {
+export function formatDateTime(dateString: string | null | undefined, locale = 'en'): string {
   const date = parseDate(dateString);
   if (!date) return '-';
-  return date.toLocaleString('en-IN', {
+  return date.toLocaleString(dateLocale(locale), {
     timeZone: SHOP_TIME_ZONE,
     year: 'numeric',
     month: 'short',

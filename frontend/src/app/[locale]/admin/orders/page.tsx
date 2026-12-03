@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import {
@@ -26,6 +26,7 @@ import { ChevronLeft, ChevronRight, Package, Phone, Store, Truck } from 'lucide-
 
 export default function AdminOrdersPage() {
   const t = useTranslations('AdminOrders');
+  const locale = useLocale();
   const tStatus = useTranslations('OrderStatus');
   const [orders, setOrders] = useState<Order[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
@@ -175,9 +176,9 @@ export default function AdminOrdersPage() {
                       {order.order_number}
                     </Link>
                     <p className="text-xs text-muted-foreground">
-                      <span>{formatOrderDateIST(order.created_at)}</span>
+                      <span>{formatOrderDateIST(order.created_at, locale)}</span>
                       {' · '}
-                      <span>{formatOrderTimeIST(order.created_at)}</span>
+                      <span>{formatOrderTimeIST(order.created_at, locale)}</span>
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
