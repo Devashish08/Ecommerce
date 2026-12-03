@@ -1,6 +1,6 @@
 'use client';
 
-import { use } from 'react';
+import { Suspense, use } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Search } from 'lucide-react';
@@ -14,7 +14,18 @@ interface SearchPageProps {
   params: Promise<{ shop: string }>;
 }
 
+// The shop pages are rendered ahead of the request and cached. A page that reads
+// the query string must then sit inside a Suspense boundary, or the server
+// answers HTTP 500 for it in a production build.
 export default function SearchPage({ params }: SearchPageProps) {
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <SearchView params={params} />
+    </Suspense>
+  );
+}
+
+function SearchView({ params }: SearchPageProps) {
   const t = useTranslations('Search');
   const { shop } = use(params);
   const searchParams = useSearchParams();
