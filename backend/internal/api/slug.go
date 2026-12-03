@@ -18,6 +18,10 @@ var reservedShopSlugs = map[string]struct{}{
 	"api":      {},
 	"cart":     {},
 	"checkout": {},
+	// Language codes are URL prefixes on the storefront (/hi/<shop>).
+	"en": {},
+	"hi": {},
+	"kn": {},
 }
 
 func isReservedShopSlug(slug string) bool {
