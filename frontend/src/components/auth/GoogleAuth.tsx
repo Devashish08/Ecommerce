@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { signInWithGoogle } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
@@ -39,6 +40,7 @@ function GoogleIcon({ className }: { className?: string }) {
 }
 
 export function GoogleAuth({ onSuccess, onError }: GoogleAuthProps) {
+  const t = useTranslations('Auth.google');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,16 +53,16 @@ export function GoogleAuth({ onSuccess, onError }: GoogleAuthProps) {
       onSuccess();
     } catch (err) {
       console.error('Google sign-in error:', err);
-      let errorMessage = 'Failed to sign in with Google. Please try again.';
+      let errorMessage = t('error.failed');
 
       if (err instanceof Error) {
         // Handle specific Firebase auth errors
         if (err.message.includes('popup-closed-by-user')) {
-          errorMessage = 'Sign-in popup was closed. Please try again.';
+          errorMessage = t('error.popupClosed');
         } else if (err.message.includes('popup-blocked')) {
-          errorMessage = 'Popup was blocked by browser. Please allow popups and try again.';
+          errorMessage = t('error.popupBlocked');
         } else if (err.message.includes('network-request-failed')) {
-          errorMessage = 'Network error. Please check your connection and try again.';
+          errorMessage = t('error.networkError');
         } else if (err.message.includes('cancelled-popup-request')) {
           // User opened another popup, ignore this error
           setIsLoading(false);
@@ -88,12 +90,12 @@ export function GoogleAuth({ onSuccess, onError }: GoogleAuthProps) {
         {isLoading ? (
           <>
             <Loader2 className="size-4 animate-spin" />
-            Signing in...
+            {t('signingIn')}
           </>
         ) : (
           <>
             <GoogleIcon className="size-4" />
-            Continue with Google
+            {t('continue')}
           </>
         )}
       </Button>

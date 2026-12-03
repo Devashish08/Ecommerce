@@ -1,5 +1,6 @@
 'use client';
 
+import { useFormatter, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useAuthStore } from '@/store';
 import { Button } from '@/components/ui/button';
@@ -25,6 +26,8 @@ import {
 } from 'lucide-react';
 
 export default function AccountPage() {
+  const t = useTranslations('Account');
+  const format = useFormatter();
   const router = useRouter();
   const { user, logout } = useAuthStore();
 
@@ -45,20 +48,20 @@ export default function AccountPage() {
   const quickLinks = [
     {
       href: '/account/orders',
-      label: 'Order History',
-      description: 'View and track your orders',
+      label: t('quickLinks.orders.label'),
+      description: t('quickLinks.orders.description'),
       icon: Package,
     },
     {
       href: '/account/addresses',
-      label: 'Saved Addresses',
-      description: 'Manage your delivery addresses',
+      label: t('quickLinks.addresses.label'),
+      description: t('quickLinks.addresses.description'),
       icon: MapPin,
     },
     {
       href: '/account/wishlist',
-      label: 'Wishlist',
-      description: 'Products you love',
+      label: t('quickLinks.wishlist.label'),
+      description: t('quickLinks.wishlist.description'),
       icon: Heart,
     },
   ];
@@ -71,29 +74,30 @@ export default function AccountPage() {
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-4">
               <Avatar className="h-16 w-16">
-                <AvatarImage src="" alt={user?.name || 'User'} />
+                <AvatarImage src="" alt={user?.name || t('user')} />
                 <AvatarFallback className="text-lg">
-                  {user?.name ? getInitials(user.name) : 'U'}
+                  {user?.name ? getInitials(user.name) : t('userInitial')}
                 </AvatarFallback>
               </Avatar>
               <div>
-                <CardTitle className="text-xl">{user?.name || 'User'}</CardTitle>
+                <CardTitle className="text-xl">{user?.name || t('user')}</CardTitle>
                 <CardDescription>
-                  Member since{' '}
-                  {user?.created_at
-                    ? new Date(user.created_at).toLocaleDateString('en-IN', {
-                        timeZone: 'Asia/Kolkata',
-                        month: 'long',
-                        year: 'numeric',
-                      })
-                    : 'N/A'}
+                  {t('memberSince', {
+                    date: user?.created_at
+                      ? format.dateTime(new Date(user.created_at), {
+                          timeZone: 'Asia/Kolkata',
+                          month: 'long',
+                          year: 'numeric',
+                        })
+                      : t('notAvailable'),
+                  })}
                 </CardDescription>
               </div>
             </div>
             <Button variant="outline" size="sm" asChild>
               <Link href="/account/profile">
                 <Pencil className="h-4 w-4 mr-2" />
-                Edit Profile
+                {t('editProfile')}
               </Link>
             </Button>
           </div>
@@ -107,8 +111,8 @@ export default function AccountPage() {
                 <User className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Full Name</p>
-                <p className="font-medium">{user?.name || 'Not set'}</p>
+                <p className="text-sm text-muted-foreground">{t('fullName')}</p>
+                <p className="font-medium">{user?.name || t('notSet')}</p>
               </div>
             </div>
 
@@ -118,8 +122,8 @@ export default function AccountPage() {
                 <Mail className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Email Address</p>
-                <p className="font-medium">{user?.email || 'Not set'}</p>
+                <p className="text-sm text-muted-foreground">{t('emailAddress')}</p>
+                <p className="font-medium">{user?.email || t('notSet')}</p>
               </div>
             </div>
 
@@ -129,8 +133,8 @@ export default function AccountPage() {
                 <Phone className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Phone Number</p>
-                <p className="font-medium">{user?.phone || 'Not set'}</p>
+                <p className="text-sm text-muted-foreground">{t('phoneNumber')}</p>
+                <p className="font-medium">{user?.phone || t('notSet')}</p>
               </div>
             </div>
           </div>
@@ -170,7 +174,7 @@ export default function AccountPage() {
           onClick={handleLogout}
         >
           <LogOut className="h-5 w-5" />
-          Logout
+          {t('logout')}
         </Button>
       </div>
     </div>

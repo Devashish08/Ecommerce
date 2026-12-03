@@ -1,1 +1,200 @@
-{}
+{
+  "Account": {
+    "title": "मेरा खाता",
+    "nav": {
+      "profile": "प्रोफ़ाइल",
+      "orders": "ऑर्डर",
+      "addresses": "पते",
+      "wishlist": "विशलिस्ट"
+    },
+    "user": "उपयोगकर्ता",
+    "userInitial": "उ",
+    "logout": "लॉग आउट",
+    "openMenu": "मेन्यू खोलें",
+    "memberSince": "{date} से सदस्य",
+    "notAvailable": "उपलब्ध नहीं",
+    "editProfile": "प्रोफ़ाइल बदलें",
+    "fullName": "पूरा नाम",
+    "emailAddress": "ईमेल पता",
+    "phoneNumber": "फ़ोन नंबर",
+    "notSet": "दर्ज नहीं",
+    "quickLinks": {
+      "orders": {
+        "label": "ऑर्डर का इतिहास",
+        "description": "अपने ऑर्डर देखें और ट्रैक करें"
+      },
+      "addresses": {
+        "label": "सहेजे गए पते",
+        "description": "अपने डिलीवरी पते संभालें"
+      },
+      "wishlist": {
+        "label": "विशलिस्ट",
+        "description": "आपके पसंदीदा सामान"
+      }
+    }
+  },
+  "AccountProfile": {
+    "backToAccount": "खाते पर वापस जाएँ",
+    "title": "प्रोफ़ाइल बदलें",
+    "subtitle": "अपनी जानकारी अपडेट करें",
+    "user": "उपयोगकर्ता",
+    "userInitial": "उ",
+    "yourName": "आपका नाम",
+    "yourContactInfo": "आपकी संपर्क जानकारी",
+    "fullName": "पूरा नाम",
+    "namePlaceholder": "अपना पूरा नाम लिखें",
+    "emailAddress": "ईमेल पता",
+    "emailPlaceholder": "अपना ईमेल पता लिखें",
+    "emailLockedForGoogle": "Google खाते का ईमेल बदला नहीं जा सकता",
+    "phoneNumber": "फ़ोन नंबर",
+    "phoneLocked": "फ़ोन नंबर बदला नहीं जा सकता",
+    "save": "बदलाव सहेजें",
+    "cancel": "रद्द करें",
+    "toast": {
+      "nameRequired": "नाम ज़रूरी है",
+      "invalidEmail": "सही ईमेल पता लिखें",
+      "updated": "प्रोफ़ाइल अपडेट हो गई",
+      "updateFailed": "प्रोफ़ाइल अपडेट नहीं हो सकी",
+      "genericError": "कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।"
+    }
+  },
+  "AccountAddresses": {
+    "title": "मेरे पते",
+    "subtitle": "अपने सहेजे हुए डिलीवरी पते संभालें",
+    "addNew": "नया पता जोड़ें",
+    "addAddress": "पता जोड़ें",
+    "tryAgain": "फिर से कोशिश करें",
+    "loadFailed": "पते लोड नहीं हो सके",
+    "signInTitle": "पते संभालने के लिए लॉगिन करें",
+    "signInDescription": "अपने सहेजे हुए पते देखने और संभालने के लिए अपने खाते में लॉगिन करें।",
+    "signIn": "लॉगिन",
+    "emptyTitle": "कोई पता सहेजा नहीं है",
+    "emptyDescription": "चेकआउट जल्दी करने के लिए अपना पहला पता जोड़ें।",
+    "dialog": {
+      "editTitle": "पता बदलें",
+      "editDescription": "नीचे पते की जानकारी बदलें।",
+      "addDescription": "अपने डिलीवरी पते की जानकारी भरें।"
+    },
+    "delete": {
+      "title": "पता हटाएँ",
+      "confirm": "क्या आप \"{name}\" नाम का पता हटाना चाहते हैं? इसे वापस नहीं किया जा सकता।",
+      "cancel": "रद्द करें",
+      "action": "हटाएँ"
+    },
+    "toast": {
+      "deleted": "पता हटा दिया गया",
+      "deleteFailed": "पता हट नहीं सका",
+      "defaultUpdated": "डिफ़ॉल्ट पता बदल गया",
+      "updateFailed": "पता अपडेट नहीं हो सका",
+      "updated": "पता अपडेट हो गया",
+      "added": "पता जुड़ गया",
+      "addFailed": "पता जुड़ नहीं सका",
+      "saveFailed": "पता सहेजा नहीं जा सका"
+    }
+  },
+  "AccountOrders": {
+    "backToAccount": "खाते पर वापस जाएँ",
+    "title": "ऑर्डर का इतिहास",
+    "subtitle": "अपने सभी ऑर्डर देखें और ट्रैक करें",
+    "placedCount": "{count, plural, one {# ऑर्डर दिया गया} other {# ऑर्डर दिए गए}}",
+    "loadFailed": "ऑर्डर लोड नहीं हो सके",
+    "genericError": "कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।",
+    "unableToLoad": "ऑर्डर लोड नहीं हो सके",
+    "tryAgain": "फिर से कोशिश करें",
+    "emptyTitle": "अभी कोई ऑर्डर नहीं",
+    "emptyDescription": "जब आप ऑर्डर करेंगे, वे यहाँ दिखेंगे",
+    "startShopping": "खरीदारी शुरू करें",
+    "orderNumber": "ऑर्डर #{number}",
+    "itemCount": "{count} सामान",
+    "paid": "भुगतान हो गया",
+    "unpaid": "भुगतान बाकी"
+  },
+  "AccountWishlist": {
+    "title": "मेरी विशलिस्ट",
+    "savedCount": "{count, plural, one {# सामान सहेजा गया} other {# सामान सहेजे गए}}",
+    "loadFailed": "विशलिस्ट लोड नहीं हो सकी",
+    "tryAgain": "फिर से कोशिश करें",
+    "signInTitle": "विशलिस्ट देखने के लिए लॉगिन करें",
+    "signInDescription": "अपनी विशलिस्ट देखने और संभालने के लिए अपने खाते में लॉगिन करें।",
+    "signIn": "लॉगिन",
+    "emptyTitle": "आपकी विशलिस्ट खाली है",
+    "emptyDescription": "पसंद आने वाले सामान पर दिल का निशान दबाकर उन्हें यहाँ सहेजें।",
+    "startShopping": "खरीदारी शुरू करें",
+    "continueShopping": "खरीदारी जारी रखें",
+    "adding": "जोड़ रहे हैं...",
+    "addToCart": "कार्ट में जोड़ें",
+    "outOfStock": "स्टॉक खत्म",
+    "toast": {
+      "removed": "विशलिस्ट से हट गया",
+      "removeFailed": "विशलिस्ट से हट नहीं सका",
+      "outOfStock": "यह सामान स्टॉक में नहीं है",
+      "shopUnavailable": "इस सामान की दुकान अभी उपलब्ध नहीं है",
+      "addedToCart": "कार्ट में जुड़ गया",
+      "addToCartFailed": "कार्ट में नहीं जुड़ा"
+    }
+  },
+  "Auth": {
+    "loading": "लोड हो रहा है...",
+    "retryVerification": "लॉगिन की जाँच फिर से करें",
+    "orContinueWith": "या इससे जारी रखें",
+    "layout": {
+      "browseShops": "दुकानें देखें",
+      "agreement": "जारी रखकर आप हमारी <terms>सेवा की शर्तें</terms> और <privacy>गोपनीयता नीति</privacy> से सहमत होते हैं"
+    },
+    "login": {
+      "title": "वापस स्वागत है",
+      "description": "खरीदारी जारी रखने के लिए अपने खाते में लॉगिन करें",
+      "noAccount": "खाता नहीं है?",
+      "createAccount": "खाता बनाएँ"
+    },
+    "register": {
+      "settingUp": "आपका खाता तैयार हो रहा है...",
+      "accountCreated": "खाता बन गया!",
+      "redirecting": "आपको आगे ले जा रहे हैं...",
+      "completeTitle": "अपनी प्रोफ़ाइल पूरी करें",
+      "completeDescription": "बस एक कदम और",
+      "yourName": "आपका नाम",
+      "namePlaceholder": "अपना पूरा नाम लिखें",
+      "nameRequired": "कृपया अपना नाम लिखें",
+      "saving": "सहेज रहे हैं...",
+      "completeRegistration": "रजिस्ट्रेशन पूरा करें",
+      "updateFailed": "प्रोफ़ाइल अपडेट नहीं हो सकी। कृपया फिर से कोशिश करें।",
+      "title": "खाता बनाएँ",
+      "description": "खरीदारी शुरू करने के लिए खाता बनाएँ",
+      "haveAccount": "पहले से खाता है?",
+      "signIn": "लॉगिन करें"
+    },
+    "phone": {
+      "phoneNumber": "फ़ोन नंबर",
+      "phonePlaceholder": "अपना फ़ोन नंबर लिखें",
+      "otpHint": "वेरिफ़िकेशन के लिए हम आपको 6 अंकों का OTP भेजेंगे",
+      "sending": "OTP भेज रहे हैं...",
+      "sendOtp": "OTP भेजें",
+      "enterOtp": "OTP लिखें",
+      "changeNumber": "नंबर बदलें",
+      "otpSentTo": "OTP +91 {phone} पर भेजा गया",
+      "otpDigit": "OTP का अंक {number}",
+      "verifying": "जाँच रहे हैं...",
+      "verifyOtp": "OTP की पुष्टि करें",
+      "resendIn": "{seconds} सेकंड में OTP दोबारा भेजें",
+      "resend": "OTP दोबारा भेजें",
+      "error": {
+        "invalidPhone": "कृपया सही भारतीय मोबाइल नंबर लिखें",
+        "sendFailed": "OTP नहीं भेजा जा सका। कृपया फिर से कोशिश करें।",
+        "incompleteOtp": "कृपया पूरा 6 अंकों का OTP लिखें",
+        "sessionExpired": "सेशन खत्म हो गया। कृपया नया OTP मँगवाएँ।",
+        "invalidOtp": "OTP गलत है। कृपया फिर से कोशिश करें।"
+      }
+    },
+    "google": {
+      "continue": "Google से जारी रखें",
+      "signingIn": "लॉगिन हो रहा है...",
+      "error": {
+        "failed": "Google से लॉगिन नहीं हो सका। कृपया फिर से कोशिश करें।",
+        "popupClosed": "लॉगिन विंडो बंद हो गई। कृपया फिर से कोशिश करें।",
+        "popupBlocked": "ब्राउज़र ने पॉप-अप रोक दिया। कृपया पॉप-अप की अनुमति दें और फिर कोशिश करें।",
+        "networkError": "नेटवर्क में दिक्कत है। कृपया अपना कनेक्शन जाँचें और फिर कोशिश करें।"
+      }
+    }
+  }
+}

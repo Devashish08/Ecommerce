@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useAuthStore } from '@/store';
 import type { User as AppUser } from '@/types';
@@ -24,11 +25,16 @@ import {
   ChevronRight,
 } from 'lucide-react';
 
-const navItems = [
-  { href: '/account', label: 'Profile', icon: User, exact: true },
-  { href: '/account/orders', label: 'Orders', icon: Package },
-  { href: '/account/addresses', label: 'Addresses', icon: MapPin },
-  { href: '/account/wishlist', label: 'Wishlist', icon: Heart },
+const navItems: {
+  href: string;
+  label: 'profile' | 'orders' | 'addresses' | 'wishlist';
+  icon: typeof User;
+  exact?: boolean;
+}[] = [
+  { href: '/account', label: 'profile', icon: User, exact: true },
+  { href: '/account/orders', label: 'orders', icon: Package },
+  { href: '/account/addresses', label: 'addresses', icon: MapPin },
+  { href: '/account/wishlist', label: 'wishlist', icon: Heart },
 ];
 
 function isActivePath(pathname: string, href: string, exact?: boolean) {
@@ -60,19 +66,20 @@ function AccountSidebarContent({
   onNavigate,
   onLogout,
 }: AccountSidebarContentProps) {
+  const t = useTranslations('Account');
   return (
     <div className="flex flex-col h-full">
       {/* User Info */}
       <div className="p-4">
         <div className="flex items-center gap-3">
           <Avatar size="lg">
-            <AvatarImage src="" alt={user?.name || 'User'} />
+            <AvatarImage src="" alt={user?.name || t('user')} />
             <AvatarFallback>
-              {user?.name ? getInitials(user.name) : 'U'}
+              {user?.name ? getInitials(user.name) : t('userInitial')}
             </AvatarFallback>
           </Avatar>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold truncate">{user?.name || 'User'}</p>
+            <p className="font-semibold truncate">{user?.name || t('user')}</p>
             <p className="text-sm text-muted-foreground truncate">
               {user?.email || user?.phone}
             </p>
@@ -100,7 +107,7 @@ function AccountSidebarContent({
                   }`}
                 >
                   <Icon className="h-5 w-5" />
-                  <span className="flex-1">{item.label}</span>
+                  <span className="flex-1">{t(`nav.${item.label}`)}</span>
                   <ChevronRight
                     className={`h-4 w-4 ${active ? 'opacity-100' : 'opacity-0'}`}
                   />
@@ -121,7 +128,7 @@ function AccountSidebarContent({
           onClick={onLogout}
         >
           <LogOut className="h-5 w-5" />
-          Logout
+          {t('logout')}
         </Button>
       </div>
     </div>
@@ -133,6 +140,7 @@ export default function AccountLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const t = useTranslations('Account');
   const router = useRouter();
   const pathname = usePathname();
   const { user, isAuthenticated, isLoading, logout } = useAuthStore();
@@ -170,12 +178,12 @@ export default function AccountLayout({
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon">
                 <Menu className="h-5 w-5" />
-                <span className="sr-only">Open menu</span>
+                <span className="sr-only">{t('openMenu')}</span>
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-[280px] p-0">
               <SheetHeader className="p-4 border-b">
-                <SheetTitle>My Account</SheetTitle>
+                <SheetTitle>{t('title')}</SheetTitle>
               </SheetHeader>
               <AccountSidebarContent
                 user={user}
@@ -185,7 +193,7 @@ export default function AccountLayout({
               />
             </SheetContent>
           </Sheet>
-          <h1 className="font-semibold">My Account</h1>
+          <h1 className="font-semibold">{t('title')}</h1>
           <div className="w-9" /> {/* Spacer for centering */}
         </div>
       </div>

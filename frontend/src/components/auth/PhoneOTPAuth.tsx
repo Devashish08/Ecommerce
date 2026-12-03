@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { ConfirmationResult, RecaptchaVerifier } from 'firebase/auth';
 import { setupRecaptcha, sendOTP } from '@/lib/firebase';
 import { normalizeIndianMobile10 } from '@/lib/utils';
@@ -15,6 +16,7 @@ interface PhoneOTPAuthProps {
 }
 
 export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
+  const t = useTranslations('Auth.phone');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
@@ -52,7 +54,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
   const handleSendOTP = async () => {
     const normalizedPhone = normalizeIndianMobile10(phoneNumber);
     if (!normalizedPhone) {
-      setError('Please enter a valid Indian mobile number');
+      setError(t('error.invalidPhone'));
       return;
     }
 
@@ -75,7 +77,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
       setTimeout(() => otpInputRefs.current[0]?.focus(), 100);
     } catch (err) {
       console.error('Error sending OTP:', err);
-      const errorMessage = err instanceof Error ? err.message : 'Failed to send OTP. Please try again.';
+      const errorMessage = err instanceof Error ? err.message : t('error.sendFailed');
       setError(errorMessage);
       onError?.(errorMessage);
       // Firebase resets the challenge after each send; reuse its rendered verifier.
@@ -124,12 +126,12 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
   const handleVerifyOTP = async (otpCode?: string) => {
     const code = otpCode || otp.join('');
     if (code.length !== 6) {
-      setError('Please enter the complete 6-digit OTP');
+      setError(t('error.incompleteOtp'));
       return;
     }
 
     if (!confirmationResult) {
-      setError('Session expired. Please request a new OTP.');
+      setError(t('error.sessionExpired'));
       return;
     }
 
@@ -141,7 +143,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
       onSuccess();
     } catch (err) {
       console.error('Error verifying OTP:', err);
-      const errorMessage = err instanceof Error ? err.message : 'Invalid OTP. Please try again.';
+      const errorMessage = err instanceof Error ? err.message : t('error.invalidOtp');
       setError(errorMessage);
       onError?.(errorMessage);
       // Clear OTP inputs on error
@@ -174,7 +176,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
       {step === 'phone' ? (
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="phone">Phone Number</Label>
+            <Label htmlFor="phone">{t('phoneNumber')}</Label>
             <div className="flex gap-2">
               <div className="flex items-center justify-center px-3 bg-muted rounded-md border text-sm font-medium">
                 +91
@@ -182,7 +184,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
               <Input
                 id="phone"
                 type="tel"
-                placeholder="Enter your phone number"
+                placeholder={t('phonePlaceholder')}
                 value={phoneNumber}
                 onChange={handlePhoneChange}
                 disabled={isLoading}
@@ -191,7 +193,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              We will send you a 6-digit OTP for verification
+              {t('otpHint')}
             </p>
           </div>
 
@@ -207,12 +209,12 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
             {isLoading ? (
               <>
                 <Loader2 className="size-4 animate-spin" />
-                Sending OTP...
+                {t('sending')}
               </>
             ) : (
               <>
                 <Phone className="size-4" />
-                Send OTP
+                {t('sendOtp')}
                 <ArrowRight className="size-4" />
               </>
             )}
@@ -222,18 +224,18 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
         <div className="space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label>Enter OTP</Label>
+              <Label>{t('enterOtp')}</Label>
               <button
                 type="button"
                 onClick={handleChangeNumber}
                 disabled={isLoading}
                 className="text-sm text-primary hover:underline"
               >
-                Change number
+                {t('changeNumber')}
               </button>
             </div>
             <p className="text-sm text-muted-foreground">
-              OTP sent to +91 {phoneNumber}
+              {t('otpSentTo', { phone: phoneNumber })}
             </p>
 
             <div className="flex gap-2 justify-center">
@@ -243,7 +245,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
                   ref={(el) => { otpInputRefs.current[index] = el; }}
                   type="text"
                   inputMode="numeric"
-                  aria-label={`OTP digit ${index + 1}`}
+                  aria-label={t('otpDigit', { number: index + 1 })}
                   value={digit}
                   onChange={(e) => handleOtpChange(index, e.target.value)}
                   onKeyDown={(e) => handleOtpKeyDown(index, e)}
@@ -268,10 +270,10 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
             {isLoading ? (
               <>
                 <Loader2 className="size-4 animate-spin" />
-                Verifying...
+                {t('verifying')}
               </>
             ) : (
-              'Verify OTP'
+              t('verifyOtp')
             )}
           </Button>
 
@@ -283,7 +285,7 @@ export function PhoneOTPAuth({ onSuccess, onError }: PhoneOTPAuthProps) {
               className="text-sm text-primary hover:underline disabled:text-muted-foreground disabled:no-underline inline-flex items-center gap-1"
             >
               <RefreshCw className="size-3" />
-              {resendTimer > 0 ? `Resend OTP in ${resendTimer}s` : 'Resend OTP'}
+              {resendTimer > 0 ? t('resendIn', { seconds: resendTimer }) : t('resend')}
             </button>
           </div>
         </div>

@@ -1,1 +1,200 @@
-{}
+{
+  "Account": {
+    "title": "My Account",
+    "nav": {
+      "profile": "Profile",
+      "orders": "Orders",
+      "addresses": "Addresses",
+      "wishlist": "Wishlist"
+    },
+    "user": "User",
+    "userInitial": "U",
+    "logout": "Logout",
+    "openMenu": "Open menu",
+    "memberSince": "Member since {date}",
+    "notAvailable": "N/A",
+    "editProfile": "Edit Profile",
+    "fullName": "Full Name",
+    "emailAddress": "Email Address",
+    "phoneNumber": "Phone Number",
+    "notSet": "Not set",
+    "quickLinks": {
+      "orders": {
+        "label": "Order History",
+        "description": "View and track your orders"
+      },
+      "addresses": {
+        "label": "Saved Addresses",
+        "description": "Manage your delivery addresses"
+      },
+      "wishlist": {
+        "label": "Wishlist",
+        "description": "Products you love"
+      }
+    }
+  },
+  "AccountProfile": {
+    "backToAccount": "Back to Account",
+    "title": "Edit Profile",
+    "subtitle": "Update your personal information",
+    "user": "User",
+    "userInitial": "U",
+    "yourName": "Your Name",
+    "yourContactInfo": "Your contact info",
+    "fullName": "Full Name",
+    "namePlaceholder": "Enter your full name",
+    "emailAddress": "Email Address",
+    "emailPlaceholder": "Enter your email address",
+    "emailLockedForGoogle": "Email cannot be changed for Google accounts",
+    "phoneNumber": "Phone Number",
+    "phoneLocked": "Phone number cannot be changed",
+    "save": "Save Changes",
+    "cancel": "Cancel",
+    "toast": {
+      "nameRequired": "Name is required",
+      "invalidEmail": "Enter a valid email address",
+      "updated": "Profile updated successfully",
+      "updateFailed": "Failed to update profile",
+      "genericError": "Something went wrong. Please try again."
+    }
+  },
+  "AccountAddresses": {
+    "title": "My Addresses",
+    "subtitle": "Manage your saved delivery addresses",
+    "addNew": "Add New Address",
+    "addAddress": "Add Address",
+    "tryAgain": "Try Again",
+    "loadFailed": "Failed to load addresses",
+    "signInTitle": "Sign in to manage addresses",
+    "signInDescription": "Please sign in to your account to view and manage your saved addresses.",
+    "signIn": "Sign In",
+    "emptyTitle": "No addresses saved",
+    "emptyDescription": "Add your first address to make checkout faster.",
+    "dialog": {
+      "editTitle": "Edit Address",
+      "editDescription": "Update the address details below.",
+      "addDescription": "Enter your delivery address details."
+    },
+    "delete": {
+      "title": "Delete Address",
+      "confirm": "Are you sure you want to delete the address for \"{name}\"? This action cannot be undone.",
+      "cancel": "Cancel",
+      "action": "Delete"
+    },
+    "toast": {
+      "deleted": "Address deleted successfully",
+      "deleteFailed": "Failed to delete address",
+      "defaultUpdated": "Default address updated",
+      "updateFailed": "Failed to update address",
+      "updated": "Address updated successfully",
+      "added": "Address added successfully",
+      "addFailed": "Failed to add address",
+      "saveFailed": "Failed to save address"
+    }
+  },
+  "AccountOrders": {
+    "backToAccount": "Back to Account",
+    "title": "Order History",
+    "subtitle": "View and track all your orders",
+    "placedCount": "{count, plural, one {# order placed} other {# orders placed}}",
+    "loadFailed": "Failed to load orders",
+    "genericError": "Something went wrong. Please try again.",
+    "unableToLoad": "Unable to load orders",
+    "tryAgain": "Try Again",
+    "emptyTitle": "No orders yet",
+    "emptyDescription": "When you place orders, they will appear here",
+    "startShopping": "Start Shopping",
+    "orderNumber": "Order #{number}",
+    "itemCount": "{count, plural, one {# item} other {# items}}",
+    "paid": "Paid",
+    "unpaid": "Unpaid"
+  },
+  "AccountWishlist": {
+    "title": "My Wishlist",
+    "savedCount": "{count, plural, one {# item saved} other {# items saved}}",
+    "loadFailed": "Failed to load wishlist",
+    "tryAgain": "Try Again",
+    "signInTitle": "Sign in to view your wishlist",
+    "signInDescription": "Please sign in to your account to view and manage your wishlist.",
+    "signIn": "Sign In",
+    "emptyTitle": "Your wishlist is empty",
+    "emptyDescription": "Save items you love by clicking the heart icon on products.",
+    "startShopping": "Start Shopping",
+    "continueShopping": "Continue Shopping",
+    "adding": "Adding...",
+    "addToCart": "Add to Cart",
+    "outOfStock": "Out of Stock",
+    "toast": {
+      "removed": "Removed from wishlist",
+      "removeFailed": "Failed to remove from wishlist",
+      "outOfStock": "This product is out of stock",
+      "shopUnavailable": "Product shop is unavailable",
+      "addedToCart": "Added to cart",
+      "addToCartFailed": "Failed to add to cart"
+    }
+  },
+  "Auth": {
+    "loading": "Loading...",
+    "retryVerification": "Retry sign-in verification",
+    "orContinueWith": "Or continue with",
+    "layout": {
+      "browseShops": "Browse shops",
+      "agreement": "By continuing, you agree to our <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>"
+    },
+    "login": {
+      "title": "Welcome back",
+      "description": "Sign in to your account to continue shopping",
+      "noAccount": "Don't have an account?",
+      "createAccount": "Create account"
+    },
+    "register": {
+      "settingUp": "Setting up your account...",
+      "accountCreated": "Account created!",
+      "redirecting": "Redirecting you now...",
+      "completeTitle": "Complete your profile",
+      "completeDescription": "Just one more step to get you started",
+      "yourName": "Your Name",
+      "namePlaceholder": "Enter your full name",
+      "nameRequired": "Please enter your name",
+      "saving": "Saving...",
+      "completeRegistration": "Complete Registration",
+      "updateFailed": "Failed to update profile. Please try again.",
+      "title": "Create an account",
+      "description": "Sign up to start shopping with us",
+      "haveAccount": "Already have an account?",
+      "signIn": "Sign in"
+    },
+    "phone": {
+      "phoneNumber": "Phone Number",
+      "phonePlaceholder": "Enter your phone number",
+      "otpHint": "We will send you a 6-digit OTP for verification",
+      "sending": "Sending OTP...",
+      "sendOtp": "Send OTP",
+      "enterOtp": "Enter OTP",
+      "changeNumber": "Change number",
+      "otpSentTo": "OTP sent to +91 {phone}",
+      "otpDigit": "OTP digit {number}",
+      "verifying": "Verifying...",
+      "verifyOtp": "Verify OTP",
+      "resendIn": "Resend OTP in {seconds}s",
+      "resend": "Resend OTP",
+      "error": {
+        "invalidPhone": "Please enter a valid Indian mobile number",
+        "sendFailed": "Failed to send OTP. Please try again.",
+        "incompleteOtp": "Please enter the complete 6-digit OTP",
+        "sessionExpired": "Session expired. Please request a new OTP.",
+        "invalidOtp": "Invalid OTP. Please try again."
+      }
+    },
+    "google": {
+      "continue": "Continue with Google",
+      "signingIn": "Signing in...",
+      "error": {
+        "failed": "Failed to sign in with Google. Please try again.",
+        "popupClosed": "Sign-in popup was closed. Please try again.",
+        "popupBlocked": "Popup was blocked by browser. Please allow popups and try again.",
+        "networkError": "Network error. Please check your connection and try again."
+      }
+    }
+  }
+}

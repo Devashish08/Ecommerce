@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -18,6 +19,7 @@ import { UserPlus, Loader2, CheckCircle } from 'lucide-react';
 type RegistrationStep = 'auth' | 'details' | 'complete';
 
 function RegisterContent() {
+  const t = useTranslations('Auth');
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, isAuthenticated, isLoading, syncUser, error: authError, firebaseUser } = useAuthStore();
@@ -62,7 +64,7 @@ function RegisterContent() {
     e.preventDefault();
 
     if (!name.trim()) {
-      setError('Please enter your name');
+      setError(t('register.nameRequired'));
       return;
     }
 
@@ -76,11 +78,11 @@ function RegisterContent() {
         // Stay on the name step if refreshing the saved profile fails.
         if (await syncUser()) setStep('complete');
       } else {
-        setError(response.error?.message || 'Failed to update profile. Please try again.');
+        setError(response.error?.message || t('register.updateFailed'));
       }
     } catch (err) {
       console.error('Error updating profile:', err);
-      setError('Failed to update profile. Please try again.');
+      setError(t('register.updateFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -93,7 +95,7 @@ function RegisterContent() {
         <CardContent className="flex items-center justify-center min-h-[300px]">
           <div className="flex flex-col items-center gap-3">
             <Loader2 className="size-8 animate-spin text-primary" />
-            <p className="text-muted-foreground">Setting up your account...</p>
+            <p className="text-muted-foreground">{t('register.settingUp')}</p>
           </div>
         </CardContent>
       </Card>
@@ -114,8 +116,8 @@ function RegisterContent() {
             <CheckCircle className="size-8 text-green-600 dark:text-green-500" />
           </div>
           <div className="text-center">
-            <h2 className="text-xl font-semibold">Account created!</h2>
-            <p className="text-muted-foreground mt-1">Redirecting you now...</p>
+            <h2 className="text-xl font-semibold">{t('register.accountCreated')}</h2>
+            <p className="text-muted-foreground mt-1">{t('register.redirecting')}</p>
           </div>
         </CardContent>
       </Card>
@@ -132,20 +134,20 @@ function RegisterContent() {
               <UserPlus className="size-6 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-2xl">Complete your profile</CardTitle>
+          <CardTitle className="text-2xl">{t('register.completeTitle')}</CardTitle>
           <CardDescription>
-            Just one more step to get you started
+            {t('register.completeDescription')}
           </CardDescription>
         </CardHeader>
 
         <CardContent>
           <form onSubmit={handleSubmitDetails} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="name">Your Name</Label>
+              <Label htmlFor="name">{t('register.yourName')}</Label>
               <Input
                 id="name"
                 type="text"
-                placeholder="Enter your full name"
+                placeholder={t('register.namePlaceholder')}
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
@@ -168,10 +170,10 @@ function RegisterContent() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  Saving...
+                  {t('register.saving')}
                 </>
               ) : (
-                'Complete Registration'
+                t('register.completeRegistration')
               )}
             </Button>
           </form>
@@ -189,9 +191,9 @@ function RegisterContent() {
             <UserPlus className="size-6 text-primary" />
           </div>
         </div>
-        <CardTitle className="text-2xl">Create an account</CardTitle>
+        <CardTitle className="text-2xl">{t('register.title')}</CardTitle>
         <CardDescription>
-          Sign up to start shopping with us
+          {t('register.description')}
         </CardDescription>
       </CardHeader>
 
@@ -199,7 +201,7 @@ function RegisterContent() {
         {(error || authError) && (
           <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md">
             <p role="alert" className="text-sm text-destructive">{error || authError}</p>
-            {authError && firebaseUser && <Button onClick={handleAuthSuccess} disabled={isSubmitting}>Retry sign-in verification</Button>}
+            {authError && firebaseUser && <Button onClick={handleAuthSuccess} disabled={isSubmitting}>{t('retryVerification')}</Button>}
           </div>
         )}
 
@@ -216,7 +218,7 @@ function RegisterContent() {
           </div>
           <div className="relative flex justify-center text-xs uppercase">
             <span className="bg-card px-2 text-muted-foreground">
-              Or continue with
+              {t('orContinueWith')}
             </span>
           </div>
         </div>
@@ -229,12 +231,12 @@ function RegisterContent() {
 
         {/* Login Link */}
         <p className="text-center text-sm text-muted-foreground">
-          Already have an account?{' '}
+          {t('register.haveAccount')}{' '}
           <Link
             href={`/auth/login${redirectUrl !== '/' ? `?redirect=${encodeURIComponent(redirectUrl)}` : ''}`}
             className="text-primary font-medium hover:underline"
           >
-            Sign in
+            {t('register.signIn')}
           </Link>
         </p>
       </CardContent>
@@ -243,12 +245,13 @@ function RegisterContent() {
 }
 
 export default function RegisterPage() {
+  const t = useTranslations('Auth');
   return (
     <Suspense
       fallback={
         <Card>
           <CardContent className="flex items-center justify-center min-h-[300px]">
-            <div className="animate-pulse text-muted-foreground">Loading...</div>
+            <div className="animate-pulse text-muted-foreground">{t('loading')}</div>
           </CardContent>
         </Card>
       }

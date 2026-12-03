@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { orderApi } from '@/lib/api';
 import { formatDate, formatPrice } from '@/lib/utils';
@@ -22,6 +23,7 @@ import {
 import type { Order } from '@/types';
 
 export default function OrdersPage() {
+  const t = useTranslations('AccountOrders');
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,15 +38,15 @@ export default function OrdersPage() {
       if (response.success && response.data) {
         setOrders(response.data);
       } else {
-        setError(response.error?.message || 'Failed to load orders');
+        setError(response.error?.message || t('loadFailed'));
       }
     } catch (err) {
       console.error('Failed to load orders:', err);
-      setError('Something went wrong. Please try again.');
+      setError(t('genericError'));
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadOrders();
@@ -59,13 +61,13 @@ export default function OrdersPage() {
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Account
+          {t('backToAccount')}
         </Link>
 
         <div>
-          <h1 className="text-2xl font-bold">Order History</h1>
+          <h1 className="text-2xl font-bold">{t('title')}</h1>
           <p className="text-muted-foreground">
-            View and track all your orders
+            {t('subtitle')}
           </p>
         </div>
 
@@ -98,7 +100,7 @@ export default function OrdersPage() {
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Account
+          {t('backToAccount')}
         </Link>
 
         <Card>
@@ -107,10 +109,10 @@ export default function OrdersPage() {
               <Package className="h-8 w-8 text-destructive" />
             </div>
             <h3 className="text-lg font-semibold mb-2">
-              Unable to load orders
+              {t('unableToLoad')}
             </h3>
             <p className="text-muted-foreground mb-4">{error}</p>
-            <Button onClick={loadOrders}>Try Again</Button>
+            <Button onClick={loadOrders}>{t('tryAgain')}</Button>
           </CardContent>
         </Card>
       </div>
@@ -126,13 +128,13 @@ export default function OrdersPage() {
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Account
+          {t('backToAccount')}
         </Link>
 
         <div>
-          <h1 className="text-2xl font-bold">Order History</h1>
+          <h1 className="text-2xl font-bold">{t('title')}</h1>
           <p className="text-muted-foreground">
-            View and track all your orders
+            {t('subtitle')}
           </p>
         </div>
 
@@ -141,12 +143,12 @@ export default function OrdersPage() {
             <div className="rounded-full bg-muted p-4 mb-4">
               <ShoppingBag className="h-8 w-8 text-muted-foreground" />
             </div>
-            <h3 className="text-lg font-semibold mb-2">No orders yet</h3>
+            <h3 className="text-lg font-semibold mb-2">{t('emptyTitle')}</h3>
             <p className="text-muted-foreground mb-4">
-              When you place orders, they will appear here
+              {t('emptyDescription')}
             </p>
             <Button asChild>
-              <Link href="/">Start Shopping</Link>
+              <Link href="/">{t('startShopping')}</Link>
             </Button>
           </CardContent>
         </Card>
@@ -162,13 +164,13 @@ export default function OrdersPage() {
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to Account
+        {t('backToAccount')}
       </Link>
 
       <div>
-        <h1 className="text-2xl font-bold">Order History</h1>
+        <h1 className="text-2xl font-bold">{t('title')}</h1>
         <p className="text-muted-foreground">
-          {orders.length} order{orders.length !== 1 ? 's' : ''} placed
+          {t('placedCount', { count: orders.length })}
         </p>
       </div>
 
@@ -187,7 +189,7 @@ export default function OrdersPage() {
                       {/* Order Number & Status */}
                       <div className="flex items-center gap-3 flex-wrap">
                         <h3 className="font-semibold">
-                          Order #{order.order_number}
+                          {t('orderNumber', { number: order.order_number })}
                         </h3>
                         <OrderStatusBadge status={order.status} />
                       </div>
@@ -211,8 +213,7 @@ export default function OrdersPage() {
                         <div className="flex items-center gap-1.5">
                           <Package className="h-4 w-4" />
                           <span>
-                            {order.item_count ?? 0} item
-                            {(order.item_count ?? 0) !== 1 ? 's' : ''}
+                            {t('itemCount', { count: order.item_count ?? 0 })}
                           </span>
                         </div>
                       </div>
@@ -225,7 +226,7 @@ export default function OrdersPage() {
                           {formatPrice(order.total)}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          {order.payment_status === 'paid' ? 'Paid' : 'Unpaid'}
+                          {order.payment_status === 'paid' ? t('paid') : t('unpaid')}
                         </p>
                       </div>
                       <ChevronRight className="h-5 w-5 text-muted-foreground hidden sm:block" />

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useAuthStore } from '@/store';
 import { userApi } from '@/lib/api';
@@ -23,6 +24,7 @@ function isValidEmail(value: string): boolean {
 }
 
 export default function ProfilePage() {
+  const t = useTranslations('AccountProfile');
   const router = useRouter();
   const { user, setUser, firebaseUser } = useAuthStore();
   const [isLoading, setIsLoading] = useState(false);
@@ -57,11 +59,11 @@ export default function ProfilePage() {
     e.preventDefault();
 
     if (!formData.name.trim()) {
-      toast.error('Name is required');
+      toast.error(t('toast.nameRequired'));
       return;
     }
     if (!isGoogleUser && formData.email.trim() && !isValidEmail(formData.email.trim())) {
-      toast.error('Enter a valid email address');
+      toast.error(t('toast.invalidEmail'));
       return;
     }
 
@@ -81,14 +83,14 @@ export default function ProfilePage() {
 
       if (response.success && response.data) {
         setUser(response.data);
-        toast.success('Profile updated successfully');
+        toast.success(t('toast.updated'));
         router.push('/account');
       } else {
-        toast.error(response.error?.message || 'Failed to update profile');
+        toast.error(response.error?.message || t('toast.updateFailed'));
       }
     } catch (error) {
       console.error('Failed to update profile:', error);
-      toast.error('Something went wrong. Please try again.');
+      toast.error(t('toast.genericError'));
     } finally {
       setIsLoading(false);
     }
@@ -102,14 +104,14 @@ export default function ProfilePage() {
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to Account
+        {t('backToAccount')}
       </Link>
 
       <Card>
         <CardHeader>
-          <CardTitle>Edit Profile</CardTitle>
+          <CardTitle>{t('title')}</CardTitle>
           <CardDescription>
-            Update your personal information
+            {t('subtitle')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -117,26 +119,26 @@ export default function ProfilePage() {
             {/* Avatar Preview */}
             <div className="flex items-center gap-4">
               <Avatar className="h-20 w-20">
-                <AvatarImage src="" alt={formData.name || 'User'} />
+                <AvatarImage src="" alt={formData.name || t('user')} />
                 <AvatarFallback className="text-xl">
-                  {formData.name ? getInitials(formData.name) : 'U'}
+                  {formData.name ? getInitials(formData.name) : t('userInitial')}
                 </AvatarFallback>
               </Avatar>
               <div>
-                <p className="font-medium">{formData.name || 'Your Name'}</p>
+                <p className="font-medium">{formData.name || t('yourName')}</p>
                 <p className="text-sm text-muted-foreground">
-                  {formData.email || user?.phone || 'Your contact info'}
+                  {formData.email || user?.phone || t('yourContactInfo')}
                 </p>
               </div>
             </div>
 
             {/* Name Field */}
             <div className="space-y-2">
-              <Label htmlFor="name">Full Name</Label>
+              <Label htmlFor="name">{t('fullName')}</Label>
               <Input
                 id="name"
                 type="text"
-                placeholder="Enter your full name"
+                placeholder={t('namePlaceholder')}
                 value={formData.name}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, name: e.target.value }))
@@ -148,7 +150,7 @@ export default function ProfilePage() {
 
             {/* Email Field */}
             <div className="space-y-2">
-              <Label htmlFor="email">Email Address</Label>
+              <Label htmlFor="email">{t('emailAddress')}</Label>
               {isGoogleUser ? (
                 <div className="relative">
                   <Input
@@ -164,7 +166,7 @@ export default function ProfilePage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="Enter your email address"
+                  placeholder={t('emailPlaceholder')}
                   value={formData.email}
                   onChange={(e) =>
                     setFormData((prev) => ({ ...prev, email: e.target.value }))
@@ -174,7 +176,7 @@ export default function ProfilePage() {
               )}
               {isGoogleUser && (
                 <p className="text-sm text-muted-foreground">
-                  Email cannot be changed for Google accounts
+                  {t('emailLockedForGoogle')}
                 </p>
               )}
             </div>
@@ -182,7 +184,7 @@ export default function ProfilePage() {
             {/* Phone (Read-only) */}
             {user?.phone && (
               <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number</Label>
+                <Label htmlFor="phone">{t('phoneNumber')}</Label>
                 <div className="relative">
                   <Input
                     id="phone"
@@ -194,7 +196,7 @@ export default function ProfilePage() {
                   <Lock className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Phone number cannot be changed
+                  {t('phoneLocked')}
                 </p>
               </div>
             )}
@@ -203,7 +205,7 @@ export default function ProfilePage() {
             <div className="flex items-center gap-3 pt-4">
               <Button type="submit" disabled={isLoading}>
                 {isLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Save Changes
+                {t('save')}
               </Button>
               <Button
                 type="button"
@@ -211,7 +213,7 @@ export default function ProfilePage() {
                 onClick={() => router.push('/account')}
                 disabled={isLoading}
               >
-                Cancel
+                {t('cancel')}
               </Button>
             </div>
           </form>

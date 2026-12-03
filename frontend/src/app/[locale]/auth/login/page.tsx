@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -13,6 +14,7 @@ import { LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 function LoginContent() {
+  const t = useTranslations('Auth');
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isAuthenticated, isLoading, syncUser, error, firebaseUser } = useAuthStore();
@@ -43,7 +45,7 @@ function LoginContent() {
     return (
       <Card>
         <CardContent className="flex items-center justify-center min-h-[300px]">
-          <div className="animate-pulse text-muted-foreground">Loading...</div>
+          <div className="animate-pulse text-muted-foreground">{t('loading')}</div>
         </CardContent>
       </Card>
     );
@@ -62,9 +64,9 @@ function LoginContent() {
             <LogIn className="size-6 text-primary" />
           </div>
         </div>
-        <CardTitle className="text-2xl">Welcome back</CardTitle>
+        <CardTitle className="text-2xl">{t('login.title')}</CardTitle>
         <CardDescription>
-          Sign in to your account to continue shopping
+          {t('login.description')}
         </CardDescription>
       </CardHeader>
 
@@ -72,7 +74,7 @@ function LoginContent() {
         {error && (
           <div className="space-y-2">
             <p role="alert" className="text-sm text-destructive">{error}</p>
-            {firebaseUser && <Button onClick={handleAuthSuccess} disabled={isVerifying}>Retry sign-in verification</Button>}
+            {firebaseUser && <Button onClick={handleAuthSuccess} disabled={isVerifying}>{t('retryVerification')}</Button>}
           </div>
         )}
         {/* Phone OTP Authentication */}
@@ -88,7 +90,7 @@ function LoginContent() {
           </div>
           <div className="relative flex justify-center text-xs uppercase">
             <span className="bg-card px-2 text-muted-foreground">
-              Or continue with
+              {t('orContinueWith')}
             </span>
           </div>
         </div>
@@ -101,12 +103,12 @@ function LoginContent() {
 
         {/* Register Link */}
         <p className="text-center text-sm text-muted-foreground">
-          Don&apos;t have an account?{' '}
+          {t('login.noAccount')}{' '}
           <Link
             href={`/auth/register${redirectUrl !== '/' ? `?redirect=${encodeURIComponent(redirectUrl)}` : ''}`}
             className="text-primary font-medium hover:underline"
           >
-            Create account
+            {t('login.createAccount')}
           </Link>
         </p>
       </CardContent>
@@ -115,12 +117,13 @@ function LoginContent() {
 }
 
 export default function LoginPage() {
+  const t = useTranslations('Auth');
   return (
     <Suspense
       fallback={
         <Card>
           <CardContent className="flex items-center justify-center min-h-[300px]">
-            <div className="animate-pulse text-muted-foreground">Loading...</div>
+            <div className="animate-pulse text-muted-foreground">{t('loading')}</div>
           </CardContent>
         </Card>
       }

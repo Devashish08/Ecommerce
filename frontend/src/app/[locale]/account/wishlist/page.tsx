@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { wishlistApi } from '@/lib/api';
 import { safeImageUrl } from '@/lib/utils';
@@ -27,6 +28,7 @@ import {
 import type { WishlistItem, Product } from '@/types';
 
 export default function WishlistPage() {
+  const t = useTranslations('AccountWishlist');
   const router = useRouter();
 
   const { isAuthenticated, isLoading: authLoading } = useAuthStore();
@@ -54,15 +56,15 @@ export default function WishlistPage() {
       if (response.success && response.data) {
         setWishlistItems(response.data);
       } else {
-        setError(response.error?.message || 'Failed to load wishlist');
+        setError(response.error?.message || t('loadFailed'));
       }
     } catch (err) {
       console.error('Error fetching wishlist:', err);
-      setError('Failed to load wishlist');
+      setError(t('loadFailed'));
     } finally {
       setIsLoading(false);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, t]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -79,13 +81,13 @@ export default function WishlistPage() {
         setWishlistItems((prev) =>
           prev.filter((item) => item.product.id !== productId)
         );
-        toast.success('Removed from wishlist');
+        toast.success(t('toast.removed'));
       } else {
-        toast.error(response.error?.message || 'Failed to remove from wishlist');
+        toast.error(response.error?.message || t('toast.removeFailed'));
       }
     } catch (err) {
       console.error('Error removing from wishlist:', err);
-      toast.error('Failed to remove from wishlist');
+      toast.error(t('toast.removeFailed'));
     } finally {
       setRemovingItems((prev) => {
         const newSet = new Set(prev);
@@ -97,13 +99,13 @@ export default function WishlistPage() {
 
   const handleAddToCart = async (item: WishlistItem) => {
     if (item.product.stock <= 0) {
-      toast.error('This product is out of stock');
+      toast.error(t('toast.outOfStock'));
       return;
     }
 
     const itemShopSlug = item.product.shop?.slug;
     if (!itemShopSlug) {
-      toast.error('Product shop is unavailable');
+      toast.error(t('toast.shopUnavailable'));
       return;
     }
 
@@ -131,11 +133,11 @@ export default function WishlistPage() {
         updated_at: '',
       };
       const added = await addItem(product, itemShopSlug, 1);
-      if (added) toast.success('Added to cart');
-      else toast.error('Failed to add to cart');
+      if (added) toast.success(t('toast.addedToCart'));
+      else toast.error(t('toast.addToCartFailed'));
     } catch (err) {
       console.error('Error adding to cart:', err);
-      toast.error('Failed to add to cart');
+      toast.error(t('toast.addToCartFailed'));
     } finally {
       setAddingToCart((prev) => {
         const newSet = new Set(prev);
@@ -156,10 +158,10 @@ export default function WishlistPage() {
       <div className="container mx-auto px-4 py-8">
         <EmptyState
           icon={<LogIn className="h-12 w-12" />}
-          title="Sign in to view your wishlist"
-          description="Please sign in to your account to view and manage your wishlist."
+          title={t('signInTitle')}
+          description={t('signInDescription')}
           action={{
-            label: 'Sign In',
+            label: t('signIn'),
             onClick: () => router.push('/auth/login?redirect=/account/wishlist'),
           }}
         />
@@ -173,10 +175,10 @@ export default function WishlistPage() {
       <div className="container mx-auto px-4 py-8">
         <EmptyState
           icon={<XCircle className="h-12 w-12" />}
-          title="Failed to load wishlist"
+          title={t('loadFailed')}
           description={error}
           action={{
-            label: 'Try Again',
+            label: t('tryAgain'),
             onClick: fetchWishlist,
           }}
         />
@@ -190,12 +192,12 @@ export default function WishlistPage() {
       <div className="container mx-auto px-4 py-8">
         <EmptyState
           icon={<Heart className="h-12 w-12" />}
-          title="Your wishlist is empty"
-          description="Save items you love by clicking the heart icon on products."
+          title={t('emptyTitle')}
+          description={t('emptyDescription')}
           action={
             shopSlug
               ? {
-                  label: 'Start Shopping',
+                  label: t('startShopping'),
                   onClick: () => router.push(`/${shopSlug}`),
                 }
               : undefined
@@ -211,10 +213,10 @@ export default function WishlistPage() {
       <div className="mb-8">
         <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-3">
           <Heart className="h-7 w-7 fill-current" />
-          My Wishlist
+          {t('title')}
         </h1>
         <p className="text-muted-foreground mt-1">
-          {wishlistItems.length} {wishlistItems.length === 1 ? 'item' : 'items'} saved
+          {t('savedCount', { count: wishlistItems.length })}
         </p>
       </div>
 
@@ -289,14 +291,14 @@ export default function WishlistPage() {
                     disabled={product.stock <= 0 || isAddingToCartItem}
                   >
                     {isAddingToCartItem ? (
-                      <span className="animate-pulse">Adding...</span>
+                      <span className="animate-pulse">{t('adding')}</span>
                     ) : product.stock > 0 ? (
                       <>
                         <ShoppingCart className="h-4 w-4 mr-1" />
-                        Add to Cart
+                        {t('addToCart')}
                       </>
                     ) : (
-                      'Out of Stock'
+                      t('outOfStock')
                     )}
                   </Button>
                   <Button
@@ -321,7 +323,7 @@ export default function WishlistPage() {
           <Button variant="outline" asChild>
             <Link href={`/${shopSlug}`}>
               <ShoppingBag className="h-4 w-4 mr-2" />
-              Continue Shopping
+              {t('continueShopping')}
             </Link>
           </Button>
         </div>

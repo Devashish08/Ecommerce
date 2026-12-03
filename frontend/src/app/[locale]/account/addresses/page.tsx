@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { userApi } from '@/lib/api';
 import { useAuthStore } from '@/store';
@@ -21,6 +22,7 @@ import { toast } from 'sonner';
 import type { Address, AddressInput } from '@/types';
 
 export default function AddressesPage() {
+  const t = useTranslations('AccountAddresses');
   const router = useRouter();
   const { isAuthenticated, isLoading: authLoading } = useAuthStore();
 
@@ -43,15 +45,15 @@ export default function AddressesPage() {
       if (response.success && response.data) {
         setAddresses(response.data);
       } else {
-        setError(response.error?.message || 'Failed to load addresses');
+        setError(response.error?.message || t('loadFailed'));
       }
     } catch (err) {
       console.error('Error fetching addresses:', err);
-      setError('Failed to load addresses');
+      setError(t('loadFailed'));
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!authLoading && isAuthenticated) {
@@ -87,13 +89,13 @@ export default function AddressesPage() {
         setAddresses((prev) =>
           prev.filter((a) => a.id !== deleteConfirmAddress.id)
         );
-        toast.success('Address deleted successfully');
+        toast.success(t('toast.deleted'));
       } else {
-        toast.error(response.error?.message || 'Failed to delete address');
+        toast.error(response.error?.message || t('toast.deleteFailed'));
       }
     } catch (err) {
       console.error('Error deleting address:', err);
-      toast.error('Failed to delete address');
+      toast.error(t('toast.deleteFailed'));
     } finally {
       setDeleteConfirmAddress(null);
     }
@@ -115,13 +117,13 @@ export default function AddressesPage() {
             is_default: a.id === address.id,
           }))
         );
-        toast.success('Default address updated');
+        toast.success(t('toast.defaultUpdated'));
       } else {
-        toast.error(response.error?.message || 'Failed to update address');
+        toast.error(response.error?.message || t('toast.updateFailed'));
       }
     } catch (err) {
       console.error('Error setting default address:', err);
-      toast.error('Failed to update address');
+      toast.error(t('toast.updateFailed'));
     }
   };
 
@@ -144,26 +146,26 @@ export default function AddressesPage() {
               return a;
             })
           );
-          toast.success('Address updated successfully');
+          toast.success(t('toast.updated'));
           setIsDialogOpen(false);
         } else {
-          toast.error(response.error?.message || 'Failed to update address');
+          toast.error(response.error?.message || t('toast.updateFailed'));
         }
       } else {
         // Add new address
         const response = await userApi.addAddress(data);
         if (response.success && response.data) {
-          toast.success('Address added successfully');
+          toast.success(t('toast.added'));
           setIsDialogOpen(false);
           // Creation returns only an ID; load normalized fields and the server's default choice.
           await fetchAddresses();
         } else {
-          toast.error(response.error?.message || 'Failed to add address');
+          toast.error(response.error?.message || t('toast.addFailed'));
         }
       }
     } catch (err) {
       console.error('Error saving address:', err);
-      toast.error('Failed to save address');
+      toast.error(t('toast.saveFailed'));
     }
   };
 
@@ -178,10 +180,10 @@ export default function AddressesPage() {
       <div className="container mx-auto px-4 py-8">
         <EmptyState
           icon={<LogIn className="h-12 w-12" />}
-          title="Sign in to manage addresses"
-          description="Please sign in to your account to view and manage your saved addresses."
+          title={t('signInTitle')}
+          description={t('signInDescription')}
           action={{
-            label: 'Sign In',
+            label: t('signIn'),
             onClick: () => router.push('/auth/login?redirect=/account/addresses'),
           }}
         />
@@ -195,10 +197,10 @@ export default function AddressesPage() {
       <div className="container mx-auto px-4 py-8">
         <EmptyState
           icon={<XCircle className="h-12 w-12" />}
-          title="Failed to load addresses"
+          title={t('loadFailed')}
           description={error}
           action={{
-            label: 'Try Again',
+            label: t('tryAgain'),
             onClick: fetchAddresses,
           }}
         />
@@ -213,15 +215,15 @@ export default function AddressesPage() {
         <div>
           <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-3">
             <MapPin className="h-7 w-7" />
-            My Addresses
+            {t('title')}
           </h1>
           <p className="text-muted-foreground mt-1">
-            Manage your saved delivery addresses
+            {t('subtitle')}
           </p>
         </div>
         <Button onClick={handleAddNew}>
           <Plus className="h-4 w-4" />
-          Add New Address
+          {t('addNew')}
         </Button>
       </div>
 
@@ -229,10 +231,10 @@ export default function AddressesPage() {
       {addresses.length === 0 ? (
         <EmptyState
           icon={<MapPin className="h-12 w-12" />}
-          title="No addresses saved"
-          description="Add your first address to make checkout faster."
+          title={t('emptyTitle')}
+          description={t('emptyDescription')}
           action={{
-            label: 'Add Address',
+            label: t('addAddress'),
             onClick: handleAddNew,
           }}
         />
@@ -255,12 +257,12 @@ export default function AddressesPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {editingAddress ? 'Edit Address' : 'Add New Address'}
+              {editingAddress ? t('dialog.editTitle') : t('addNew')}
             </DialogTitle>
             <DialogDescription>
               {editingAddress
-                ? 'Update the address details below.'
-                : 'Enter your delivery address details.'}
+                ? t('dialog.editDescription')
+                : t('dialog.addDescription')}
             </DialogDescription>
           </DialogHeader>
           <AddressForm
@@ -278,10 +280,9 @@ export default function AddressesPage() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete Address</DialogTitle>
+            <DialogTitle>{t('delete.title')}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete the address for &quot;{deleteConfirmAddress?.name}&quot;?
-              This action cannot be undone.
+              {t('delete.confirm', { name: deleteConfirmAddress?.name ?? '' })}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col-reverse sm:flex-row gap-3 pt-4">
@@ -290,14 +291,14 @@ export default function AddressesPage() {
               onClick={() => setDeleteConfirmAddress(null)}
               className="w-full sm:w-auto"
             >
-              Cancel
+              {t('delete.cancel')}
             </Button>
             <Button
               variant="destructive"
               onClick={confirmDelete}
               className="w-full sm:w-auto"
             >
-              Delete
+              {t('delete.action')}
             </Button>
           </div>
         </DialogContent>
