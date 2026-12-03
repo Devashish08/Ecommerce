@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isValidIndianPhone, isValidPincode, normalizeIndianMobile10, normalizeIndianPincode6, safeImageUrl } from './utils';
+import { formatDate, formatDateTime, isValidIndianPhone, isValidPincode, normalizeIndianMobile10, normalizeIndianPincode6, safeImageUrl } from './utils';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
@@ -33,5 +33,19 @@ describe('Indian contact validation', () => {
   });
   it('serves the default image fallback from public', () => {
     expect(existsSync(path.join(process.cwd(), 'public', safeImageUrl()))).toBe(true);
+  });
+});
+
+describe('date formatting', () => {
+  // 19:00 UTC on 1 January is 00:30 on 2 January in India, where every shop is.
+  it('shows the Indian calendar day whatever the zone of the device or server', () => {
+    expect(formatDate('2026-01-01T19:00:00Z')).toBe('2 Jan 2026');
+    expect(formatDateTime('2026-01-01T19:00:00Z')).toMatch(/^2 Jan 2026, 12:30\s?am$/i);
+  });
+
+  it('shows a dash for a missing or unreadable date', () => {
+    expect(formatDate('')).toBe('-');
+    expect(formatDate('not a date')).toBe('-');
+    expect(formatDateTime(undefined)).toBe('-');
   });
 });

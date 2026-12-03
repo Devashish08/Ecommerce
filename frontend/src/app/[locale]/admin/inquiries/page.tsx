@@ -28,6 +28,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { adminApi } from '@/lib/api';
+import { formatDateTime } from '@/lib/utils';
 import type { Inquiry } from '@/types';
 import {
   MessageSquare,
@@ -121,16 +122,6 @@ export default function InquiriesPage() {
     setSelectedInquiry(inquiry);
     setDialogError(null);
     setViewDialogOpen(true);
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
   };
 
   const getStatusBadge = (status: InquiryStatus) => {
@@ -263,7 +254,7 @@ export default function InquiriesPage() {
                 {inquiries.map((inquiry) => (
                   <TableRow key={inquiry.id}>
                     <TableCell className="text-muted-foreground">
-                      {formatDate(inquiry.created_at)}
+                      {formatDateTime(inquiry.created_at)}
                     </TableCell>
                     <TableCell className="font-medium">{inquiry.name}</TableCell>
                     <TableCell className="text-muted-foreground">
@@ -333,7 +324,7 @@ export default function InquiriesPage() {
           <DialogHeader>
             <DialogTitle>Inquiry Details</DialogTitle>
             <DialogDescription>
-              Submitted on {selectedInquiry && formatDate(selectedInquiry.created_at)}
+              Submitted on {selectedInquiry && formatDateTime(selectedInquiry.created_at)}
             </DialogDescription>
           </DialogHeader>
           {selectedInquiry && (

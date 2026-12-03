@@ -38,18 +38,34 @@ export function safeImageUrl(value?: string | null, fallback = '/placeholder-pro
   }
 }
 
-// Format date
-export function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString('en-IN', {
+// Every shop is in India, so dates show Indian time whatever the zone of the
+// device or of the server that renders the page.
+const SHOP_TIME_ZONE = 'Asia/Kolkata';
+
+function parseDate(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+// Format date; a missing or unreadable date gives "-".
+export function formatDate(dateString: string | null | undefined): string {
+  const date = parseDate(dateString);
+  if (!date) return '-';
+  return date.toLocaleDateString('en-IN', {
+    timeZone: SHOP_TIME_ZONE,
     year: 'numeric',
     month: 'short',
     day: 'numeric',
   });
 }
 
-// Format datetime
-export function formatDateTime(dateString: string): string {
-  return new Date(dateString).toLocaleString('en-IN', {
+// Format datetime; a missing or unreadable date gives "-".
+export function formatDateTime(dateString: string | null | undefined): string {
+  const date = parseDate(dateString);
+  if (!date) return '-';
+  return date.toLocaleString('en-IN', {
+    timeZone: SHOP_TIME_ZONE,
     year: 'numeric',
     month: 'short',
     day: 'numeric',

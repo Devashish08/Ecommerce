@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { adminApi } from '@/lib/api';
-import { formatPrice } from '@/lib/utils';
+import { formatDate, formatPrice } from '@/lib/utils';
 import type { AdminCustomer, Pagination } from '@/types';
 import { Users, Search, ChevronLeft, ChevronRight, Mail, Phone, Calendar, ShoppingBag, IndianRupee } from 'lucide-react';
 
@@ -73,17 +73,6 @@ export default function CustomersPage() {
 
   const handlePageChange = (newPage: number) => {
     fetchCustomers(newPage);
-  };
-
-  const formatDate = (dateString: string) => {
-    if (!dateString) return '-';
-    const date = new Date(dateString);
-    if (Number.isNaN(date.getTime())) return '-';
-    return date.toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
   };
 
   if (isLoading && customers.length === 0) {

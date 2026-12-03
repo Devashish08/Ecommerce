@@ -81,7 +81,8 @@ export default function AccountPage() {
                 <CardDescription>
                   Member since{' '}
                   {user?.created_at
-                    ? new Date(user.created_at).toLocaleDateString('en-US', {
+                    ? new Date(user.created_at).toLocaleDateString('en-IN', {
+                        timeZone: 'Asia/Kolkata',
                         month: 'long',
                         year: 'numeric',
                       })
