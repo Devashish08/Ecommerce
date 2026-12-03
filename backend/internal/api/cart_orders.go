@@ -56,7 +56,7 @@ const (
 func (s *Server) GetCart(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 
@@ -92,7 +92,7 @@ type addToCartRequest struct {
 func (s *Server) AddToCart(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 
@@ -218,7 +218,7 @@ type updateCartItemRequest struct {
 func (s *Server) UpdateCartItem(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 
@@ -327,7 +327,7 @@ WHERE id = $2 AND cart_id = $3
 func (s *Server) RemoveCartItem(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 
@@ -391,7 +391,7 @@ func (s *Server) RemoveCartItem(c *gin.Context) {
 func (s *Server) ClearCart(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 
@@ -452,7 +452,7 @@ type orderCreateRequest struct {
 func (s *Server) CreateOrder(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 

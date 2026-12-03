@@ -27,7 +27,7 @@ func (s *Server) MergeCart(c *gin.Context) {
 	ctx := c.Request.Context()
 	shop, err := s.getActiveShopBySlug(ctx, c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 	tx, err := s.deps.DB.BeginTx(ctx, nil)

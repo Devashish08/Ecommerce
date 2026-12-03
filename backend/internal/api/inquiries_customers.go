@@ -33,7 +33,7 @@ const (
 func (s *Server) CreateInquiry(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 

@@ -67,7 +67,7 @@ ORDER BY name ASC
 func (s *Server) GetShop(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 
@@ -129,7 +129,7 @@ type categoryItem struct {
 func (s *Server) ListCategories(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 
@@ -178,7 +178,7 @@ type productListItem struct {
 func (s *Server) ListProducts(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 
@@ -363,7 +363,7 @@ func (s *Server) SearchProducts(c *gin.Context) {
 func (s *Server) GetProduct(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 
@@ -450,7 +450,7 @@ type categoryWithProductsResponse struct {
 func (s *Server) GetCategoryWithProducts(c *gin.Context) {
 	shop, err := s.getActiveShopBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
-		httpapi.Fail(c, http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
+		httpapi.Respond(c, err)
 		return
 	}
 
@@ -519,10 +519,13 @@ LIMIT $3 OFFSET $4
 	})
 }
 
+// getActiveShopBySlug returns an error that httpapi.Respond can write as it is:
+// 404 for a missing or inactive shop, 500 for a database failure.
 func (s *Server) getActiveShopBySlug(ctx context.Context, slug string) (shopRow, error) {
+	notFound := httpapi.NewError(http.StatusNotFound, "SHOP_NOT_FOUND", "shop not found", nil)
 	slug = strings.TrimSpace(slug)
 	if slug == "" {
-		return shopRow{}, errors.New("empty slug")
+		return shopRow{}, notFound
 	}
 
 	row := s.deps.DB.QueryRowContext(ctx, `
@@ -536,7 +539,10 @@ LIMIT 1
 	var shop shopRow
 	var settingsText string
 	if err := row.Scan(&shop.ID, &shop.Name, &shop.Slug, &shop.City, &shop.Address, &shop.Pincode, &shop.WhatsappNumber, &settingsText); err != nil {
-		return shopRow{}, err
+		if errors.Is(err, sql.ErrNoRows) {
+			return shopRow{}, notFound
+		}
+		return shopRow{}, httpapi.DBError("failed to load shop", err)
 	}
 	shop.SettingsJSON = []byte(settingsText)
 	return shop, nil
