@@ -48,7 +48,7 @@
       "emptyDefault": "No products found",
       "loadFailedTitle": "Unable to load products",
       "loadFailed": "Failed to load products",
-      "found": "{count} products found"
+      "found": "{count, plural, one {# product found} other {# products found}}"
     },
     "wishlist": {
       "add": "Add to wishlist",

@@ -71,16 +71,16 @@ export default function AccountPage() {
       {/* Profile Card */}
       <Card>
         <CardHeader>
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-4">
-              <Avatar className="h-16 w-16">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 items-center gap-4">
+              <Avatar className="h-16 w-16 shrink-0">
                 <AvatarImage src="" alt={user?.name || t('user')} />
                 <AvatarFallback className="text-lg">
                   {user?.name ? getInitials(user.name) : t('userInitial')}
                 </AvatarFallback>
               </Avatar>
-              <div>
-                <CardTitle className="text-xl">{user?.name || t('user')}</CardTitle>
+              <div className="min-w-0">
+                <CardTitle className="text-xl break-words">{user?.name || t('user')}</CardTitle>
                 <CardDescription>
                   {t('memberSince', {
                     date: user?.created_at
@@ -94,7 +94,7 @@ export default function AccountPage() {
                 </CardDescription>
               </div>
             </div>
-            <Button variant="outline" size="sm" asChild>
+            <Button variant="outline" className="h-11 sm:h-9" asChild>
               <Link href="/account/profile">
                 <Pencil className="h-4 w-4 mr-2" />
                 {t('editProfile')}

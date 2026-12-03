@@ -48,7 +48,7 @@
       "emptyDefault": "कोई सामान नहीं मिला",
       "loadFailedTitle": "सामान लोड नहीं हो पाया",
       "loadFailed": "सामान लोड नहीं हो सका",
-      "found": "{count} सामान मिले"
+      "found": "{count, plural, one {# सामान मिला} other {# सामान मिले}}"
     },
     "wishlist": {
       "add": "विशलिस्ट में जोड़ें",

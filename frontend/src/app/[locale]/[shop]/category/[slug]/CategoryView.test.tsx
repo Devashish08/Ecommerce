@@ -213,6 +213,20 @@ describe('category storefront page', () => {
     expect(screen.getByText('Product 21')).toBeTruthy();
   });
 
+  it('counts one product in the singular', async () => {
+    useShopStore.setState({ currentShop: shop, categories: [category] });
+    const one = { items: [product(1)], pagination: { page: 1, limit: 20, total: 1, total_pages: 1 } };
+    await act(async () => {
+      render(
+        <Suspense fallback={null}>
+          <CategoryPage params={Promise.resolve({ shop: 'main', slug: 'tea-snacks' })} initialProducts={one} />
+        </Suspense>
+      );
+    });
+
+    expect(screen.getByText('1 product found')).toBeTruthy();
+  });
+
   it('does not show the server list for a filter that the server did not apply', async () => {
     const serverPage = pageResponse(1, [product(1)], 1).data;
     vi.mocked(shopApi.getProducts).mockResolvedValue(pageResponse(1, [product(7)], 1));
