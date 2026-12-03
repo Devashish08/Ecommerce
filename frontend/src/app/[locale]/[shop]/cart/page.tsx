@@ -1,7 +1,6 @@
 'use client';
 
 import { use } from 'react';
-import Image from 'next/image';
 import { Link, useRouter } from '@/i18n/navigation';
 import { ShoppingCart, Trash2, ArrowLeft, ShoppingBag, AlertTriangle } from 'lucide-react';
 import {
@@ -13,6 +12,8 @@ import {
 } from '@/store';
 import { QuantitySelector } from '@/components/common/QuantitySelector';
 import { PriceDisplay } from '@/components/common/PriceDisplay';
+import { SafeImage } from '@/components/common/SafeImage';
+import { useShop } from '@/components/shop/ShopContext';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/LoadingSpinner';
 import { ErrorDisplay } from '@/components/common/ErrorDisplay';
@@ -33,6 +34,7 @@ export default function CartPage({ params }: CartPageProps) {
   const subtotal = useCartSubtotal();
   const itemCount = useCartItemCount();
   const cartShopSlug = useCartShopSlug();
+  const { currentShop } = useShop();
   const { updateQuantity, removeItem, clearCart, initCart, isLoading, isSyncing, error, notice } = useCartStore();
 
   if (isLoading) return <PageLoader />;
@@ -99,135 +101,116 @@ export default function CartPage({ params }: CartPageProps) {
     );
   }
 
+  const settings = currentShop?.settings;
+  const freeDeliveryAbove = settings?.delivery_enabled ? settings.free_delivery_above ?? 0 : 0;
+  const missingForFreeDelivery = freeDeliveryAbove > subtotal ? freeDeliveryAbove - subtotal : 0;
+
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="container mx-auto px-4 py-4 md:py-8">
       {/* Page Header */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="mb-4 flex items-center justify-between gap-3 md:mb-8">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-3">
-            <ShoppingCart className="h-7 w-7" />
-            Shopping Cart
-          </h1>
-          <p className="text-muted-foreground mt-1">
+          <h1 className="text-xl font-bold md:text-3xl">Shopping Cart</h1>
+          <p className="text-sm text-muted-foreground md:mt-1 md:text-base">
             {itemCount} {itemCount === 1 ? 'item' : 'items'} in your cart
           </p>
         </div>
         <Button
-          variant="outline"
+          variant="ghost"
+          size="sm"
           onClick={() => clearCart()}
           disabled={isSyncing}
-          className="w-full sm:w-auto text-destructive hover:text-destructive"
+          className="text-destructive hover:bg-destructive-soft hover:text-destructive"
         >
-          <Trash2 className="h-4 w-4 mr-2" />
+          <Trash2 className="mr-1 h-4 w-4" aria-hidden="true" />
           Clear Cart
         </Button>
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-8">
-        {notice && <p role="status" className="lg:col-span-3">{notice}</p>}
+      <div className="grid gap-4 lg:grid-cols-3 lg:gap-8">
+        {notice && (
+          <p role="status" className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning lg:col-span-3">
+            {notice}
+          </p>
+        )}
         {/* Cart Items Section */}
-        <div className="lg:col-span-2 space-y-4">
+        <ul className="divide-y rounded-xl border bg-card shadow-card lg:col-span-2 lg:self-start">
           {cartItems.map((item) => {
-            const lineTotal = item.line_total;
-            const productImage = safeImageUrl(item.product.images?.[0]);
+            const productHref = `/${shop}/product/${item.product.slug}`;
 
             return (
-              <Card key={item.id || item.product.id} className="overflow-hidden">
-                <CardContent className="p-4">
-                  <div className="flex gap-4">
-                    {/* Product Image */}
-                    <div className="relative flex-shrink-0">
-                      <Link href={`/${shop}/product/${item.product.slug}`}>
-                        <div className="relative w-24 h-24 md:w-32 md:h-32 rounded-lg overflow-hidden bg-muted">
-                          <Image
-                            src={productImage}
-                            alt={item.product.name}
-                            fill
-                            className="object-cover"
-                            sizes="(max-width: 768px) 96px, 128px"
-                          />
-                        </div>
+              <li key={item.id || item.product.id} className="flex gap-3 p-3 md:gap-4 md:p-4">
+                <Link href={productHref} className="block h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted md:h-28 md:w-28">
+                  <SafeImage src={safeImageUrl(item.product.images?.[0], '')} alt={item.product.name} />
+                </Link>
+
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link
+                        href={productHref}
+                        className="line-clamp-2 text-sm font-semibold transition-colors hover:text-primary md:text-lg"
+                      >
+                        {item.product.name}
                       </Link>
+                      <PriceDisplay
+                        price={item.product.price}
+                        comparePrice={item.product.compare_price}
+                        size="sm"
+                        showDiscount={false}
+                        className="mt-0.5"
+                      />
                     </div>
-
-                    {/* Product Details */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-col h-full">
-                        {/* Product Name & Price */}
-                        <div className="flex-1">
-                          <Link
-                            href={`/${shop}/product/${item.product.slug}`}
-                            className="font-semibold text-base md:text-lg hover:text-primary transition-colors line-clamp-2"
-                          >
-                            {item.product.name}
-                          </Link>
-                          <div className="mt-1">
-                            <PriceDisplay
-                              price={item.product.price}
-                              comparePrice={item.product.compare_price}
-                              size="sm"
-                            />
-                          </div>
-                          {/* Product Attributes */}
-                          {Object.keys(item.attributes).length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1">
-                              {Object.entries(item.attributes).map(([key, value]) => (
-                                <span
-                                  key={key}
-                                  className="text-xs bg-muted px-2 py-0.5 rounded"
-                                >
-                                  {key}: {value}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Quantity and Actions - Mobile/Desktop */}
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4">
-                          <QuantitySelector
-                            value={item.quantity}
-                            onChange={(newQuantity) =>
-                              updateQuantity(item.id, newQuantity)
-                            }
-                            min={1}
-                            max={Math.min(item.product.stock, 99)}
-                            disabled={isSyncing}
-                          />
-                          <div className="flex items-center justify-between sm:justify-end gap-4">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => removeItem(item.id)}
-                              disabled={isSyncing}
-                              className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                            >
-                              <Trash2 className="h-4 w-4 mr-1" />
-                              Remove
-                            </Button>
-                            <div className="text-right">
-                              <span className="font-semibold text-lg">
-                                {formatPrice(lineTotal)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Remove ${item.product.name}`}
+                      onClick={() => removeItem(item.id)}
+                      disabled={isSyncing}
+                      className="-mr-2 -mt-2 shrink-0 text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </Button>
                   </div>
-                </CardContent>
-              </Card>
+
+                  {Object.keys(item.attributes).length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {Object.entries(item.attributes).map(([key, value]) => (
+                        <span key={key} className="rounded bg-muted px-2 py-0.5 text-xs">
+                          {key}: {value}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="mt-auto flex items-center justify-between gap-3">
+                    <QuantitySelector
+                      value={item.quantity}
+                      onChange={(newQuantity) => updateQuantity(item.id, newQuantity)}
+                      min={1}
+                      max={Math.min(item.product.stock, 99)}
+                      disabled={isSyncing}
+                    />
+                    <span className="text-base font-semibold md:text-lg">{formatPrice(item.line_total)}</span>
+                  </div>
+                </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
 
         {/* Cart Summary Section */}
         <div className="lg:col-span-1">
-          <Card className="sticky top-24">
+          <Card className="lg:sticky lg:top-36">
             <CardHeader>
               <CardTitle>Order Summary</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              {missingForFreeDelivery > 0 && (
+                <p className="rounded-lg bg-info-soft px-3 py-2 text-sm text-info">
+                  Add {formatPrice(missingForFreeDelivery)} more for free delivery.
+                </p>
+              )}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">
                   Subtotal ({itemCount} {itemCount === 1 ? 'item' : 'items'})
@@ -243,20 +226,21 @@ export default function CartPage({ params }: CartPageProps) {
                 <span>Total</span>
                 <span>{formatPrice(subtotal)}</span>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Taxes and delivery charges will be calculated at checkout
-              </p>
             </CardContent>
             <CardFooter className="flex flex-col gap-3">
-              <Button asChild className="w-full" size="lg">
-                <Link href={`/${shop}/checkout`} aria-disabled={isSyncing} onClick={event => { if (isSyncing) event.preventDefault(); }}>
-                  <ShoppingBag className="h-4 w-4 mr-2" />
-                  Proceed to Checkout
-                </Link>
-              </Button>
+              {/* On a phone the way to checkout stays fixed at the bottom edge. */}
+              <div className="fixed inset-x-0 bottom-0 z-40 w-auto border-t bg-card/95 px-4 pt-3 pb-safe backdrop-blur md:static md:z-auto md:w-full md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+                <Button asChild className="h-12 w-full" size="lg">
+                  <Link href={`/${shop}/checkout`} aria-disabled={isSyncing} onClick={event => { if (isSyncing) event.preventDefault(); }}>
+                    <ShoppingBag className="mr-2 h-4 w-4" aria-hidden="true" />
+                    Proceed to Checkout
+                    <span className="ml-1 md:hidden">· {formatPrice(subtotal)}</span>
+                  </Link>
+                </Button>
+              </div>
               <Button variant="outline" asChild className="w-full">
                 <Link href={`/${shop}`}>
-                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
                   Continue Shopping
                 </Link>
               </Button>
@@ -264,6 +248,8 @@ export default function CartPage({ params }: CartPageProps) {
           </Card>
         </div>
       </div>
+      {/* Keeps the end of the page clear of the fixed checkout button. */}
+      <div className="h-20 md:hidden" aria-hidden="true" />
     </div>
   );
 }

@@ -40,29 +40,35 @@ export function QuantitySelector({
       <Button
         variant="outline"
         size="icon"
+        type="button"
+        aria-label="Decrease quantity"
         onClick={decrease}
         disabled={disabled || value <= min}
-        className="h-8 w-8"
+        className="h-10 w-10"
       >
-        <Minus className="h-3 w-3" />
+        <Minus className="h-4 w-4" aria-hidden="true" />
       </Button>
       <Input
         type="number"
+        inputMode="numeric"
+        aria-label="Quantity"
         value={value}
         onChange={handleInputChange}
         min={min}
         max={max}
         disabled={disabled}
-        className="h-8 w-14 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        className="h-10 w-12 px-1 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
       />
       <Button
         variant="outline"
         size="icon"
+        type="button"
+        aria-label="Increase quantity"
         onClick={increase}
         disabled={disabled || value >= max}
-        className="h-8 w-8"
+        className="h-10 w-10"
       >
-        <Plus className="h-3 w-3" />
+        <Plus className="h-4 w-4" aria-hidden="true" />
       </Button>
     </div>
   );
