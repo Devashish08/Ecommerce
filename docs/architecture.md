@@ -10,9 +10,9 @@ shop's own UPI address. There is no payment gateway.
 
 | Part | Technology | Hosted on |
 |---|---|---|
-| Storefront, account pages and admin UI (`frontend/`) | Next.js App Router, React, Tailwind, next-intl | Netlify |
+| Storefront, account pages and admin UI (`frontend/`) | Next.js App Router, React, Tailwind, next-intl | Cloud Run, one small instance, scale to zero |
 | API (`backend/`) | Go, Gin, `database/sql` with pgx, embedded SQL migrations | Cloud Run, one small instance, scale to zero |
-| Database | PostgreSQL 16 | Neon |
+| Database | PostgreSQL | Supabase, used only as a database |
 | Sign-in | Firebase Authentication (ID tokens checked by the API) | Firebase |
 | Product and category pictures | Cloudinary (signed upload through the API) | Cloudinary |
 | Timed jobs | Cloud Scheduler calls an API endpoint | Google Cloud |

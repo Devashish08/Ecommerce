@@ -13,7 +13,7 @@ the admin area are available in English, Hindi and Kannada.
 - `docs/architecture.md` — how the parts fit together and the rules the code
   follows. Read this first.
 - `docs/deployment-runbook.md`, `docs/production-operations.md`,
-  `docs/incident-checklist.md` — deployment (Netlify + Cloud Run + Neon),
+  `docs/incident-checklist.md` — deployment (Cloud Run + Supabase),
   backups and retention, first response to an incident.
 
 ## What you need locally

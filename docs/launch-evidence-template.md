@@ -6,9 +6,9 @@ Fill this after approved provider setup. Do not record secret values, database U
 
 - Date/time and operator:
 - Git commit:
-- Netlify deploy URL and deploy ID:
-- Cloud Run service, region, revision, and image digest:
-- Neon project/region and plan confirmed in console:
+- Cloud Run site service, region, revision, and image digest:
+- Cloud Run API service, region, revision, and image digest:
+- Supabase project, region and plan confirmed in the dashboard:
 - Firebase project and Authorized Domains confirmed:
 
 ## Launch readiness command
@@ -17,8 +17,8 @@ Run with fresh Firebase ID tokens through an approved secret mechanism. Do not p
 
 ```text
 CLOUD_RUN_SERVICE_CONFIGURED=true
-NEON_DATABASE_CONFIGURED=true
-NETLIFY_SITE_CONFIGURED=true
+SUPABASE_DATABASE_CONFIGURED=true
+CLOUD_RUN_SITE_CONFIGURED=true
 FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED=true
 UPTIME_MONITOR_CONFIGURED=true
 BACKUPS_ENABLED_CONFIRMED=true
@@ -51,10 +51,10 @@ SHOP_ADMIN_ID_TOKENS
 
 ## Selected provider confirmations
 
-- [ ] `NETLIFY_SITE_CONFIGURED=true`: Netlify production and preview contexts have frontend public configuration and `REQUIRE_FRONTEND_HOSTED_ENV=true`.
+- [ ] `CLOUD_RUN_SITE_CONFIGURED=true`: the site service runs an image that was built with the seven public values and with `REQUIRE_FRONTEND_HOSTED_ENV=true`, and a tagged revision without traffic gives the second address.
 - [ ] `CLOUD_RUN_SERVICE_CONFIGURED=true`: Cloud Run points at the reviewed image, has the reviewed environment/secrets, and exposes `/api/health`.
-- [ ] `NEON_DATABASE_CONFIGURED=true`: Neon is selected, its pooled TLS connection string is in Cloud Run secrets, and region/plan/pool limits were confirmed.
-- [ ] `FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED=true`: production and preview Netlify hosts are Authorized Domains.
+- [ ] `SUPABASE_DATABASE_CONFIGURED=true`: the Supabase project is in Mumbai, its Data API is off, the session pooler's connection string with `sslmode=require` is in Secret Manager, and the plan and pool limits were confirmed.
+- [ ] `FIREBASE_AUTHORIZED_DOMAINS_CONFIGURED=true`: the site's host and the host of the tagged revision are Authorized Domains.
 - [ ] `UPTIME_MONITOR_CONFIGURED=true`: monitor endpoint and cadence were approved with their expected database/cost effect.
 - [ ] `BACKUPS_ENABLED_CONFIRMED=true`: retention and backup mechanism are documented.
 - [ ] `BACKUP_RESTORE_DRILL_CONFIRMED=true`: a restore drill passed against a disposable target.
@@ -87,24 +87,26 @@ Confirm `DATABASE_URL` uses `sslmode=require`, `verify-ca`, or `verify-full`, th
 - [ ] `GET /api/health` succeeded from production.
 - [ ] The runtime migration-before-listen contract was verified.
 
-### Neon database
+### Supabase database
 
 - Project/database/region:
-- Pooled connection selection and TLS mode:
+- Session pooler selected, and TLS mode:
 - Pool limits:
+- [ ] The Data API is off.
+- [ ] The nightly copy ran, its object is in the bucket, and one copy was restored.
 - [ ] `DATABASE_URL` is a provider secret, not local or committed.
 - [ ] Production migration versions/checksums match `backend/migrations`.
 - [ ] Production row checks passed in the readiness verifier.
 
-### Netlify frontend
+### Cloud Run site
 
-- Site and deploy ID:
-- Production and preview URLs:
+- Service, revision and image digest:
+- Site address and the address of the tagged revision:
 - Build source/commit:
-- DNS target and TLS issuer/expiry:
-- [ ] Hosted build had `REQUIRE_FRONTEND_HOSTED_ENV=true`.
-- [ ] Production and preview `/health` succeeded and report expected API/Firebase config.
-- [ ] Preview URL differs from production and both domains are Firebase Authorized Domains.
+- Custom domain, if any, with its DNS target and TLS issuer/expiry:
+- [ ] The image was built with `REQUIRE_FRONTEND_HOSTED_ENV=true`.
+- [ ] `/health` succeeded at both addresses and reports the expected API and Firebase configuration.
+- [ ] The two addresses differ, and both hosts are Firebase Authorized Domains.
 - [ ] Production domain serves valid HTTPS and every active storefront loads.
 
 ### Identity, observability, shops, and products

@@ -1,7 +1,7 @@
 # Production Operations
 
-How to keep the service running once it is deployed: Netlify for the site,
-Cloud Run for the API, Neon for PostgreSQL. One person can run it.
+How to keep the service running once it is deployed: Cloud Run for the site
+and for the API, Supabase for PostgreSQL, all in Mumbai. One person can run it.
 
 Nothing in this document was checked against a live account. No deployment
 existed when it was written (2026-12-03). A statement about a provider is what
@@ -13,8 +13,8 @@ the configuration in this repository asks for, not what a provider confirmed.
 |---|---|
 | Never, in normal use | The service has no daily task. Shops work in their admin area. |
 | After each deployment | The checks in `docs/deployment-runbook.md`; write the results into a copy of `docs/launch-evidence-template.md`. |
-| Weekly | Look at the Cloud Scheduler job (below) and at the newest database backup. |
-| Every three months | Restore a backup into an empty database and run the retention helper. |
+| Weekly | Look at the two Cloud Scheduler jobs (below) and at the newest database copy in the bucket. |
+| Every three months | Restore a database copy into an empty database and run the retention helper. |
 | When a shop joins | Create it in `/super-admin` (below). |
 
 ## How a shop learns of a new order
@@ -78,6 +78,10 @@ use development sign-in or the development seed data in production.
   `maxScale=1` with request-based billing. The cost is a slow first request
   after an idle time. Do not add a monitor only to keep the instance warm
   without deciding on its cost.
+- **One site instance.** The site keeps its cached shop pages inside the
+  instance. With one instance every visitor sees a shop's change at the same
+  time. A new instance starts with an empty cache and builds each page on its
+  first request.
 - **Rate limits are kept in memory**, per client address: sign-in 10, orders 5,
   inquiries 5, picture uploads 10, order reads 60 and cart changes 120 requests
   per minute. This is correct for one instance only. Before `maxScale` goes
@@ -94,10 +98,15 @@ use development sign-in or the development seed data in production.
   expires.
 - **Database connections.** `DATABASE_MAX_OPEN_CONNS` and
   `DATABASE_MAX_IDLE_CONNS` default to 25, and
-  `DATABASE_CONN_MAX_LIFETIME_MINUTES` sets how long one lives. Keep them below
-  the limit of the Neon plan, with room for a migration and for a restore
-  check. Use Neon's pooled connection string, with TLS required, and keep it
-  only in the Cloud Run secret store.
+  `DATABASE_CONN_MAX_LIFETIME_MINUTES` sets how long one lives. Supabase's
+  shared pooler opens at most 15 connections for one user on the smallest
+  sizes, so the production example sets 5 and leaves room for the nightly copy
+  and for a person with `psql`. Use the session pooler's connection string
+  with `sslmode=require`, and keep it only in Secret Manager.
+- **A quiet database is paused.** Supabase pauses a free project after one
+  week without activity. The timed job reaches the database every 15 minutes.
+  If that job stops for a week, the project can pause; start it again in the
+  Supabase dashboard, then repair the job.
 
 ## Data retention
 
@@ -131,15 +140,26 @@ production.
 
 ## Backups and restore
 
-Turn on daily backups at the database provider, keep them for 14 days or more,
-and turn on point-in-time recovery if the plan has it. Keep the backup
-credentials apart from the credentials the API runs with.
+Supabase's free plan makes no backups. A Cloud Run job makes one copy each
+night with `backend/scripts/backup_to_bucket.sh` and stores it in a Cloud
+Storage bucket as `ecommerce/ecommerce-TIMESTAMP.dump`. The bucket deletes a
+copy after 30 days. The job's account can add a copy and cannot change or
+delete one. The copy holds the `public` schema, which is all of the
+application's data; Supabase's own schemas are left out, because a plain
+PostgreSQL cannot restore them.
 
-To take a copy yourself, give the helper `DATABASE_URL` and a private folder
-outside the repository:
+Each week, look at the newest object in the bucket: its date and its size. A
+run that worked writes a log line with `"event":"postgres_backup_stored"`. A
+run that failed ends with an error and writes no such line.
+
+The job's image carries the PostgreSQL 18 tools. To read or restore one of its
+copies you need `pg_restore` and `psql` of version 18 or newer.
+
+To take a copy yourself, give the helper `DATABASE_URL`, `BACKUP_SCHEMA=public`
+and a private folder outside the repository:
 
 ```bash
-BACKUP_DIR=/path/to/private/backups ./backend/scripts/backup_postgres.sh
+BACKUP_SCHEMA=public BACKUP_DIR=/path/to/private/backups ./backend/scripts/backup_postgres.sh
 ```
 
 To prove that a copy can be restored, restore it into an empty database, never
@@ -180,8 +200,8 @@ down the public ids you deleted.
 `backend/scripts/check_uptime.sh` reads `FRONTEND_HEALTH_URL` and
 `BACKEND_HEALTH_URL`, checks the site's `/health` and the API's `/api/health`,
 and prints one line for each result, with `backend_alert` on a failure. It
-needs `jq`. Decide how often it runs with the cost in mind: every call to the
-API health check wakes the instance and the database.
+needs `jq`. Decide how often it runs with the cost in mind: every call starts
+an instance that was idle.
 
 `backend/scripts/verify_launch_readiness.sh` runs HTTP and database checks
 against the live service. A pass shows only that the values and rows it was
@@ -193,7 +213,7 @@ Follow `docs/incident-checklist.md`.
 
 ## References
 
-- [Netlify Next.js support](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/)
 - [Cloud Run request-based billing](https://cloud.google.com/run/docs/configuring/services/billing-settings)
 - [Cloud Run instance scaling](https://cloud.google.com/run/docs/about-instance-autoscaling)
-- [Neon endpoint and pooled-connection guidance](https://neon.com/docs/manage/endpoints/)
+- [Supabase connection methods and pool sizes](https://supabase.com/docs/guides/database/connecting-to-postgres)
+- [Supabase backups](https://supabase.com/docs/guides/platform/backups)
