@@ -9,6 +9,8 @@ let authenticated = false;
 let userId = 0;
 const push = vi.fn();
 const addItem = vi.fn();
+const updateQuantity = vi.fn();
+let cartItems: { id: string; quantity: number; product: { id: string } }[] = [];
 let pathname = '/green-grocery';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), usePathname: () => pathname }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -21,6 +23,8 @@ vi.mock('@/store', () => {
   }),
   useCartStore: () => ({
     addItem,
+    updateQuantity,
+    items: cartItems,
   }),
   useAuthStore: Object.assign(authState, { getState: authState }),
   };
@@ -54,7 +58,7 @@ const product: Product = {
 };
 
 describe('ProductCard', () => {
-  afterEach(() => { cleanup(); authenticated = false; userId++; pathname = '/green-grocery'; vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); authenticated = false; userId++; pathname = '/green-grocery'; cartItems = []; vi.clearAllMocks(); });
 
   it('reports a failed add after the server responds', async () => {
     let finish!: (value: boolean) => void;
@@ -148,5 +152,30 @@ describe('ProductCard', () => {
 
     const image = screen.getByAltText('Tomatoes') as HTMLImageElement;
     expect(image.getAttribute('src')).toBe('https://res.cloudinary.com/demo/image/upload/product.png');
+  });
+
+  it('shows a quantity stepper in place of Add once the product is in the cart', () => {
+    cartItems = [{ id: 'item-1', quantity: 2, product: { id: product.id } }];
+    render(<ProductCard product={product} />);
+
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.getByLabelText('2 in cart').textContent).toBe('2');
+    fireEvent.click(screen.getByRole('button', { name: 'Increase quantity of Tomatoes' }));
+    expect(updateQuantity).toHaveBeenCalledWith('item-1', 3);
+  });
+
+  it('does not let the stepper pass the stock that is left', () => {
+    cartItems = [{ id: 'item-1', quantity: 10, product: { id: product.id } }];
+    render(<ProductCard product={product} />);
+
+    expect((screen.getByRole('button', { name: 'Increase quantity of Tomatoes' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Decrease quantity of Tomatoes' }));
+    expect(updateQuantity).toHaveBeenCalledWith('item-1', 9);
+  });
+
+  it('links the picture and the name to the product page of the shop', () => {
+    const { container } = render(<ProductCard product={product} />);
+    const hrefs = [...container.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+    expect(hrefs).toEqual(['/green-grocery/product/tomatoes', '/green-grocery/product/tomatoes']);
   });
 });

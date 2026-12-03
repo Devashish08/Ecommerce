@@ -53,5 +53,24 @@
     "title": "पेज नहीं मिला",
     "message": "यह दुकान या पेज मौजूद नहीं है, या अब उपलब्ध नहीं है।",
     "home": "सभी दुकानें देखें"
+  },
+  "Storefront": {
+    "cartBar": {
+      "summary": "{count, plural, one {# चीज़} other {# चीज़ें}} · {total}",
+      "view": "कार्ट देखें"
+    },
+    "product": {
+      "add": "जोड़ें",
+      "soldOut": "खत्म",
+      "addFailed": "कार्ट में नहीं जुड़ा",
+      "decrease": "{name} की मात्रा घटाएँ",
+      "increase": "{name} की मात्रा बढ़ाएँ",
+      "inCart": "कार्ट में {count}",
+      "off": "{percent}% छूट"
+    },
+    "search": {
+      "label": "सामान खोजें",
+      "placeholder": "सामान खोजें..."
+    }
   }
 }

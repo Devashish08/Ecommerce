@@ -16,7 +16,6 @@ export const ShopContext = createContext<ShopData | null>(null);
 // server. Outside the storefront (account pages) it is the shop last visited.
 export function useShop(): ShopData {
   const provided = useContext(ShopContext);
-  const currentShop = useShopStore((state) => state.currentShop);
-  const categories = useShopStore((state) => state.categories);
+  const { currentShop, categories } = useShopStore();
   return provided ?? { currentShop, categories };
 }

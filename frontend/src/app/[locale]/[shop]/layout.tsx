@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ShopHeader } from '@/components/shop/ShopHeader';
 import { ShopFooter } from '@/components/shop/ShopFooter';
+import { CartBar } from '@/components/shop/CartBar';
 import { ShopProvider } from '@/components/shop/ShopProvider';
 import { fetchCategories, fetchShop } from '@/lib/serverApi';
 
@@ -67,6 +68,7 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
           {children}
         </main>
         <ShopFooter />
+        <CartBar shopSlug={shopSlug} />
       </div>
     </ShopProvider>
   );

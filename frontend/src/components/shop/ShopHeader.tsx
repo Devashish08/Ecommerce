@@ -3,14 +3,18 @@
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Search, ShoppingCart, Menu, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SafeImage } from '@/components/common/SafeImage';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useCartItemCount, useAuthStore } from '@/store';
 import { useShop } from '@/components/shop/ShopContext';
+import { safeImageUrl } from '@/lib/utils';
 
 export function ShopHeader() {
+  const t = useTranslations('Storefront.search');
   const router = useRouter();
   const pathname = usePathname();
   const { shop } = useParams<{ shop: string }>();
@@ -21,6 +25,7 @@ export function ShopHeader() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const shopSlug = shop || currentShop?.slug || '';
+  const logoUrl = safeImageUrl(currentShop?.settings?.logo_url, '');
   const loginHref = `/auth/login?redirect=${encodeURIComponent(pathname || `/${shopSlug}`)}`;
 
   const handleSearch = (e: React.FormEvent) => {
@@ -34,29 +39,35 @@ export function ShopHeader() {
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container mx-auto px-4">
         {/* Top bar */}
-        <div className="flex h-16 items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 md:h-16 md:flex-nowrap md:py-0">
           {/* Logo/Shop Name */}
-          <Link href={`/${shopSlug}`} className="flex items-center gap-2">
-            <span className="text-xl font-bold">{currentShop?.name || 'Shop'}</span>
+          <Link href={`/${shopSlug}`} className="flex min-h-11 min-w-0 flex-1 basis-0 items-center gap-2 md:flex-none">
+            {logoUrl ? (
+              <span className="block h-9 w-9 shrink-0 overflow-hidden rounded-md border bg-card">
+                <SafeImage src={logoUrl} alt="" eager />
+              </span>
+            ) : null}
+            <span className="truncate text-lg font-bold md:text-xl">{currentShop?.name || 'Shop'}</span>
           </Link>
 
-          {/* Search - Desktop */}
-          <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-md">
+          {/* Search: a row of its own on a phone, between name and actions on a wide screen */}
+          <form onSubmit={handleSearch} className="order-last w-full md:order-none md:max-w-md md:flex-1">
             <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input
                 type="search"
-                aria-label="Search products"
-                placeholder="Search products..."
+                enterKeyHint="search"
+                aria-label={t('label')}
+                placeholder={t('placeholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
+                className="rounded-full bg-muted/60 pl-10"
               />
             </div>
           </form>
 
           {/* Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 md:gap-2">
             {/* Cart */}
             <Button asChild variant="ghost" size="icon" className="relative">
               <Link href={`/${shopSlug}/cart`} aria-label="Cart">
@@ -94,24 +105,9 @@ export function ShopHeader() {
               <SheetContent side="right" className="w-[300px] sm:w-[400px]">
                 <SheetTitle className="sr-only">Shop menu</SheetTitle>
                 <SheetDescription className="sr-only">
-                  Search products, browse categories, and open account links.
+                  Browse categories and open account links.
                 </SheetDescription>
                 <nav className="flex flex-col gap-4 mt-8">
-                  {/* Mobile Search */}
-                  <form onSubmit={handleSearch}>
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        type="search"
-                        aria-label="Search products"
-                        placeholder="Search products..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-10"
-                      />
-                    </div>
-                  </form>
-
                   {/* Categories */}
                   <div className="border-t pt-4">
                     <h3 className="font-semibold mb-2">Categories</h3>
