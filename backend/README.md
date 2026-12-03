@@ -110,14 +110,14 @@ See [Gin's proxy documentation](https://gin-gonic.com/en/docs/server-config/trus
   proxy or Workers before enabling trust.
   [Header rules](https://developers.cloudflare.com/fundamentals/reference/http-headers/),
   [IP ranges](https://www.cloudflare.com/ips/).
-- **Cloud Run:** leave both empty until the chosen ingress path is verified.
-  This is safe against forged headers but groups rate limits by proxy peer,
-  so it is not yet a per-customer deployment configuration. We have not
-  established stable immediate-peer CIDRs for this app. Do not guess Google
-  CIDRs or trust `/0`. If using an external load balancer, restrict ingress to
-  that path and validate its complete forwarding chain before configuring
-  trust. This remains a hosting decision and deployment verification step.
-  [Cloud Run ingress controls](https://docs.cloud.google.com/run/docs/securing/ingress).
+- **Site in front of the API in one container (Render):** every API request
+  comes from the site on `127.0.0.1`. The root `Dockerfile` sets
+  `TRUSTED_PROXIES=127.0.0.1/32`, so the API reads the visitor's address from a
+  header, and `render.yaml` sets `TRUSTED_PLATFORM=CF-Connecting-IP`. Render's
+  pages do not document which header carries the visitor's address, so this
+  is not confirmed. The first deployment must check the `client_ip` field of the
+  API log from two networks. If it shows `127.0.0.1` for both, all visitors
+  share each rate limit. Do not trust `/0` or guess provider CIDRs.
 
 ## API base
 - `http://localhost:${PORT}/api`
@@ -241,7 +241,8 @@ constants `maxPendingGuestOrdersPerPhone` and `guestOrderExpiryHours` in
   idempotent replay is never refused. Signed-in users are not limited.
 - **Expiry.** A guest order that is still `pending` and unpaid 24 hours after it
   was placed is cancelled and its stock returns. There is no timer in the
-  service, because Cloud Run may run no instance. An external scheduler calls
+  service, because the free Render service sleeps without requests and can
+  restart at any time. A scheduler (Supabase Cron) calls
   `POST /api/internal/jobs/expire-guest-orders` with the header `X-Jobs-Token`
   set to the value of `JOBS_TOKEN`. Without `JOBS_TOKEN` the route answers 404;
   a missing or wrong token answers 401. In production a `JOBS_TOKEN` shorter than
@@ -382,5 +383,5 @@ of the database session or browser timezone.
 ## Guest orders access
 - Guest order creation returns `guest_access_token`.
 - To view/cancel a guest order later, send `X-Guest-Order-Token: <guest_access_token>` (or `?guest_token=...`).
-- Alternatively, login with Firebase Phone OTP using the same phone number.
+- Alternatively, where phone sign-in is turned on (it needs Firebase's paid plan; the site hides it otherwise), login with Firebase Phone OTP using the same phone number.
 - If you view/cancel a guest order while logged in (same phone), the order is attached to your account for future `/api/orders` history.

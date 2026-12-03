@@ -99,8 +99,26 @@ Firebase asks for a fixed version itself.
 
 ## Deployment
 
-The site runs on Cloud Run from the image that `Dockerfile` builds. The seven
-values of `.env.production.example` are build arguments of that image, because
-Next.js compiles them into the pages; the build stops when one is missing. The
-steps, a trial build on a laptop, and the checks for the first deployment are
+The site runs on Render, in one container with the API, from the image that
+the root `Dockerfile` builds. `render.yaml` describes the service. The six
+`NEXT_PUBLIC_FIREBASE_*` values and `NEXT_PUBLIC_PHONE_SIGN_IN_ENABLED` of
+`.env.production.example` are build arguments of that image, because Next.js
+compiles them into the pages. The build stops when one of the six Firebase
+values is missing or is a placeholder.
+
+These values decide how the site reaches the API:
+
+- `API_PROXY_TARGET` (build time) is the origin of an API that the site passes
+  `/api` to, for example `http://127.0.0.1:8081`. It has no path. The root
+  `Dockerfile` sets it. When it is set, `NEXT_PUBLIC_API_URL` must be `/api`, so
+  the browser calls the site's own address. When it is empty, no request is
+  passed on and `NEXT_PUBLIC_API_URL` must be the full `https://<api-domain>/api`.
+- `API_INTERNAL_URL` (run time) is the address that server-rendered pages use to
+  call the API, `http://127.0.0.1:8081/api` in the image. Without it, the
+  server uses `NEXT_PUBLIC_API_URL`.
+- `NEXT_PUBLIC_PHONE_SIGN_IN_ENABLED` (build time) shows the phone sign-in form
+  only when it is `true`. Phone sign-in sends an SMS, which needs Firebase's
+  paid plan. Otherwise the site offers Google sign-in alone.
+
+The steps, a trial build on a laptop, and the checks for the first deployment are
 in [`../docs/deployment-runbook.md`](../docs/deployment-runbook.md).

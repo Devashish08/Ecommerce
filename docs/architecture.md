@@ -10,15 +10,22 @@ shop's own UPI address. There is no payment gateway.
 
 | Part | Technology | Hosted on |
 |---|---|---|
-| Storefront, account pages and admin UI (`frontend/`) | Next.js App Router, React, Tailwind, next-intl | Cloud Run, one small instance, scale to zero |
-| API (`backend/`) | Go, Gin, `database/sql` with pgx, embedded SQL migrations | Cloud Run, one small instance, scale to zero |
+| Storefront, account pages and admin UI (`frontend/`) | Next.js App Router, React, Tailwind, next-intl | Render, one free web service; the site and the API run in one container |
+| API (`backend/`) | Go, Gin, `database/sql` with pgx, embedded SQL migrations | The same Render service and container as the site |
 | Database | PostgreSQL | Supabase, used only as a database |
 | Sign-in | Firebase Authentication (ID tokens checked by the API) | Firebase |
 | Product and category pictures | Cloudinary (signed upload through the API) | Cloudinary |
-| Timed jobs | Cloud Scheduler calls an API endpoint | Google Cloud |
+| Timed jobs | Supabase Cron calls an API endpoint (`deploy/supabase-timed-call.sql`) | Supabase |
+| Nightly database copy | A scheduled GitHub Actions workflow (`deploy/nightly-copy.workflow.yml`), stored as a workflow artifact | A private GitHub repository |
 
-The browser talks to the API directly over HTTPS with CORS. The Next.js server
-also calls the public API when it renders storefront pages.
+The root `Dockerfile` builds the one image, `render.yaml` describes the Render
+service, and `deploy/start.mjs` starts the API beside the site.
+
+The browser calls `/api` on the site's own address, and the site passes that
+request to the API in the same container. Server-rendered pages call the API on
+`127.0.0.1` (`API_INTERNAL_URL`). A deployment with a separate API address
+instead sets the full API address as `NEXT_PUBLIC_API_URL`, and the browser
+talks to the API directly over HTTPS with CORS.
 
 ## Backend
 
@@ -50,9 +57,9 @@ backend/
   routes take it from the signed-in user's `shop_users` row
   (`RequireShopAdmin`), never from the request, and every admin statement
   filters by that shop id.
-- **No background work in the process.** Cloud Run may stop the instance
-  between requests, so anything timed is an endpoint that a scheduler calls
-  (`POST /api/internal/jobs/...`, guarded by `JOBS_TOKEN`).
+- **No background work in the process.** The free service sleeps without
+  requests and can restart at any time, so anything timed is an endpoint that
+  a scheduler calls (`POST /api/internal/jobs/...`, guarded by `JOBS_TOKEN`).
 
 ### Roles
 
@@ -108,7 +115,7 @@ keys are the only ones the storefront receives.
 ### Limits and logs
 
 Rate limits are per client address and kept in memory, which is correct for
-one instance (`maxScale: 1`). Each request has an id, a structured log line
+one instance, and a restart or a sleep empties them. Each request has an id, a structured log line
 and, for admin and system changes, an `audit_logs` row.
 
 ## Frontend

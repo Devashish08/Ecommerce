@@ -12,8 +12,9 @@ something does not work.
 3. Read the newest API log lines for HTTP 5xx answers and for database,
    Firebase or upload errors. Each line has a request id, which joins the
    lines of one request.
-4. Before you change anything, note the current revision of both Cloud Run
-   services, `ecommerce-web` and `ecommerce-api`. You need them to go back.
+4. Before you change anything, note the current deploy of the service
+   `ecommerce-shops` (its commit) in the Render dashboard. You need it to go
+   back.
 
 Never copy a guest's order token, a Firebase token or a full customer address
 into notes or a chat.
@@ -22,14 +23,14 @@ into notes or a chat.
 
 | What the report says | Look at first |
 |---|---|
-| The site does not open | The newest revision of `ecommerce-web` and its log; `/health` |
-| Pages open, but no products, or every action fails | `/api/health`; the newest revision of `ecommerce-api` and its log; the database |
-| Nothing works after a week or more without any visitor | Supabase paused the project; start it in the Supabase dashboard, then look at the Cloud Scheduler jobs |
-| The first page after a quiet time is slow | Expected: the site and the API each start an instance on the first request |
+| The site does not open | The state of the service in the Render dashboard: sleeping, suspended because the free hours ended, or a failed deploy; its log; `/health` |
+| Pages open, but no products, or every action fails | `/api/health`; the log of the service; the database |
+| Nothing works after a week or more without any visitor | Supabase paused the project; start it in the Supabase dashboard, then look at the timed call (`deploy/supabase-timed-call.sql` has the queries for its last calls) |
+| The first page after a quiet time is slow | Expected: the free service sleeps without requests, and the first request takes about one minute |
 | Sign-in fails for everybody | Firebase Authorized Domains; `CORS_ALLOW_ORIGINS`; Firebase status |
 | An order cannot be placed | The answer's error code. `SHOP_ORDERS_PAUSED`: the shop stopped orders. A stock or cart code: the cart changed, the customer reviews it. HTTP 429: a rate limit (see "Client address" in `production-operations.md`) |
 | A customer says "the shop did not see my order" | The shop had its admin area closed. The order is in its list, but the message and the sound come only while that page is open |
-| Stock does not come back for orders nobody confirmed | The Cloud Scheduler job and its last answer (`production-operations.md`, "The timed job") |
+| Stock does not come back for orders nobody confirmed | The Supabase Cron job and its last answers; the queries are in `deploy/supabase-timed-call.sql` (`production-operations.md`, "The timed job") |
 | A picture upload fails | Cloudinary credentials and status. Products keep the pictures they have |
 | A shop's change does not show on its storefront | Wait 60 seconds: storefront pages are cached that long |
 
@@ -37,12 +38,10 @@ into notes or a chat.
 
 - A shop with wrong stock, wrong prices or a problem with its orders can stop
   new orders itself: **Admin → Settings → Pause new orders**.
-- Fault in the site only: send traffic to the previous revision of
-  `ecommerce-web`.
-- Fault in the API only: send traffic to the previous revision of
-  `ecommerce-api`,
-  unless the new revision applied a database migration that the old one cannot
-  work with. Check that first.
+- Fault after a deploy: deploy the earlier commit again from the Render
+  dashboard, unless the newer one applied a database migration that the older
+  code cannot work with. Check that first. Site and API are one service, so
+  they go back together.
 - Wrong or lost data: stop writes and follow "Backups and restore" in
   `docs/production-operations.md`. Restore into a new database, never over the
   live one.
@@ -62,6 +61,6 @@ into notes or a chat.
 
 - Write down the cause, what you did, and which shops and orders it touched.
   Tell those shops.
-- Look at the newest database copy in the bucket.
+- Look at the newest run of the nightly copy workflow and its artifact.
 - Undo each temporary change of configuration.
 - If it can happen again, add a test or a line to this checklist.
