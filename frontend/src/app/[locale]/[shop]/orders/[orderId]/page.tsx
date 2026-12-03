@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect, use } from 'react';
+import { useState, useEffect, useRef, use } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { orderApi } from '@/lib/api';
 import { useAuthStore } from '@/store';
 import { formatPrice, formatDateTime } from '@/lib/utils';
-import { getOrderStatusSteps } from '@/lib/orderStatus';
+import { getOrderStatusSteps, isEndedOrderStatus } from '@/lib/orderStatus';
 import { OrderStatusBadge } from '@/components/order/OrderStatusBadge';
 import { CancelReason } from '@/components/order/CancelReason';
 import { PaymentMethodLabel } from '@/components/order/PaymentMethodLabel';
@@ -39,6 +39,8 @@ import type { Order } from '@/types';
 interface OrderConfirmationPageProps {
   params: Promise<{ shop: string; orderId: string }>;
 }
+
+const ORDER_REFRESH_MS = 30_000;
 
 export default function OrderConfirmationPage({ params }: OrderConfirmationPageProps) {
   const { shop: shopSlug, orderId } = use(params);
@@ -76,6 +78,33 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
     }
   }, [orderId, authLoading]);
 
+  // While the order can still change, read it again from time to time, so that the
+  // customer sees a new status without a reload. A hidden tab does not ask.
+  const hasOrder = order !== null;
+  const orderEnded = order ? isEndedOrderStatus(order.status) : false;
+  // Counts the changes this page made itself; an answer that was asked for before such a change is old.
+  const ownChanges = useRef(0);
+  useEffect(() => {
+    if (!hasOrder || orderEnded) return;
+    const refresh = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const changesAtStart = ownChanges.current;
+      try {
+        const response = await orderApi.getOrder(orderId);
+        if (response.success && response.data && changesAtStart === ownChanges.current) setOrder(response.data);
+      } catch {
+        // The order on the screen stays; the next read tries again.
+      }
+    };
+    const timer = window.setInterval(() => void refresh(), ORDER_REFRESH_MS);
+    const onVisible = () => void refresh();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [orderId, hasOrder, orderEnded]);
+
   const handleCancelOrder = async () => {
     if (!order) return;
 
@@ -86,6 +115,7 @@ export default function OrderConfirmationPage({ params }: OrderConfirmationPageP
     try {
       const response = await orderApi.cancelOrder(order.id);
       if (response.success && response.data) {
+        ownChanges.current += 1;
         const updatedOrder = response.data;
         setOrder((currentOrder) => currentOrder
           ? { ...currentOrder, ...updatedOrder, status: updatedOrder.status }

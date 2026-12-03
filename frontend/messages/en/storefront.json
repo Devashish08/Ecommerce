@@ -286,7 +286,7 @@
       "back": "Back to Orders",
       "orderNumber": "Order #{number}",
       "trackOrder": "Track Order",
-      "trackDescription": "Current order status. Refresh this page for updates.",
+      "trackDescription": "Current order status. This page checks for a new status by itself.",
       "currentStatus": "Current status",
       "items": "Order Items",
       "quantityLine": "Qty: {quantity} x {price}",

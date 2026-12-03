@@ -40,6 +40,11 @@ export function isKnownOrderStatus(status: string): status is OrderStatus {
   return (ORDER_STATUSES as readonly string[]).includes(status);
 }
 
+// An ended order does not change any more. A status this build does not know counts as not ended.
+export function isEndedOrderStatus(status: string): boolean {
+  return status === 'delivered' || status === 'cancelled' || status === 'not_collected';
+}
+
 export function isCancellableOrderStatus(status: OrderStatus): boolean {
   return status === 'pending' || status === 'confirmed' || status === 'processing';
 }

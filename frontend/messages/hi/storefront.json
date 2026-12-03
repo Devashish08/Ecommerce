@@ -286,7 +286,7 @@
       "back": "ऑर्डर पर वापस जाएँ",
       "orderNumber": "ऑर्डर #{number}",
       "trackOrder": "ऑर्डर की स्थिति",
-      "trackDescription": "ऑर्डर की अभी की स्थिति। नई जानकारी के लिए यह पेज रीफ्रेश करें।",
+      "trackDescription": "ऑर्डर की अभी की स्थिति। यह पेज नई स्थिति अपने आप देख लेता है।",
       "currentStatus": "अभी की स्थिति",
       "items": "ऑर्डर का सामान",
       "quantityLine": "मात्रा: {quantity} x {price}",

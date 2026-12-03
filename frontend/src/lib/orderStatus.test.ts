@@ -4,6 +4,7 @@ import {
   canMarkNotCollected,
   getOrderStatusSteps,
   isCancellableOrderStatus,
+  isEndedOrderStatus,
   nextOrderStatus,
   ORDER_FLOW,
   ORDER_STATUS_TONE,
@@ -75,5 +76,13 @@ describe('not collected', () => {
     expect(en.OrderStatus.label.not_collected).toBe('Not collected');
     expect(en.OrderStatus.heading.not_collected).toBe('Order not collected');
     expect(en.OrderStatus.action.not_collected).toBeTruthy();
+  });
+});
+
+describe('isEndedOrderStatus', () => {
+  it('is true only for the statuses that no step follows', () => {
+    const ended = ORDER_STATUSES.filter((status) => isEndedOrderStatus(status));
+    expect([...ended].sort()).toEqual(['cancelled', 'delivered', 'not_collected']);
+    expect(isEndedOrderStatus('a_status_of_a_newer_server')).toBe(false);
   });
 });
