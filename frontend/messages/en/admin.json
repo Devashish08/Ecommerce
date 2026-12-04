@@ -246,7 +246,9 @@
     "categories": "Categories",
     "customers": "Customers",
     "inquiries": "Inquiries",
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "ownerView": "You work in {shop} as the platform owner. Each change is recorded under your name.",
+    "ownerViewClose": "Back to platform"
   },
   "AdminOrders": {
     "title": "Orders",

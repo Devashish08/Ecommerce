@@ -13,6 +13,7 @@ vi.mock('@/lib/api', () => ({
 
 import { userApi } from '@/lib/api';
 import { logOut as firebaseLogout, onAuthChange } from '@/lib/firebase';
+import { closeOwnerShopView, openOwnerShopView, ownerShopView } from '@/lib/ownerShopView';
 import { useAuthStore } from './authStore';
 
 const emptyAuthState = {
@@ -227,5 +228,27 @@ describe('auth store', () => {
     expect(firebaseLogout).toHaveBeenCalled();
     expect(useAuthStore.getState().user).toBeNull();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+
+  it('closes the shop of the platform owner on logout, so the next account in this tab starts without it', async () => {
+    vi.mocked(firebaseLogout).mockResolvedValue(undefined);
+    openOwnerShopView({ id: '10000000-0000-0000-0000-0000000000bb', name: 'Main Shop', slug: 'main' });
+
+    await useAuthStore.getState().logout();
+
+    expect(ownerShopView()).toBeNull();
+  });
+
+  it('keeps the shop of the platform owner open when the sign-out fails', async () => {
+    vi.mocked(firebaseLogout).mockRejectedValue(new Error('offline'));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const shop = { id: '10000000-0000-0000-0000-0000000000bb', name: 'Main Shop', slug: 'main' };
+    openOwnerShopView(shop);
+
+    await useAuthStore.getState().logout();
+
+    expect(ownerShopView()).toEqual(shop);
+    closeOwnerShopView();
+    logged.mockRestore();
   });
 });

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AdminLayout from './layout';
 import { adminApi } from '@/lib/api';
+import { closeOwnerShopView, openOwnerShopView, ownerShopView } from '@/lib/ownerShopView';
 import { useAuthStore } from '@/store';
 import type { User } from '@/types';
 
@@ -52,6 +53,7 @@ describe('admin layout auth gate', () => {
   afterEach(() => {
     push.mockClear();
     replace.mockClear();
+    closeOwnerShopView();
     useAuthStore.setState({
       user: null,
       firebaseUser: null,
@@ -136,6 +138,78 @@ describe('admin layout auth gate', () => {
     );
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/super-admin'));
+    expect(screen.queryByText('Admin dashboard content')).toBeNull();
+  });
+
+  it('lets a super admin work in the shop opened from the platform workspace, and says so', async () => {
+    openOwnerShopView({ id: '10000000-0000-0000-0000-0000000000bb', slug: 'second', name: 'Second Shop' });
+    useAuthStore.setState({
+      user: superAdminUser,
+      firebaseUser: { uid: 'firebase-1' } as never,
+      adminShops: [],
+      isAuthenticated: true,
+      isLoading: false,
+      error: null,
+    });
+
+    render(
+      <AdminLayout>
+        <div>Admin dashboard content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getByText('Admin dashboard content')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('You work in Second Shop as the platform owner. Each change is recorded under your name.');
+    expect(screen.getByRole('link', { name: 'View shop' }).getAttribute('href')).toBe('/second');
+    expect(replace).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to platform' }));
+
+    expect(ownerShopView()).toBeNull();
+    expect(push).toHaveBeenCalledWith('/super-admin');
+    await waitFor(() => expect(screen.queryByText('Admin dashboard content')).toBeNull());
+  });
+
+  it('shows a shop admin the assigned shop, whatever shop this tab had open before', () => {
+    openOwnerShopView({ id: '10000000-0000-0000-0000-0000000000bb', slug: 'second', name: 'Second Shop' });
+    useAuthStore.setState({
+      user: adminUser,
+      firebaseUser: { uid: 'firebase-1' } as never,
+      adminShops: [{ id: 'shop-1', slug: 'main', name: 'Main Shop' }],
+      isAuthenticated: true,
+      isLoading: false,
+      error: null,
+    });
+
+    render(
+      <AdminLayout>
+        <div>Admin dashboard content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getByRole('link', { name: 'View shop' }).getAttribute('href')).toBe('/main');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText('Second Shop')).toBeNull();
+  });
+
+  it('does not open the admin area for a customer in a tab that had a shop open', () => {
+    openOwnerShopView({ id: '10000000-0000-0000-0000-0000000000bb', slug: 'second', name: 'Second Shop' });
+    useAuthStore.setState({
+      user: customerUser,
+      firebaseUser: { uid: 'firebase-1' } as never,
+      adminShops: [],
+      isAuthenticated: true,
+      isLoading: false,
+      error: null,
+    });
+
+    render(
+      <AdminLayout>
+        <div>Admin dashboard content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getByText("You don't have permission to access the admin panel.")).toBeTruthy();
     expect(screen.queryByText('Admin dashboard content')).toBeNull();
   });
 

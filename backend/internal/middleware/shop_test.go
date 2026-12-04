@@ -17,9 +17,12 @@ import (
 func TestRequireShopAdmin(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
+	const otherShopID = "10000000-0000-0000-0000-00000000000a"
+
 	tests := []struct {
 		name      string
 		user      auth.User
+		header    string
 		setupMock func(sqlmock.Sqlmock)
 		want      int
 		wantShop  string
@@ -76,6 +79,73 @@ func TestRequireShopAdmin(t *testing.T) {
 			want:     http.StatusNoContent,
 			wantShop: "shop-1",
 		},
+		{
+			name:   "shop admin who names another shop gets the assigned shop",
+			user:   auth.User{ID: "user-1", Role: "shop_admin"},
+			header: otherShopID,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery("SELECT su.shop_id::text").
+					WithArgs("user-1").
+					WillReturnRows(sqlmock.NewRows([]string{"shop_id", "is_active"}).AddRow("shop-1", true))
+			},
+			want:     http.StatusNoContent,
+			wantShop: "shop-1",
+		},
+		{
+			name:   "customer who names a shop",
+			user:   auth.User{ID: "user-1", Role: "customer"},
+			header: otherShopID,
+			want:   http.StatusForbidden,
+		},
+		{
+			name:     "platform owner without a shop",
+			user:     auth.User{ID: "owner-1", Role: "super_admin"},
+			want:     http.StatusForbidden,
+			wantCode: "SHOP_NOT_SELECTED",
+		},
+		{
+			name:     "platform owner with a value that is not a shop id",
+			user:     auth.User{ID: "owner-1", Role: "super_admin"},
+			header:   "shop-1' OR '1'='1",
+			want:     http.StatusBadRequest,
+			wantCode: "VALIDATION_ERROR",
+		},
+		{
+			name:   "platform owner names an unknown shop",
+			user:   auth.User{ID: "owner-1", Role: "super_admin"},
+			header: otherShopID,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery("FROM shops\\s+WHERE id = \\$1").
+					WithArgs(otherShopID).
+					WillReturnError(sql.ErrNoRows)
+			},
+			want:     http.StatusNotFound,
+			wantCode: "NOT_FOUND",
+		},
+		{
+			name:   "platform owner names an inactive shop",
+			user:   auth.User{ID: "owner-1", Role: "super_admin"},
+			header: otherShopID,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery("FROM shops\\s+WHERE id = \\$1").
+					WithArgs(otherShopID).
+					WillReturnRows(sqlmock.NewRows([]string{"id", "is_active"}).AddRow(otherShopID, false))
+			},
+			want:     http.StatusForbidden,
+			wantCode: "SHOP_INACTIVE",
+		},
+		{
+			name:   "platform owner names an active shop",
+			user:   auth.User{ID: "owner-1", Role: "super_admin"},
+			header: " " + strings.ToUpper(otherShopID) + " ",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery("FROM shops\\s+WHERE id = \\$1").
+					WithArgs(otherShopID).
+					WillReturnRows(sqlmock.NewRows([]string{"id", "is_active"}).AddRow(otherShopID, true))
+			},
+			want:     http.StatusNoContent,
+			wantShop: otherShopID,
+		},
 	}
 
 	for _, tt := range tests {
@@ -103,6 +173,9 @@ func TestRequireShopAdmin(t *testing.T) {
 			})
 
 			req := httptest.NewRequest(http.MethodGet, "/admin", nil)
+			if tt.header != "" {
+				req.Header.Set(AdminShopHeader, tt.header)
+			}
 			res := httptest.NewRecorder()
 
 			router.ServeHTTP(res, req)

@@ -41,8 +41,8 @@ English has no prefix; Hindi and Kannada use `/hi/...` and `/kn/...`.
 | `/<shop>/orders`, `/<shop>/orders/<id>` | a customer's orders in this shop |
 | `/<shop>/contact`, `/<shop>/policies/<terms\|privacy\|refund>` | contact with a message form, and policies |
 | `/account/...`, `/auth/login`, `/auth/register` | customer account and sign-in |
-| `/admin/...` | shop administration |
-| `/super-admin/...` | shops and their administrators |
+| `/admin/...` | shop administration; the platform owner works here in a shop opened from `/super-admin` |
+| `/super-admin/...` | shops and their administrators, and the way into the admin area of each shop |
 | `/manifests/<shop>.webmanifest` | lets a phone install a shop as an app |
 
 ## Rules of this code base

@@ -52,3 +52,47 @@ test('a platform owner cannot be made a shopkeeper', async ({ browser }) => {
   await expect(owner.getByRole('main')).toContainText('Super admins use the platform workspace and cannot be assigned to a shop.');
   await expect(owner.getByRole('button', { name: 'Assign as shop admin' })).toBeDisabled();
 });
+
+test('the platform owner works in the admin area of one shop, then of another', async ({ browser }) => {
+  const name = `Owner Pear ${unique()}`;
+  const owner = await pageOf(browser, users.superAdmin);
+  const banner = owner.getByRole('status').filter({ hasText: 'platform owner' });
+
+  await owner.goto('/super-admin');
+  await owner.getByRole('button', { name: 'Open admin area of Green Grocery' }).click();
+  await expect(owner.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await expect(banner).toContainText('You work in Green Grocery as the platform owner.');
+
+  // A full page load keeps the shop open.
+  await owner.goto('/admin/products/new');
+  await expect(banner).toContainText('Green Grocery');
+  await owner.getByRole('textbox', { name: 'Name' }).fill(name);
+  await owner.getByRole('spinbutton', { name: 'Price *' }).fill('80');
+  await owner.getByRole('spinbutton', { name: 'Stock *' }).fill('4');
+  await owner.getByRole('button', { name: 'Create Product' }).click();
+  await owner.waitForURL(/\/admin\/products$/);
+  await expect(owner.getByRole('row').filter({ hasText: name })).toBeVisible();
+
+  // The product belongs to that shop only.
+  const grocer = await pageOf(browser, users.groceryAdmin);
+  await grocer.goto('/admin/products');
+  await expect(grocer.getByRole('row').filter({ hasText: name })).toBeVisible();
+  const stationer = await pageOf(browser, users.stationeryAdmin);
+  await stationer.goto('/admin/products');
+  await expect(stationer.getByRole('row').filter({ hasText: 'A5 Ruled Notebook' })).toBeVisible();
+  await expect(stationer.getByRole('main')).not.toContainText(name);
+
+  await owner.getByRole('button', { name: 'Back to platform' }).click();
+  await expect(owner.getByRole('heading', { name: 'Platform management' })).toBeVisible();
+  await owner.getByRole('button', { name: 'Open admin area of Paper Trail Stationery' }).click();
+  await expect(banner).toContainText('You work in Paper Trail Stationery as the platform owner.');
+  await owner.goto('/admin/products');
+  await expect(owner.getByRole('row').filter({ hasText: 'A5 Ruled Notebook' })).toBeVisible();
+  await expect(owner.getByRole('main')).not.toContainText(name);
+
+  // Without an open shop the admin area sends the owner back to the platform page.
+  await owner.getByRole('button', { name: 'Back to platform' }).click();
+  await expect(owner.getByRole('heading', { name: 'Platform management' })).toBeVisible();
+  await owner.goto('/admin');
+  await expect(owner).toHaveURL(/\/super-admin$/);
+});

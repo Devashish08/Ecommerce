@@ -1,4 +1,4 @@
-export { useAuthStore } from './authStore';
+export { useAuthStore, useAdminShop, useOwnerShopView } from './authStore';
 export {
   useCartStore,
   useCartItemCount,

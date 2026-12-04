@@ -1,4 +1,5 @@
 import { getIdToken } from './firebase';
+import { ownerShopView } from './ownerShopView';
 import type {
   ApiResponse, Shop, ShopDirectoryItem, Category, Product, Cart, Order, User, Address, AddressInput, AdminCustomer,
   WishlistItem, Inquiry, PaginatedResponse, CreateOrderInput,
@@ -37,6 +38,13 @@ function isGuestOrderAccessRequest(endpoint: string, method: HttpMethod): boolea
     (method === 'GET' && new RegExp(`^/orders/${orderPath}$`, 'i').test(endpoint)) ||
     (method === 'POST' && new RegExp(`^/orders/${orderPath}/cancel$`, 'i').test(endpoint))
   );
+}
+
+// The platform owner works in the admin area of the shop that this header
+// names. The API ignores the header for every other account.
+function ownerShopHeader(endpoint: string): Record<string, string> {
+  const shop = endpoint.startsWith('/admin/') ? ownerShopView() : null;
+  return shop ? { 'X-Admin-Shop-Id': shop.id } : {};
 }
 
 /**
@@ -133,6 +141,7 @@ class ApiClient {
 
     const requestHeaders: Record<string, string> = {
       'Content-Type': 'application/json',
+      ...ownerShopHeader(endpoint),
       ...headers,
     };
 
@@ -264,7 +273,7 @@ class ApiClient {
     formData.append(fieldName, file);
 
     try {
-      const headers: Record<string, string> = {};
+      const headers: Record<string, string> = ownerShopHeader(endpoint);
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }

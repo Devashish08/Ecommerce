@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { usePathname, useRouter } from '@/i18n/navigation';
-import { ExternalLink, LogOut, User } from 'lucide-react';
-import { useAuthStore } from '@/store';
+import { ArrowLeft, ExternalLink, LogOut, User } from 'lucide-react';
+import { useAuthStore, useOwnerShopView } from '@/store';
+import { closeOwnerShopView } from '@/lib/ownerShopView';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { AdminBottomNav } from '@/components/admin/AdminBottomNav';
 import { playNewOrderSound } from '@/components/admin/newOrderSound';
@@ -37,13 +38,15 @@ export function AdminFrame({
   const [retryMessage, setRetryMessage] = useState<string | null>(null);
   const { user, firebaseUser, adminShops, isLoading, isAuthenticated, error, errorCode, logout, syncUser } = useAuthStore();
 
-  const isAdmin = user?.role === 'shop_admin';
+  // A platform owner works here only in a shop opened from the platform page.
+  const ownerShop = useOwnerShopView();
+  const isAdmin = user?.role === 'shop_admin' || Boolean(ownerShop);
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated && user?.role === 'super_admin') {
+    if (!isLoading && isAuthenticated && user?.role === 'super_admin' && !ownerShop) {
       router.replace('/super-admin');
     }
-  }, [isAuthenticated, isLoading, router, user?.role]);
+  }, [isAuthenticated, isLoading, ownerShop, router, user?.role]);
 
   // Show loading state
   if (isLoading) {
@@ -124,7 +127,7 @@ export function AdminFrame({
     );
   }
 
-  if (user.role === 'super_admin') {
+  if (user.role === 'super_admin' && !ownerShop) {
     return <Skeleton className="m-6 h-10 w-48" />;
   }
 
@@ -193,7 +196,8 @@ export function AdminFrame({
 
   return (
     <AdminShell
-      shop={adminShops[0]}
+      shop={ownerShop ?? adminShops[0]}
+      isOwnerView={Boolean(ownerShop)}
       sidebarOpen={sidebarOpen}
       setSidebarOpen={setSidebarOpen}
       header={accountMenu}
@@ -205,6 +209,7 @@ export function AdminFrame({
 
 interface AdminShellProps {
   shop?: AdminShop;
+  isOwnerView: boolean;
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
   header: React.ReactNode;
@@ -212,8 +217,9 @@ interface AdminShellProps {
 }
 
 // The frame around every admin page. It is its own component so that the watch
-// for new orders starts only for a verified shop administrator.
-function AdminShell({ shop, sidebarOpen, setSidebarOpen, header, children }: AdminShellProps) {
+// for new orders starts only for a verified shop administrator, or for a
+// platform owner with a shop open.
+function AdminShell({ shop, isOwnerView, sidebarOpen, setSidebarOpen, header, children }: AdminShellProps) {
   const t = useTranslations('AdminNav');
   const router = useRouter();
 
@@ -270,6 +276,23 @@ function AdminShell({ shop, sidebarOpen, setSidebarOpen, header, children }: Adm
             {header}
           </div>
         </header>
+
+        {isOwnerView && shop && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b bg-brand-soft px-3 py-2 text-sm md:px-4 print:hidden">
+            <p>{t('ownerView', { shop: shop.name })}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                closeOwnerShopView();
+                router.push('/super-admin');
+              }}
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+              {t('ownerViewClose')}
+            </Button>
+          </div>
+        )}
 
         {/* Page content; on a phone it ends above the bottom navigation */}
         <main className="flex-1 overflow-y-auto p-3 pb-24 md:p-6 lg:pb-6 print:overflow-visible print:p-0">

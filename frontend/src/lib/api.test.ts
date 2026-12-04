@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, getGuestOrderToken, setGuestOrderToken, shopApi, userApi } from './api';
+import { adminApi, api, getGuestOrderToken, setGuestOrderToken, shopApi, userApi } from './api';
+import { closeOwnerShopView, openOwnerShopView } from './ownerShopView';
 
 vi.mock('./firebase', () => ({ getIdToken: vi.fn().mockResolvedValue('test-token') }));
 
@@ -14,6 +15,59 @@ function mockFetchResponse(body: unknown, ok = true, status = 200) {
 afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
+  closeOwnerShopView();
+});
+
+describe('the shop header of the platform owner', () => {
+  const shop = { id: '10000000-0000-0000-0000-0000000000bb', name: 'Main Shop', slug: 'main' };
+  const sentHeaders = (fetchMock: ReturnType<typeof mockFetchResponse>) =>
+    fetchMock.mock.calls.map(([url, init]) => [url, (init as RequestInit).headers as Record<string, string>] as const);
+
+  it('goes with every admin request while a shop is open', async () => {
+    const fetchMock = mockFetchResponse({ success: true, data: {}, error: null });
+    vi.stubGlobal('fetch', fetchMock);
+    openOwnerShopView(shop);
+
+    await adminApi.getDashboard();
+    await adminApi.markOrderPaid('order-1');
+    await adminApi.uploadImage(new File(['x'], 'photo.png', { type: 'image/png' }));
+
+    const calls = sentHeaders(fetchMock);
+    expect(calls.map(([url]) => url)).toEqual([
+      'http://localhost:8080/api/admin/dashboard',
+      'http://localhost:8080/api/admin/orders/order-1/payment',
+      'http://localhost:8080/api/admin/upload-image',
+    ]);
+    for (const [, headers] of calls) {
+      expect(headers['X-Admin-Shop-Id']).toBe(shop.id);
+    }
+  });
+
+  it('does not go to an endpoint outside the admin area', async () => {
+    const fetchMock = mockFetchResponse({ success: true, data: {}, error: null });
+    vi.stubGlobal('fetch', fetchMock);
+    openOwnerShopView(shop);
+
+    await api.get('/users/me', true);
+    await api.get('/super-admin/shops', true);
+    await api.get('/shops/main/products');
+
+    for (const [, headers] of sentHeaders(fetchMock)) {
+      expect(headers).not.toHaveProperty('X-Admin-Shop-Id');
+    }
+  });
+
+  it('is not sent when no shop is open', async () => {
+    const fetchMock = mockFetchResponse({ success: true, data: {}, error: null });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await adminApi.getDashboard();
+    await adminApi.uploadImage(new File(['x'], 'photo.png', { type: 'image/png' }));
+
+    for (const [, headers] of sentHeaders(fetchMock)) {
+      expect(headers).not.toHaveProperty('X-Admin-Shop-Id');
+    }
+  });
 });
 
 describe('account API response contracts', () => {

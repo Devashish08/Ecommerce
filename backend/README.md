@@ -78,6 +78,13 @@
 - Optional authentication is optional only when Authorization is absent. Invalid
   tokens/headers return 401; verifier/database outages return 500. These failures
   never continue as guest requests.
+- `/api/admin/*` works in one shop. For a `shop_admin` it is always the assigned
+  shop. A `super_admin` names the shop in the header `X-Admin-Shop-Id` (a shop
+  id) and then has the rights of that shop's administrator. Without the header
+  the answer is 403 `SHOP_NOT_SELECTED`, for a value that is not a UUID 400, for
+  an unknown shop 404, and for an inactive shop 403 `SHOP_INACTIVE`. The header
+  is ignored for every other role. Each change is written to `audit_logs` with
+  the super admin's user id and `actor_role = 'super_admin'`.
 - Request bodies are limited to 1 MiB regardless of Content-Type. The admin image
   upload route retains its own 5 MiB file limit plus multipart overhead.
 - Client request IDs must match `[A-Za-z0-9-]{1,64}`; other values are replaced.

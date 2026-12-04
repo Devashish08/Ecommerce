@@ -64,7 +64,11 @@ backend/
 ### Roles
 
 `customer`, `shop_admin` (linked to one shop through `shop_users`) and
-`super_admin` (creates shops and assigns administrators). A guest has no user
+`super_admin` (creates shops and assigns administrators). A `super_admin` can
+also work in the admin area of any active shop: the platform page opens a shop,
+the site sends its id in the header `X-Admin-Shop-Id` with each `/api/admin`
+request, and the audit log records the `super_admin` as the actor. The API
+ignores that header for every other role. A guest has no user
 row: a guest cart is keyed by a random `X-Session-Id`, and a guest order is
 read back with a token whose hash is stored on the order.
 

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Pencil, Plus, RefreshCw, Store, UserRound } from 'lucide-react';
+import { AlertCircle, LayoutDashboard, Pencil, Plus, RefreshCw, Store, UserRound } from 'lucide-react';
+import { useRouter } from '@/i18n/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { ErrorDisplay } from '@/components/common/ErrorDisplay';
 import { LoadingSpinner, PageLoader } from '@/components/common/LoadingSpinner';
+import { openOwnerShopView } from '@/lib/ownerShopView';
 import { superAdminApi, type SuperAdminShop, type SuperAdminShopInput, type SuperAdminUser } from '@/lib/superAdminApi';
 
 type AssignmentAction = 'assign' | 'remove';
@@ -40,6 +42,7 @@ function userIdentity(user: SuperAdminUser): string {
 }
 
 export function SuperAdminWorkspace() {
+  const router = useRouter();
   const [shops, setShops] = useState<SuperAdminShop[]>([]);
   const [users, setUsers] = useState<SuperAdminUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -106,6 +109,11 @@ export function SuperAdminWorkspace() {
     setDraft(shopPayload(shop));
     setShopError(null);
     setShopDialogOpen(true);
+  };
+
+  const openShopAdmin = (shop: SuperAdminShop) => {
+    openOwnerShopView({ id: shop.id, name: shop.name, slug: shop.slug });
+    router.push('/admin');
   };
 
   const saveShop = async () => {
@@ -191,7 +199,7 @@ export function SuperAdminWorkspace() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Store className="h-5 w-5" />Shops</CardTitle>
-          <CardDescription>Inactive shops are not shown in the public directory.</CardDescription>
+          <CardDescription>Inactive shops are not shown in the public directory, and their admin area is closed. In the admin area of a shop you work as its administrator; each change is recorded under your name.</CardDescription>
         </CardHeader>
         <CardContent>
           {shops.length === 0 ? (
@@ -205,7 +213,7 @@ export function SuperAdminWorkspace() {
                   <TableCell>{shop.city || '—'}{shop.pincode ? <div className="text-xs text-muted-foreground">{shop.pincode}</div> : null}</TableCell>
                   <TableCell>{shop.whatsapp_number || '—'}</TableCell>
                   <TableCell><Badge variant={shop.is_active ? 'default' : 'secondary'}>{shop.is_active ? 'Active' : 'Inactive'}</Badge></TableCell>
-                  <TableCell className="text-right"><Button variant="outline" size="sm" onClick={() => openEditShop(shop)}><Pencil className="mr-2 h-3.5 w-3.5" />Edit</Button></TableCell>
+                  <TableCell><div className="flex justify-end gap-2"><Button variant="outline" size="sm" aria-label={`Open admin area of ${shop.name}`} disabled={!shop.is_active} onClick={() => openShopAdmin(shop)}><LayoutDashboard className="mr-2 h-3.5 w-3.5" />Open admin area</Button><Button variant="outline" size="sm" onClick={() => openEditShop(shop)}><Pencil className="mr-2 h-3.5 w-3.5" />Edit</Button></div></TableCell>
                 </TableRow>
               ))}</TableBody>
             </Table>

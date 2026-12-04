@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SuperAdminWorkspace } from './SuperAdminWorkspace';
+import { closeOwnerShopView, ownerShopView } from '@/lib/ownerShopView';
 import { superAdminApi } from '@/lib/superAdminApi';
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 vi.mock('@/lib/superAdminApi', () => ({
   superAdminApi: {
@@ -25,7 +29,10 @@ beforeEach(() => {
   vi.mocked(superAdminApi.updateShopUser).mockResolvedValue({ success: true, data: { ok: true }, error: null });
 });
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  closeOwnerShopView();
+});
 
 describe('super admin workspace', () => {
   it('omits loaded settings when editing a shop so the server preserves them', async () => {
@@ -56,6 +63,25 @@ describe('super admin workspace', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm assignment' }));
 
     expect(await within(dialog).findByText('Already assigned elsewhere')).toBeTruthy();
+  });
+
+  it('opens the admin area of a shop for the platform owner', async () => {
+    render(<SuperAdminWorkspace />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open admin area of Main Shop' }));
+
+    expect(ownerShopView()).toEqual({ id: shop.id, name: shop.name, slug: shop.slug });
+    expect(push).toHaveBeenCalledWith('/admin');
+  });
+
+  it('does not open the admin area of an inactive shop, which the server refuses', async () => {
+    vi.mocked(superAdminApi.getShops).mockResolvedValue({ success: true, data: [{ ...shop, is_active: false }], error: null });
+    render(<SuperAdminWorkspace />);
+    const open = await screen.findByRole('button', { name: 'Open admin area of Main Shop' });
+
+    expect(open.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(open);
+    expect(ownerShopView()).toBeNull();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('does not offer shop assignment for a super admin', async () => {

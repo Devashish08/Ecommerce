@@ -4,7 +4,7 @@ import ShopQrPage from './page';
 
 let adminShops: { id: string; name: string; slug: string }[] = [];
 vi.mock('@/store', () => ({
-  useAuthStore: (select: (state: { adminShops: typeof adminShops }) => unknown) => select({ adminShops }),
+  useAdminShop: () => adminShops[0],
 }));
 
 const link = `${window.location.origin}/main-shop`;

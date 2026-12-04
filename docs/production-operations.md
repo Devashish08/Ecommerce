@@ -87,6 +87,24 @@ The first platform owner is made with
 `backend/scripts/promote_super_admin.sh` (see the deployment runbook). Never
 use development sign-in or the development seed data in production.
 
+## Working in a shop as the platform owner
+
+On `/super-admin`, **Open admin area** in the row of a shop opens that shop's
+admin area for the platform owner. A bar at the top names the shop, and **Back
+to platform** closes it. Use it to help a shop: look at its orders, correct a
+product, fill in its settings.
+
+- The owner has the rights of the shop's administrator there. A change is a
+  real change of the shop.
+- Each change goes into the audit log with the owner's user id and the role
+  `super_admin`, so it can be told apart from the shop's own changes. A picture
+  upload is recorded in `image_assets`, not in the audit log.
+- The admin area of an inactive shop stays closed. Activate the shop first.
+- The open shop is kept for one browser tab. A new tab starts on the platform
+  page, and a sign-out closes the shop.
+- The owner hears the new-order sound of the open shop while its admin area is
+  open, as its administrator does.
+
 ## Limits to know
 
 - **One instance.** The free Render service runs as one instance with 512 MB of

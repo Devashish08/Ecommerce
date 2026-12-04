@@ -21,12 +21,12 @@ import { OrderStatusBadge } from '@/components/order/OrderStatusBadge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
-import { useAuthStore } from '@/store';
+import { useAdminShop } from '@/store';
 import type { DashboardStats } from '@/types';
 
 export default function AdminDashboardPage() {
   const t = useTranslations('AdminDashboard');
-  const shop = useAuthStore((state) => state.adminShops[0]);
+  const shop = useAdminShop();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

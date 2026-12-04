@@ -82,7 +82,8 @@ Open:
 - `http://localhost:3000/green-grocery` — a seeded storefront
   (`/hi/green-grocery` and `/kn/green-grocery` for Hindi and Kannada)
 - `http://localhost:3000/admin` — shop administration
-- `http://localhost:3000/super-admin` — create shops and assign administrators
+- `http://localhost:3000/super-admin` — create shops, assign administrators and
+  open the admin area of a shop as the platform owner
 
 ## Checks
 

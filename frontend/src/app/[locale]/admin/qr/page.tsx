@@ -6,12 +6,12 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Button } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import { useSiteOrigin } from '@/lib/useSiteOrigin';
-import { useAuthStore } from '@/store';
+import { useAdminShop } from '@/store';
 
 // A sheet for the shop counter: a customer scans the code and the shop opens on the phone.
 export default function ShopQrPage() {
   const t = useTranslations('AdminQr');
-  const shop = useAuthStore((state) => state.adminShops[0]);
+  const shop = useAdminShop();
   const origin = useSiteOrigin();
 
   if (!shop || !origin) return null;

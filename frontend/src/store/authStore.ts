@@ -1,7 +1,9 @@
+import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import type { User, AdminShop } from '@/types';
 import { FirebaseUser, onAuthChange, logOut as firebaseLogout } from '@/lib/firebase';
 import { userApi } from '@/lib/api';
+import { closeOwnerShopView, ownerShopView, subscribeOwnerShopView } from '@/lib/ownerShopView';
 
 let authUnsubscribe: (() => void) | null = null;
 let verification: { user: FirebaseUser; promise: Promise<boolean> } | null = null;
@@ -40,6 +42,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   logout: async () => {
     try {
       await firebaseLogout();
+      closeOwnerShopView();
       authGeneration++;
       verification = null;
       set({
@@ -148,6 +151,21 @@ export const useAdminShops = () => useAuthStore((state) => state.adminShops);
 export const useIsAuthenticated = () => useAuthStore((state) => state.isAuthenticated);
 export const useAuthLoading = () => useAuthStore((state) => state.isLoading);
 export const useAuthError = () => useAuthStore((state) => state.error);
+
+// The shop that the platform owner has open in the admin area, if any.
+export const useOwnerShopView = () => {
+  const opened = useSyncExternalStore(subscribeOwnerShopView, ownerShopView, () => null);
+  const isOwner = useAuthStore((state) => state.user?.role === 'super_admin');
+  return isOwner ? opened : null;
+};
+
+// The shop of the admin area: the assigned shop of a shop administrator, or the
+// shop that the platform owner has open.
+export const useAdminShop = (): AdminShop | undefined => {
+  const assigned = useAuthStore((state) => state.adminShops[0]);
+  const opened = useOwnerShopView();
+  return opened ?? assigned;
+};
 
 // Check if user has admin access to any shop
 export const useHasAdminAccess = () => {
